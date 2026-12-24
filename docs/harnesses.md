@@ -54,6 +54,24 @@ Qwen Code (`qwen`, ACP and `-p`) and FreeHand (`freehand`, ACP and `-p`) join th
 has no sandbox or approvals, so smithy refuses read-only runs on it. The Gemini CLI is no longer a
 harness (the Gemini API still is a provider, and Antigravity reads `~/.gemini/skills`).
 
+### Continued sessions
+
+A chat keeps one session of the harness from message to message, also after the daemon restarts, so
+the harness reads the earlier conversation from its cache instead of getting it again.
+
+| Harness | Continues with | Tried live |
+|---|---|---|
+| Claude Code | `--resume <id>` | yes |
+| OpenCode | `run --session <id>` | yes |
+| Codex | `exec resume <id>` | no: only that the command is accepted |
+| Any agent over ACP (`acp:<name>`) | `session/resume` or `session/load`, when the agent offers one | yes, with OpenCode |
+| Cursor, Pi, DeepSeek Harness, and the ACP harnesses when run without ACP | not yet: the conversation goes in the prompt | |
+
+smithy starts a new session, with the conversation so far in the prompt, when the harness no longer
+has the old one, when the agent, model, folder or instructions change, and after a compaction (from
+its summary). `smithy agent --log <file>` leaves the id in `<file>.session`, and
+`smithy agent --resume <id>` continues it.
+
 Every skill can be run by an agent. Only warden is kept out of implicit invocation: Codex reads
 `allow_implicit_invocation: false` from `skills/warden/agents/openai.yaml`. Warden still asks for
 your yes before it starts sessions.

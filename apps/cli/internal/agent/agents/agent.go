@@ -36,11 +36,13 @@ import (
 
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
-               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
+               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] [--resume <session>] <prompt-file>
 --role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
 (--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
 quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
 role build. Without one, only --role main|btw runs: roles.<role> (docs/roster.md).
+--resume <session> continues a session of the harness itself (its id is in <log>.session after a
+run with --log): the prompt is only the new message. Exit 76: it could not, and nothing ran.
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -128,6 +130,7 @@ type Options struct {
 	Account                  string     // the pool account this run uses
 	poolSkip                 []string   // accounts already tried (limited) in this run
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
+	Resume                   string     // the harness session to continue; the prompt is then only the new message
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
 	Title                    string
@@ -308,6 +311,9 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	if o.Backend != "" {
 		a = append(a, "--backend", o.Backend)
 	}
+	if o.Resume != "" {
+		a = append(a, "--resume", o.Resume)
+	}
 	cmd := exec.Command(exe, append(a, o.PromptFile)...)
 	cmd.Dir, cmd.Env = o.Cwd, Scrub(os.Environ())
 	return cmd, nil
@@ -444,6 +450,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		kit = o.Inject.Args
 	}
 	cli = Kind(cli)
+	resume := resumeArgs(cli, o.Resume)
 	switch p := getenv("AGENT_PROTOCOL"); p {
 	case "", "cli":
 	case "acp":
@@ -513,7 +520,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if o.Effort != "" {
 			a = append(a, "--effort", o.Effort)
 		}
-		a = append(append(a, kit...), extra...)
+		a = append(append(append(a, resume...), kit...), extra...)
 		return Spec{Argv: withPath(a, path), PromptStdin: true, Harness: "claude-cli"}, nil
 	case "codex":
 		a = []string{"codex", "exec"}
@@ -536,7 +543,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if window, level := config.CapWindow(limits.Context("codex", o.Model), "codex", o.Model); level != "" {
 			a = append(a, "-c", "model_context_window="+strconv.FormatInt(window, 10))
 		}
-		a = append(append(append(a, kit...), extra...), "-")
+		a = append(append(append(append(a, kit...), extra...), resume...), "-")
 		stdin = true
 	case "opencode":
 		a = []string{"opencode", "run", "--standalone", "--archived"}
@@ -545,6 +552,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		} else {
 			a = append(a, "--auto")
 		}
+		a = append(a, resume...)
 		opt("-m")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "agy":
@@ -957,6 +965,9 @@ func run(o Options) int {
 			}
 		}
 	}
+	if o.Resume != "" && !CanResume(cli, os.Getenv("AGENT_PROTOCOL")) {
+		return ExitLost
+	}
 	s, err := Build(cli, o, prompt, SplitArgs(os.Getenv("AGENT_ARGS")), gitDir, os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -1065,6 +1076,12 @@ func run(o Options) int {
 		rc = wait(cmd, o.Timeout, out)
 	}
 	out.Close()
+	if o.Log != "" && !s.ACP && !s.PTY && noteSession(cli, out.Name(), rc) && o.Resume != "" {
+		return ExitLost
+	}
+	if rc == ExitLost && s.ACP {
+		return rc
+	}
 	if acct.Name != "" {
 		_ = events.Append(events.Event{Kind: "run", Account: acct.Name, Agent: Kind(cli), Model: o.Model})
 	}
@@ -1207,6 +1224,12 @@ loop:
 			o.Role = args[1]
 		case "--timeout":
 			o.Timeout = ParseTimeout(args[1])
+		case "--resume":
+			if !sessionID.MatchString(args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: --resume %q is not a session id\n", args[1])
+				return 2
+			}
+			o.Resume = args[1]
 		case "--backend":
 			if args[1] != "api" && args[1] != "cli" {
 				fmt.Fprintf(os.Stderr, "smithy agent: unknown backend %q (known: cli, api)\n", args[1])

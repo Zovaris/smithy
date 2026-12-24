@@ -156,8 +156,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `session_diff`, `session_usage`, `session_status`, `session_model`) stream on the live `events` topic with the session id.
   An `api:` session runs smithy's loop inside the daemon: a tool call the auto rules refuse becomes
   the decision `perm:<id>/<n>` (allow/deny) and the session shows `needs_you` until someone
-  answers; the secret rules are never asked. Other agents run `smithy agent` once per turn with
-  the conversation so far in the prompt. A reply in a session's chat thread is its next message.
+  answers; the secret rules are never asked. Other agents run `smithy agent` once per turn,
+  in the same session of the harness as the turn before, so only the new message is sent
+  ([which harnesses can](harnesses.md#continued-sessions)); the rest get the conversation so far in the prompt. A reply in a session's chat thread is its next message.
 - Session bus: a CLI session's turns get `SMITHY_SESSION` and a secret `SMITHY_SESSION_KEY` (in
   daemon memory only; a restart gives new keys). With the key in `X-Smithy-Session-Key` (and the
   daemon token): `POST /v1/bus/start` (`{"agent","model","dir","message"}`: a child session in the

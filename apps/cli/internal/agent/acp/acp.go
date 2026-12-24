@@ -24,6 +24,7 @@ type Session struct {
 	Cwd        string
 	Prompt     string
 	MCPServers []MCPServer
+	Resume     string // the agent's own session to continue; "" opens a new one
 	Model      string // the model the session runs; "" leaves the agent's own
 }
 
@@ -66,10 +67,14 @@ type Sink interface {
 
 // Result is how the turn ended and the usage the agent reported (HasUsage false when none).
 type Result struct {
+	SessionID  string
 	StopReason string
 	Usage      usage.Usage
 	HasUsage   bool
 }
+
+// ErrLost is a session to continue that the agent does not have, or cannot open again. Nothing was sent.
+var ErrLost = errors.New("acp: the session to continue is not there")
 
 // Choose picks the one-time option of the wanted kind (allow or reject), else the lasting one,
 // else "" (cancel): a run never grants more than it was asked for.
@@ -108,6 +113,7 @@ type client struct {
 	tools   map[string]Tool
 	res     Result
 	httpMCP bool
+	replay  bool // a session is being loaded: what the agent reports was already told
 }
 
 // Run initializes the agent, opens a session in s.Cwd with its MCP servers, sends s.Prompt and
@@ -121,12 +127,16 @@ func Run(from io.Reader, to io.Writer, s Session, sink Sink) (Result, error) {
 			Current string `json:"currentModelId"`
 		} `json:"models"`
 	}
-	if err := c.open(s.Cwd, s.MCPServers, &sess); err != nil {
+	if err := c.open(s.Cwd, s.Resume, s.MCPServers, &sess); err != nil {
 		return c.res, err
+	}
+	if s.Resume != "" {
+		sess.SessionID = s.Resume
 	}
 	if sess.SessionID == "" {
 		return c.res, errors.New("acp: session/new returned no sessionId")
 	}
+	c.res.SessionID = sess.SessionID
 	if s.Model != "" {
 		var err error
 		if i := slices.IndexFunc(sess.ConfigOptions, isModelOption); i >= 0 {
@@ -170,12 +180,16 @@ func newClient(from io.Reader, to io.Writer, sink Sink) *client {
 	return &client{in: in, out: to, sink: sink, tools: map[string]Tool{}}
 }
 
-// open initializes the agent and opens a session in cwd with the supported MCP servers; sess
-// gets the session/new answer.
-func (c *client) open(cwd string, servers []MCPServer, sess any) error {
+// open initializes the agent and opens a session in cwd with the supported MCP servers, or the
+// earlier one resume names; sess gets the answer.
+func (c *client) open(cwd, resume string, servers []MCPServer, sess any) error {
 	var init struct {
 		ProtocolVersion   int `json:"protocolVersion"`
 		AgentCapabilities struct {
+			LoadSession         bool `json:"loadSession"`
+			SessionCapabilities struct {
+				Resume json.RawMessage `json:"resume"`
+			} `json:"sessionCapabilities"`
 			MCPCapabilities struct {
 				HTTP bool `json:"http"`
 			} `json:"mcpCapabilities"`
@@ -197,7 +211,21 @@ func (c *client) open(cwd string, servers []MCPServer, sess any) error {
 	if err != nil {
 		return err
 	}
-	return c.call("session/new", map[string]any{"cwd": cwd, "mcpServers": mcp}, sess)
+	if resume == "" {
+		return c.call("session/new", map[string]any{"cwd": cwd, "mcpServers": mcp}, sess)
+	}
+	method := "session/load"
+	if r := init.AgentCapabilities.SessionCapabilities.Resume; len(r) > 0 && string(r) != "null" && string(r) != "false" {
+		method = "session/resume" // the same without the replay
+	} else if !init.AgentCapabilities.LoadSession {
+		return ErrLost
+	}
+	c.replay = true
+	defer func() { c.replay = false }()
+	if err := c.call(method, map[string]any{"sessionId": resume, "cwd": cwd, "mcpServers": mcp}, sess); err != nil {
+		return fmt.Errorf("%w: %v", ErrLost, err)
+	}
+	return nil
 }
 
 func (c *client) mcpServers(servers []MCPServer) ([]any, error) {
@@ -372,6 +400,9 @@ func (c *client) notify(m message) {
 		return
 	}
 	u := p.Update
+	if c.replay && u.Kind != "usage_update" {
+		return
+	}
 	switch u.Kind {
 	case "agent_message_chunk":
 		if u.Content.Type == "text" {

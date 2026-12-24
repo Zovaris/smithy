@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/decisions"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
 )
 
 var acpGrace = 5 * time.Second
@@ -110,7 +112,7 @@ func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
 	done := make(chan result, 1)
 	ended := make(chan struct{})
 	go func() {
-		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt, MCPServers: servers, Model: o.Model}, sink)
+		r, err := acp.Run(outR, inW, acp.Session{Cwd: o.Cwd, Prompt: prompt, MCPServers: servers, Model: o.Model, Resume: o.Resume}, sink)
 		inW.Close()
 		close(ended) // on a protocol error too, so the child is stopped after the grace
 		done <- result{r, err}
@@ -124,6 +126,12 @@ func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
 	case <-time.After(acpGrace):
 		outR.Close() // a child the agent left holds its stdout open
 		res = <-done
+	}
+	if errors.Is(res.err, acp.ErrLost) {
+		return ExitLost
+	}
+	if o.Log != "" && res.r.SessionID != "" {
+		_ = fsx.WriteAtomic(SessionFile(out.Name()), []byte(res.r.SessionID+"\n"), 0o600)
 	}
 	if res.err != nil {
 		fmt.Fprintf(out, "\nsmithy agent: %v\n", res.err)
