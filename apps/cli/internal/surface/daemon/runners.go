@@ -583,7 +583,8 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 					}
 				}
 			}
-			if !bytes.HasPrefix(l, []byte(`{"type":`)) {
+			// claude does not always print "type" first, so its result is told by what it holds.
+			if _, _, result := usage.FromClaude(l); !result && !bytes.HasPrefix(l, []byte(`{"type":`)) {
 				keep = append(keep, l...)
 			}
 		}

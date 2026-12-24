@@ -84,7 +84,7 @@ PR target: {{base}}. Merge mode: {{merge}}.[if stack] Stacked on {{prereq}}: mer
   needs_decision, even to fix them. Else stop only when the change would break callers, change
   what a module is responsible for, or need coordinated redesign → needs_decision, impact high. File count or failing tests
   alone are not reasons to stop.
-- Same obstacle twice after a real fix attempt: state=blocked with the one thing you need; stop.
+- Same obstacle twice after a real fix attempt: state=blocked with the one thing you need; stop. A person reads `note` in a chat: start with a plain sentence, what is missing and what they can do.
   Do not create worktrees or issues; never start, fork or hand off sessions.
 
 ## Status card
