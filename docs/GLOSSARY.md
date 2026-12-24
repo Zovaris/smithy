@@ -21,9 +21,9 @@ The same items, in the same order and groups, on both surfaces.
 | Automate | Bots | row at the top and Bots page (`#/bots`); `#/bots/<name>` opens your conversation with one, `#/bots/<name>/new` starts another topic | `/bots` | who you can talk to here and in your chat channels: what waits on you, its conversations, its routines and its file |
 | Automate | Automations | Automations page (`#/automations/cron` and `#/automations/workflows` go to their part) | `/automations` (Automations panel: workflows and cron tabs) | workflows and cron |
 | Automate | Memory | Memory page | `/memory` | what agents remember about you and the project |
-| Configure | Agents | Agents page (`#/agents`) | `/agents` | each agent smithy can run: ready or missing, its version and what it did lately |
+| Configure | Agents | Agents page (`#/agents`) | | each agent smithy can run: ready or missing, its version and what it did lately |
 | Configure | Skills | Skills page (`#/skills`) | `/skills` | the skills of every agent, on or off |
-| Configure | Tools | Tools page (`#/tools`) | | the tools a session has and how much each was used |
+| Configure | Tools | Tools page (`#/tools`) | `/tools` (on and off) | the tools a session has and how much each was used |
 | Configure | Apps | Apps page (`#/apps`) | | your accounts in other apps, through Composio ([apps](apps.md)) |
 | Configure | Settings | Settings page | `/settings` (`/config`) | every setting; the build version (About) |
 

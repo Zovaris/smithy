@@ -2872,6 +2872,11 @@
   .page header {
     min-height: 44px;
   }
+  .page header > h1 {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .rich.two {
     grid-template-columns: 1fr;
   }
