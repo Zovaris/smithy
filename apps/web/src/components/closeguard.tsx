@@ -1,11 +1,13 @@
+// CloseGuard asks before the tab closes, and says so in the bar, while this is a client of an
+// attached daemon with sessions working: closing does not stop them, the daemon exits after.
+import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { closeWarning, useCloseGuard } from "../lib/closing";
 import { getJSON } from "../lib/client";
 import { useLive } from "../lib/live";
 import { sessions } from "../lib/store";
+import "./closeguard.css";
 
-// CloseGuard is the header badge and the leave-page confirm while this tab is a client of an
-// attached daemon with sessions working: closing it does not stop them, the daemon exits after.
 export default function CloseGuard() {
   const l = useLive();
   const [mode, setMode] = useState("");
@@ -17,14 +19,16 @@ export default function CloseGuard() {
       ),
     [],
   );
-  const warn = closeWarning(
-    mode,
-    sessions(l.store).filter((x) => x.status === "working" || x.status === "needs_you").length,
-  );
+  const n = sessions(l.store).filter((x) => x.status === "working" || x.status === "needs_you").length;
+  const warn = closeWarning(mode, n);
   useCloseGuard(warn);
-  return warn ? (
-    <span class="tag close-warn" role="status" title={warn} style="flex-shrink:1;color:var(--t-wait-text)">
-      <span>{warn}</span>
-    </span>
-  ) : null;
+  const bar = warn ? document.querySelector(".bar .l") : null;
+  return bar
+    ? createPortal(
+        <span class="badge wait cg-note" role="status" title={warn}>
+          {n} {n === 1 ? "keeps" : "keep"} running after you close
+        </span>,
+        bar,
+      )
+    : null;
 }

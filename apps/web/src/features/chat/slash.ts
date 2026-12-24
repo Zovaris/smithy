@@ -132,10 +132,8 @@ function goal(arg: string, { s, setNote }: Ctx) {
   );
 }
 
-const toSettings = (part: string) => {
-  go({ name: "setup" });
-  setTimeout(() => document.getElementById("set-" + part)?.scrollIntoView({ block: "start" }), 300);
-};
+// The settings section of a command: Settings reads the address (lib/settingsnav knows the aliases).
+const toSettings = (part: string) => void (location.hash = "#/setup/" + part);
 
 export function run(a: string, arg: string, ctx: Ctx): void {
   const { s, pend, log, detail, setPick, setNote, setAccent, setDetail, setInfo, showTend } = ctx;

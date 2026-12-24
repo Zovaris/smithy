@@ -34,15 +34,15 @@
   color: var(--t-text-3);
   padding: 12px 10px 4px;
 }
-.row .ok,
-.row .off {
+.row i.ok,
+.row i.off {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--t-ok);
   margin: 0 5px;
 }
-.row .off {
+.row i.off {
   background: var(--t-text-3);
 }
 .comp.sh {

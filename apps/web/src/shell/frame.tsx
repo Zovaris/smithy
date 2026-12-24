@@ -55,6 +55,7 @@ const LOAD: Record<Page, () => Promise<{ default: P }>> = {
   projects: () => import("../screens/projects"),
 };
 const PAGE = Object.fromEntries(Object.entries(LOAD).map(([k, f]) => [k, lazy(f)])) as Record<Page, P>;
+const CloseGuard = lazy(() => import("../components/closeguard"));
 const Palette = lazy(() => import("../components/palette"));
 const Refined = lazy(() => import("../features/chat/refined"));
 const SessionPick = lazy(() => import("../features/chat/sessionpick"));
@@ -383,6 +384,9 @@ export default function Frame() {
       <Backdrop on={v.name === "new"} w={w} />
       {s && w >= 1100 && ids.length < 2 && <Burn s={s} w={w} show={!rail} live={l} />}
       <Toasts />
+      <Suspense fallback={null}>
+        <CloseGuard />
+      </Suspense>
       <Bar
         v={v}
         loc={loc}

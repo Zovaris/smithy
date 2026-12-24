@@ -213,13 +213,14 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         // on this window (set_glass) and switching never rebuilds it or restarts the app.
         .transparent(glass::supported(glass::OS))
         .initialization_script(init_script(&base, &token, want));
-    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, centered
-    // in the page's 48px title strip, and the page's headers carry data-tauri-drag-region. Windows and Linux keep native decorations.
+    // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, on the
+    // centre line of the page's bar (37px), which carries data-tauri-drag-region. Windows and Linux
+    // keep native decorations.
     #[cfg(target_os = "macos")]
     let w = w
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(16.0, 24.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 37.0));
     let w = w.build()?;
     // Without the material (Windows 10) the page stays opaque: it asks glass_state after load.
     *shell(app).glass.lock().unwrap() = want && glass::apply(&w);
