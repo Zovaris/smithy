@@ -37,14 +37,17 @@ func TestWebScreensServed(t *testing.T) {
 	if entry == nil {
 		t.Fatalf("no entry script in %q", html)
 	}
-	js := body(hs.URL + "/" + entry[1])
-	// The conversation is the shell itself (first load); every other page and the palette is a
-	// lazy chunk the entry imports.
+	// The entry asks for the frame at once; every page and the palette is a lazy chunk the frame imports.
+	fr := regexp.MustCompile(`frame-[A-Za-z0-9_-]+\.js`).FindString(body(hs.URL + "/" + entry[1]))
+	if fr == "" {
+		t.Fatal("the entry does not import the frame")
+	}
+	js := body(hs.URL + "/assets/" + fr)
 	for _, screen := range []string{"decisions", "agents", "board", "bench", "setup", "palette"} {
 		// Vite names a chunk "assets/x-hash.js" in its preload list and "./x-hash.js" in the import.
 		m := regexp.MustCompile(`(?:assets/|\./)(` + screen + `-[A-Za-z0-9_-]+\.js)`).FindStringSubmatch(js)
 		if m == nil {
-			t.Errorf("entry does not import the %s chunk", screen)
+			t.Errorf("the frame does not import the %s chunk", screen)
 			continue
 		}
 		body(hs.URL + "/assets/" + m[1])

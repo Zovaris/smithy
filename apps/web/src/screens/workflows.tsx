@@ -1,26 +1,17 @@
-import { Button } from "@zovaris/sephiro/button";
-import { Collapsible } from "@zovaris/sephiro/collapsible";
-import { Input } from "@zovaris/sephiro/input";
-import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { Textarea } from "@zovaris/sephiro/textarea";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/collapsible.css";
-import "@zovaris/sephiro/css/input.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
-import "@zovaris/sephiro/css/textarea.css";
+// Saved workflows: run one (with its inputs), watch the run, read past runs step by step and edit
+// its file with validation. Also how one run's steps read, which the routines use.
 import { useEffect, useState } from "preact/hooks";
-import { useLive, watch } from "../lib/live";
+import { Badge, Box, Btn, Dialog, Fold, I, Row } from "../kit/kit";
+import { clock, moment, went } from "../lib/automations";
+import { watch } from "../lib/live";
+import { fails, notify } from "../lib/notify";
 import { href } from "../lib/router";
 import {
-  addExamples,
   loadWorkflow,
-  loadWorkflows,
-  runBlock,
   ms,
   opensSession,
   result,
+  runBlock,
   runWorkflow,
   saveWorkflow,
   summary,
@@ -28,58 +19,40 @@ import {
   type RunRecord,
   type Step,
   type StepResult,
+  type Workflow,
   type WorkflowDetail,
-  type WorkflowList,
 } from "../lib/workflows";
-import { Loading } from "../components/loading";
-import { Empty } from "../components/empty";
 
-const when = (t?: string) =>
-  t
-    ? new Date(t).toLocaleString([], {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
-
-function Steps({ steps }: { steps: Step[] }) {
-  return (
-    <ol style="margin:0;padding-left:20px">
-      {steps.map((s) => (
-        <li>
-          <code>{s.kind}</code> {s.id} <span class="t3">{summary(s)}</span>
-          {s.do && <Steps steps={s.do} />}
-        </li>
-      ))}
-    </ol>
-  );
-}
+const Status = ({ s }: { s: string }) => (
+  <i class={`auto-dot ${s === "ok" ? "ok" : s === "failed" || s === "error" ? "bad" : s === "skipped" ? "" : "run"}`} />
+);
 
 export function Results({ steps }: { steps: StepResult[] }) {
   return (
-    <ul style="margin:4px 0;padding-left:20px">
+    <ul class="auto-res">
       {steps.map((s) => (
         <li>
-          <code>{s.id}</code> <span class={s.status === "failed" ? "err" : "t3"}>{s.status}</span>{" "}
-          <span class="t3">
-            {ms(s.duration_ms)}
-            {s.attempts ? ` · ${s.attempts} tries` : ""}
-          </span>{" "}
-          {result(s)}
-          {opensSession(s) && (
-            <>
-              {" "}
-              <a href={href({ name: "session", id: s.output ?? "" })}>open the session</a>
-            </>
-          )}
+          <p>
+            <Status s={s.status} />
+            <code>{s.id}</code>
+            <span class={s.status === "failed" ? "auto-bad" : "t3"}>{s.status}</span>
+            <span class="t3">
+              {ms(s.duration_ms)}
+              {s.attempts ? `, ${s.attempts} tries` : ""}
+            </span>
+            <span class="auto-res-w">{result(s)}</span>
+            {opensSession(s) && (
+              <a class="lk" href={href({ name: "session", id: s.output ?? "" })}>
+                Open the session
+              </a>
+            )}
+          </p>
           {(s.input || s.output) && s.kind !== "iteration" && (
-            <Collapsible trigger={<span class="t3">input and output</span>}>
-              {s.input && <pre style="white-space:pre-wrap;max-height:200px;overflow:auto">{s.input}</pre>}
-              {s.output && <pre style="white-space:pre-wrap;max-height:240px;overflow:auto">{s.output}</pre>}
-            </Collapsible>
+            <details>
+              <summary>Input and output</summary>
+              {s.input && <pre>{s.input}</pre>}
+              {s.output && <pre>{s.output}</pre>}
+            </details>
           )}
           {s.steps && <Results steps={s.steps} />}
         </li>
@@ -88,258 +61,314 @@ export function Results({ steps }: { steps: StepResult[] }) {
   );
 }
 
-export const runHead = (r: RunRecord) =>
-  `${when(r.started)} · ${r.status} · ${r.trigger ?? ""}${r.schedule ? ":" + r.schedule : ""}${r.cost_usd ? ` · $${r.cost_usd.toFixed(2)}` : ""}${r.error ? " · " + r.error : ""}`;
-
-// Workflows is the Automations page's Workflows tab: run one (a form for its inputs), watch the
-// run live, read past runs step by step, or edit its file with validation. New ones come from
-// the page's one New automation form; the Cron tab runs them on their own.
-export default function Workflows({ all }: { all?: boolean }) {
-  const [l, setL] = useState<WorkflowList | null>(null);
+/** Runs is a list of past runs, each opening to its steps. */
+export function Runs({ runs }: { runs: RunRecord[] }) {
   const [open, setOpen] = useState("");
-  const [d, setD] = useState<WorkflowDetail | null>(null);
-  const [edit, setEdit] = useState<string | null>(null);
-  const [check, setCheck] = useState("");
-  const [err, setErr] = useState("");
-  const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
-  const notes = useLive().store.notes.slice(-5).reverse();
+  if (!runs.length) return <p class="auto-nil">No runs yet.</p>;
+  return (
+    <ul class="auto-runs">
+      {runs.map((r) => {
+        const on = open === r.started;
+        return (
+          <li key={r.started}>
+            <button type="button" aria-expanded={on} onClick={() => setOpen(on ? "" : r.started)}>
+              <Status s={r.status} />
+              <span>{moment(r.started)}</span>
+              <span class={went(r) === "bad" ? "auto-bad" : "t3"}>{r.status}</span>
+              <span class="t3 cut">
+                {[
+                  r.trigger && r.trigger + (r.schedule ? ": " + r.schedule : ""),
+                  r.cost_usd ? "$" + r.cost_usd.toFixed(2) : "",
+                  r.error,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+              <I n="chev" z={14} />
+            </button>
+            <Fold open={on}>
+              {r.outputs && Object.keys(r.outputs).length > 0 && (
+                <p class="t3">
+                  Outputs:{" "}
+                  {Object.entries(r.outputs)
+                    .map(([k, v]) => `${k}=${v}`)
+                    .join(", ")}
+                </p>
+              )}
+              <Results steps={r.steps ?? []} />
+            </Fold>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
-  const reload = () =>
-    loadWorkflows(all)
-      .then(setL)
-      .catch((e) => setErr(String(e.message ?? e)));
-  const detail = (name: string) =>
-    loadWorkflow(name)
-      .then(setD)
-      .catch((e) => setErr(String(e.message ?? e)));
+const Steps = ({ steps }: { steps: Step[] }) => (
+  <ol class="auto-steps">
+    {steps.map((s) => (
+      <li>
+        <code>{s.kind}</code> {s.id} <span class="t3">{summary(s)}</span>
+        {s.do && <Steps steps={s.do} />}
+      </li>
+    ))}
+  </ol>
+);
+
+function Editor({
+  name,
+  source,
+  scheduled,
+  close,
+}: {
+  name: string;
+  source: string;
+  scheduled: boolean;
+  close: () => void;
+}) {
+  const [text, setText] = useState(source);
+  const [check, setCheck] = useState("");
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    reload();
-    return watch("workflows", reload);
-  }, []);
-  useEffect(() => {
-    setD(null);
-    setEdit(null);
-    if (!open) return;
-    detail(open);
-    return watch("workflows", () => detail(open));
-  }, [open]);
-  useEffect(() => {
-    if (edit === null) return setCheck("");
     const t = setTimeout(
       () =>
-        validateWorkflow(edit)
-          .then((v) => setCheck(v.ok ? "" : (v.error ?? "invalid")))
+        validateWorkflow(text)
+          .then((v) => setCheck(v.ok ? "" : (v.error ?? "Not valid.")))
           .catch(() => {}),
       300,
     );
     return () => clearTimeout(t);
-  }, [edit]);
-
-  const act = async (f: () => Promise<unknown>) => {
-    setErr("");
-    try {
-      await f();
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    reload();
-    if (open) setTimeout(() => detail(open), 300);
+  }, [text]);
+  const save = () => {
+    setBusy(true);
+    saveWorkflow(name, text).then(
+      () => (void notify(name + " saved"), close()),
+      (e) => (setBusy(false), setCheck(e.message)),
+    );
   };
-
-  if (!l) return err ? <Notice variant="danger">{err}</Notice> : <Loading label="Reading the workflows" />;
   return (
-    <div class="auto-tab" aria-label="Workflows">
-      {!!l.workflows.length && (
-        <p class="hint">{`${l.workflows.length} workflow${l.workflows.length === 1 ? "" : "s"}${l.running.length ? `, ${l.running.length} running` : ""}.`}</p>
-      )}
-      {err && <Notice variant="danger">{err}</Notice>}
-      {!!notes.length && (
-        <div aria-label="Notifications">
-          <SectionHeader as="h3" title="Notifications" />
-          {notes.map((n) => (
-            <div class="card" style="padding:8px 16px;margin-top:6px">
-              <strong>{n.title}</strong>{" "}
-              <span class="t3">
-                {n.workflow} · {when(n.at)}
-              </span>
-              <p class="hint" style="white-space:pre-wrap">
-                {n.text}
-              </p>
-            </div>
-          ))}
+    <Dialog
+      open
+      close={close}
+      t={"Edit " + name}
+      w={760}
+      foot={
+        <>
+          <Btn k="g" on={close}>
+            Cancel
+          </Btn>
+          <Btn k="p" i="check" off={!!check} load={busy} on={save}>
+            Save
+          </Btn>
+        </>
+      }
+    >
+      <textarea
+        class="inp auto-src"
+        aria-label={"File of " + name}
+        aria-invalid={!!check}
+        rows={18}
+        spellcheck={false}
+        value={text}
+        onInput={(e) => setText(e.currentTarget.value)}
+      />
+      <p class={check ? "auto-bad" : "t3"} role="status">
+        {check || "Valid."}
+        {scheduled && " Saving turns its schedules off until you turn them on again."}
+      </p>
+    </Dialog>
+  );
+}
+
+function Detail({ w, onEdit }: { w: Workflow; onEdit: (source: string) => void }) {
+  const [d, setD] = useState<WorkflowDetail | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const load = () => loadWorkflow(w.name).then(setD, (e) => setErr(e.message));
+    load();
+    // A run started a moment ago is not listed yet.
+    const t = setTimeout(load, 400);
+    const off = watch("workflows", load);
+    return () => (clearTimeout(t), off());
+  }, [w.name]);
+  if (!d) return <p class="auto-nil">{err || "Reading the workflow…"}</p>;
+  return (
+    <>
+      {d.live && (
+        <div aria-live="polite">
+          <h3>Running now</h3>
+          <Results steps={d.live.steps} />
         </div>
       )}
-      {!l.workflows.length && (
-        <Empty
-          title="No saved workflows"
-          action="Add example workflows"
-          onAction={() => act(addExamples)}
-          command="smithy workflow example"
-        >
-          Saved workflows are steps that run commands, ask an agent or you, branch, loop and notify. Start from the
-          examples, or write a prompt with New automation and name it to keep it.
-        </Empty>
-      )}
-      {l.workflows.map((w) => {
-        const running = l.running.includes(w.name);
-        const st = running ? "running" : w.error ? "error" : (w.last?.status ?? "");
-        const why = runBlock(w, running);
-        return (
-          <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
-            <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
-              <strong>{w.name}</strong>
-              <span class={st === "error" ? "err" : "t3"}>{st}</span>
-              {!!w.schedules?.length && (
-                <a class="t3" href="#/automations/cron">
-                  cron: {w.schedules.join(", ")}
-                </a>
-              )}
-              {w.last && (
-                <span class="t3">
-                  last {w.last.status} {when(w.last.started)}
-                </span>
-              )}
-              <span class="btns" style="margin-left:auto">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={!!why}
-                  aria-describedby={why ? "why-" + w.name : undefined}
-                  onClick={() =>
-                    w.inputs && Object.keys(w.inputs).length
-                      ? setForm({ name: w.name, inputs: { ...w.inputs } })
-                      : act(async () => {
-                          await runWorkflow(w.name);
-                          setOpen(w.name);
-                        })
-                  }
-                >
-                  Run
-                </Button>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  onClick={() => setOpen(open === w.name ? "" : w.name)}
-                  aria-expanded={open === w.name}
-                >
-                  {open === w.name ? "Close" : "Open"}
-                </Button>
-              </span>
-            </div>
-            {why && (
-              <p class="hint" id={"why-" + w.name}>
-                {why}
-              </p>
-            )}
-            {w.description && <p class="hint">{w.description}</p>}
-            {w.error && <Notice variant="danger">{w.error}</Notice>}
-            {form?.name === w.name && (
-              <form
-                aria-label={`Inputs for ${w.name}`}
-                style="display:flex;flex-direction:column;gap:6px"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = form;
-                  setForm(null);
-                  act(async () => {
-                    await runWorkflow(f.name, f.inputs);
-                    setOpen(f.name);
-                  });
-                }}
-              >
-                {Object.keys(form.inputs)
-                  .sort()
-                  .map((k) => (
-                    <label style="display:flex;gap:8px;align-items:center">
-                      <span class="mono t3" style="min-width:120px">
-                        {k}
-                      </span>
-                      <Input
-                        size="sm"
-                        style="flex:1"
-                        value={form.inputs[k]}
-                        onInput={(e) => setForm({ ...form, inputs: { ...form.inputs, [k]: e.currentTarget.value } })}
-                      />
-                    </label>
-                  ))}
-                <span class="btns">
-                  <Button variant="primary" size="sm" type="submit">
-                    Run {w.name}
-                  </Button>
-                  <Button variant="quiet" size="sm" onClick={() => setForm(null)}>
-                    Cancel
-                  </Button>
-                </span>
-              </form>
-            )}
-            {open === w.name && d && (
-              <div style="display:flex;flex-direction:column;gap:8px">
-                {d.live && (
-                  <div aria-label="Running now" aria-live="polite">
-                    <SectionHeader as="h3" title="Running now" />
-                    <Results steps={d.live.steps} />
-                  </div>
-                )}
-                <SectionHeader as="h3" title="Steps" />
-                <Steps steps={d.info.steps ?? []} />
-                <SectionHeader as="h3" title="Runs" />
-                {!d.history.length && <p class="t3">No runs yet.</p>}
-                {d.history.map((r) => (
-                  <Collapsible trigger={runHead(r)}>
-                    {r.outputs && Object.keys(r.outputs).length > 0 && (
-                      <p class="hint">
-                        outputs:{" "}
-                        {Object.entries(r.outputs)
-                          .map(([k, v]) => `${k}=${v}`)
-                          .join(", ")}
-                      </p>
-                    )}
-                    <Results steps={r.steps} />
-                  </Collapsible>
-                ))}
-                {edit === null ? (
-                  <span class="btns">
-                    <Button size="sm" onClick={() => setEdit(d.source)}>
-                      Edit
-                    </Button>
+      <h3>Steps</h3>
+      <Steps steps={d.info.steps ?? []} />
+      <h3>Runs</h3>
+      <Runs runs={d.history} />
+      <div class="acts2">
+        <Btn i="edit" on={() => onEdit(d.source)}>
+          Edit the file
+        </Btn>
+        <span class="t3 cut auto-path">{w.file}</span>
+      </div>
+    </>
+  );
+}
+
+function lastWord(w: Workflow) {
+  if (!w.last) return "Not run yet";
+  const r = went(w.last);
+  return (
+    (r === "ok" ? "Went well " : r === "run" ? "Running since " : "Failed ") +
+    (r === "run" ? clock(w.last.started) : moment(w.last.started))
+  );
+}
+
+export default function Workflows({
+  list,
+  running,
+  open,
+  setOpen,
+  reload,
+}: {
+  list: Workflow[];
+  running: string[];
+  open: string;
+  setOpen: (name: string) => void;
+  reload: () => void;
+}) {
+  const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
+  const [edit, setEdit] = useState<{ w: Workflow; source: string } | null>(null);
+  const run = (name: string, inputs?: Record<string, string>) =>
+    runWorkflow(name, inputs).then(
+      () => (void notify(name + " started"), setOpen(name), setTimeout(reload, 300)),
+      fails("Could not run " + name),
+    );
+  return (
+    <>
+      <Box t="Workflows" r={<span class="t3">Several steps, one after another</span>}>
+        {list.map((w) => {
+          const live = running.includes(w.name);
+          const why = runBlock(w, live);
+          const on = open === w.name;
+          return (
+            <>
+              <Row
+                key={w.name}
+                cls="auto-wf"
+                lead={
+                  <span class="ic">
+                    <I n="layers" />
                   </span>
-                ) : (
-                  <div style="display:flex;flex-direction:column;gap:6px">
-                    <Textarea
-                      aria-label={`Edit ${w.name}`}
-                      invalid={!!check}
-                      rows={18}
-                      spellcheck={false}
-                      style="font-family:var(--sph-font-mono);width:100%"
-                      value={edit}
-                      onInput={(e) => setEdit(e.currentTarget.value)}
-                    />
-                    <Notice variant={check ? "danger" : "success"}>{check || "Valid."}</Notice>
-                    <span class="btns">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={!!check}
-                        onClick={() =>
-                          act(async () => {
-                            await saveWorkflow(w.name, edit);
-                            setEdit(null);
-                          })
-                        }
-                      >
-                        {w.schedules?.length ? "Save (turns its schedules off)" : "Save"}
-                      </Button>
-                      <Button variant="quiet" size="sm" onClick={() => setEdit(null)}>
-                        Cancel
-                      </Button>
+                }
+                t={w.name}
+                d={w.description || lastWord(w)}
+                on={() => setOpen(on ? "" : w.name)}
+                right={
+                  <>
+                    <span class="steps auto-chips" aria-hidden="true">
+                      {(w.steps ?? []).slice(0, 3).map((s) => (
+                        <span>{s.id}</span>
+                      ))}
+                      {(w.steps ?? []).length > 3 && <span>+{w.steps.length - 3}</span>}
                     </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
+                    {live ? (
+                      <Badge k="ember">running</Badge>
+                    ) : w.error ? (
+                      <Badge k="fail">error</Badge>
+                    ) : w.last && went(w.last) === "bad" ? (
+                      <Badge k="fail">failed</Badge>
+                    ) : null}
+                    <Btn
+                      s
+                      i="play"
+                      off={!!why}
+                      label={why || "Run " + w.name}
+                      on={() =>
+                        w.inputs && Object.keys(w.inputs).length
+                          ? setForm({ name: w.name, inputs: { ...w.inputs } })
+                          : void run(w.name)
+                      }
+                    >
+                      Run
+                    </Btn>
+                    <button
+                      type="button"
+                      class="ib s auto-more"
+                      aria-expanded={on}
+                      aria-label={(on ? "Close " : "Open ") + w.name}
+                      onClick={() => setOpen(on ? "" : w.name)}
+                    >
+                      <I n="chev" z={16} />
+                    </button>
+                  </>
+                }
+              />
+              <Fold open={on}>
+                <div class="auto-open">
+                  <p class="t3">
+                    {lastWord(w)}
+                    {!!w.schedules?.length && (
+                      <>
+                        . Runs by itself as{" "}
+                        <a class="lk" href="#/automations/cron">
+                          {w.schedules.join(", ")}
+                        </a>
+                      </>
+                    )}
+                  </p>
+                  {w.error && <p class="auto-bad">{w.error}</p>}
+                  {why && <p class="t3">{why}</p>}
+                  <Detail w={w} onEdit={(source) => setEdit({ w, source })} />
+                </div>
+              </Fold>
+            </>
+          );
+        })}
+      </Box>
+      {edit && (
+        <Editor
+          name={edit.w.name}
+          source={edit.source}
+          scheduled={!!edit.w.schedules?.length}
+          close={() => (setEdit(null), reload())}
+        />
+      )}
+      <Dialog
+        open={!!form}
+        close={() => setForm(null)}
+        t={"Run " + (form?.name ?? "")}
+        foot={
+          <>
+            <Btn k="g" on={() => setForm(null)}>
+              Cancel
+            </Btn>
+            <Btn
+              k="p"
+              i="play"
+              on={() => {
+                if (form) void run(form.name, form.inputs);
+                setForm(null);
+              }}
+            >
+              Run
+            </Btn>
+          </>
+        }
+      >
+        {form &&
+          Object.keys(form.inputs)
+            .sort()
+            .map((k) => (
+              <label class="lab">
+                {k}
+                <input
+                  class="inp"
+                  value={form.inputs[k]}
+                  onInput={(e) => setForm({ ...form, inputs: { ...form.inputs, [k]: e.currentTarget.value } })}
+                />
+              </label>
+            ))}
+      </Dialog>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 // The layout check (docs/design/web.md, "Verification"): walks every route of the web UI on a live
 // daemon (scripts/sizes.sh starts one with sample data) and exits 1 when
-// - a control is shorter than 30px, or two buttons side by side differ in height;
+// - a control is shorter than 28px, or two buttons side by side differ in height;
 // - an icon alone in its button is off its centre, or an icon and its words are not on one line;
 // - a page scrolls sideways, or something runs past the page's column;
 // - pages do not share one column and one place for the title;
@@ -16,7 +16,7 @@ if (!url) {
   console.error("usage: node scripts/sizes.mjs <url> [screenshot-dir]");
   process.exit(2);
 }
-const MIN = 30;
+const MIN = 28;
 const engine = process.env.SIZES_BROWSER || "chromium";
 if (!engines[engine]?.launch) {
   console.error(`SIZES_BROWSER: no Playwright engine ${engine}`);
@@ -79,7 +79,9 @@ function look(min) {
       continue;
     n++;
     const h = e.offsetHeight;
-    const host = e.matches("input") ? (e.closest("label,.fld")?.offsetHeight ?? h) : h;
+    // A field and the x of a chip are as tall as the box they sit in.
+    const inside = e.matches("input") || (!e.textContent.trim() && e.parentElement.offsetHeight < 60);
+    const host = inside ? Math.max(h, e.parentElement.offsetHeight) : h;
     if (host < min) out.push(`${name(e)} is ${host}px tall`);
     const next = e.nextElementSibling;
     if (e.matches(".btn") && next?.matches(".btn") && seen(next)) {

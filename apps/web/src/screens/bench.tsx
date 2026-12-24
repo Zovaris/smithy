@@ -1,262 +1,256 @@
-import { PageHead } from "../components/pagehead";
+// Bench runs smithy's own tasks on an agent, one headless run each in a fresh repo, and puts two
+// saved runs side by side, the way `smithy bench compare` does.
 import { useEffect, useState } from "preact/hooks";
-import { Button } from "@zovaris/sephiro/button";
-import { CodeBlock } from "@zovaris/sephiro/code-block";
-import { Dialog } from "@zovaris/sephiro/dialog";
-import { Notice } from "@zovaris/sephiro/notice";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
-import { Select } from "@zovaris/sephiro/select";
-import { Table } from "@zovaris/sephiro/table";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/code-block.css";
-import "@zovaris/sephiro/css/dialog.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/section-header.css";
-import "@zovaris/sephiro/css/select.css";
-import "@zovaris/sephiro/css/table.css";
-import "../components/table.css";
-import { SegmentedControl } from "@zovaris/sephiro/segmented-control";
-import "@zovaris/sephiro/css/segmented-control.css";
-import { getJSON, postJSON } from "../lib/client";
+import { Badge, Box, Btn, Empty, Harness, I, Page, Row } from "../kit/kit";
+import { Confirm, Pick, type Choice } from "../components/pick";
+import { Read } from "../components/read";
+import {
+  cost,
+  deltas,
+  headline,
+  loadCompare,
+  loadRuns,
+  loadStatus,
+  pair,
+  startBench,
+  taskName,
+  took,
+  type Compare,
+  type Result,
+  type Run,
+  type Status,
+} from "../lib/bench";
 import { useLive, watch } from "../lib/live";
-import { agentName } from "../lib/store";
-import { St } from "../components/ui";
-import { plural, tail } from "../lib/text";
-import { Loading } from "../components/loading";
 import { benchEstimate } from "../lib/stats";
+import { agentName } from "../lib/store";
+import { plural, tail } from "../lib/text";
+import "./bench.css";
 
-type Usage = { cost_usd?: number };
-type Run = {
-  id: string;
-  agent: string;
-  model?: string;
-  skills?: string;
-  started: string;
-  seconds: number;
-  passed: number;
-  total: number;
-  pass_rate: number;
-  usage: Usage;
-};
-type Task = { pass: boolean; seconds: number } | null;
-type Cmp = {
-  pass_rate_delta: number;
-  seconds_delta: number;
-  tokens_delta: number;
-  cost_delta: number | null;
-  regressed: string[];
-  fixed: string[];
-  rows: { id: string; kind: string; a: Task; b: Task }[];
-};
+const who = (r: Run) => [agentName(r.agent), r.model, r.skills && "skills " + r.skills].filter(Boolean).join(", ");
+const said = (r: Result) => (!r ? "not run" : (r.pass ? "passed" : "failed") + " in " + Math.round(r.seconds) + "s");
 
-const cost = (u: Usage) => (u.cost_usd == null ? "?" : "$" + u.cost_usd.toFixed(2));
-const mark = (t: Task) => (t == null ? "-" : t.pass ? "pass" : "FAIL");
-const sign = (n: number, d = 1) => (n >= 0 ? "+" : "") + n.toFixed(d);
-
-type Status = { running: boolean; agent?: string; model?: string; started?: string; error?: string; log?: string };
-
-// Bench lists saved `smithy bench run` results, starts a new run on an agent, and compares two
-// runs the way `smithy bench compare` does.
 export default function Bench() {
-  const l = useLive();
+  const live = useLive();
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [a, setA] = useState("");
   const [b, setB] = useState("");
-  const [cmp, setCmp] = useState<Cmp | null>(null);
+  const [cmp, setCmp] = useState<Compare | null>(null);
   const [st, setSt] = useState<Status>({ running: false });
   const [agent, setAgent] = useState("");
   const [err, setErr] = useState("");
   const [sure, setSure] = useState(false);
-  const ready = (l.setup?.agents ?? []).filter((r) => r.ready && r.kind === "cli");
-  const pick0 = agent || l.setup?.default.agent || ready[0]?.name || "";
+  const [at, setAt] = useState(-1);
+  const ready = (live.setup?.agents ?? []).filter((r) => r.ready && r.kind === "cli");
+  const pick = agent || live.setup?.default.agent || ready[0]?.name || "";
 
   const load = () =>
-    getJSON<Run[]>("/v1/bench")
-      .catch((): Run[] => [])
-      .then((rs) => {
+    loadRuns().then(
+      (rs) => {
         setRuns(rs);
-        if (rs.length > 1) {
-          setA(rs[1].id);
-          setB(rs[0].id);
-        }
-      });
-  const poll = () =>
-    getJSON<Status>("/v1/bench/status")
-      .catch((): Status => ({ running: false }))
-      .then(setSt);
+        const [x, y] = pair(rs);
+        setA(x);
+        setB(y);
+      },
+      (e) => setErr(e.message),
+    );
+  const poll = () => loadStatus().then(setSt, () => {});
   useEffect(() => {
-    load();
-    poll();
+    void load();
+    void poll();
+    return watch("bench", () => void poll().then(load));
   }, []);
-  useEffect(() => watch("bench", () => poll().then(() => load())), []);
-  const run = async () => {
-    setSure(false);
+  useEffect(() => {
+    if (a && b) loadCompare(a, b).then(setCmp, () => setCmp(null));
+  }, [a, b]);
+  const run = () => {
     setErr("");
-    await postJSON("/v1/bench/run", { agent: pick0 }).catch((e: Error) => setErr(e.message));
-    poll();
+    void startBench(pick).then(poll, (e) => setErr(e.message));
   };
-  const runner = (
-    <div class="card pad bench-run">
-      <div class="top2" style="flex-wrap:wrap;gap:12px">
-        {ready.length > 1 ? (
-          <SegmentedControl
-            ariaLabel="Agent"
-            size="sm"
-            value={pick0}
-            onValueChange={setAgent}
-            options={ready.map((r) => ({ value: r.name, label: agentName(r.name) }))}
-          />
-        ) : (
-          <span>{pick0 ? agentName(pick0) : "No CLI agent is ready. Set one up in Settings."}</span>
-        )}
-        <span class="sp" />
-        {st.running ? (
-          <St s="working" word={`running on ${agentName(st.agent ?? "")}`} />
-        ) : (
-          <Button variant="primary" size="sm" disabled={!pick0} onClick={() => setSure(true)}>
-            Run the bench…
-          </Button>
-        )}
+
+  const A = runs?.find((r) => r.id === a);
+  const B = runs?.find((r) => r.id === b);
+  const two = !!A && !!B && A.id !== B.id;
+  const rows = cmp?.rows ?? [];
+  const tasks = runs?.[0]?.total;
+  const starter = (
+    <>
+      {ready.length > 1 && (
+        <Pick v={pick} label="Agent" set={setAgent} of={ready.map((r): Choice => [r.name, agentName(r.name)])} />
+      )}
+      <Btn k="p" i="play" load={st.running} off={!pick} on={() => setSure(true)}>
+        {st.running ? "Running" : "Run the bench"}
+      </Btn>
+    </>
+  );
+  const chosen = rows[at];
+  const hint = chosen
+    ? `${taskName(chosen.id)} (${chosen.kind}): ` +
+      (two ? `first run ${said(chosen.a)}, second ${said(chosen.b)}` : said(chosen.b))
+    : "Each square is a task. Choose one to see which.";
+  const line = (r: Run, side: "a" | "b", tag: string) => (
+    <div class="bench-line">
+      <span class="tx">
+        <b>
+          {agentName(r.agent)}
+          {two && <Badge>{tag}</Badge>}
+        </b>
+        <span class="d">
+          {[r.model, r.skills && "skills " + r.skills, cost(r.usage), took(r.seconds)].filter(Boolean).join(", ")}
+        </span>
+      </span>
+      <div class="bench-marks" aria-hidden="true">
+        {rows.map((t, i) => {
+          const x = t[side];
+          return (
+            <i
+              class={`${!x ? "" : x.pass ? "bench-ok" : "bench-bad"} ${at === i ? "bench-on" : ""}`}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setAt(i)}
+              onClick={() => setAt(i)}
+            >
+              {x && <I n={x.pass ? "check" : "x"} z={12} />}
+            </i>
+          );
+        })}
       </div>
-      <p class="t3 small">
-        Runs every task in a fresh temp repo, one headless run each; takes a few minutes and spends tokens. Same as{" "}
-        <code>smithy bench run --agent {pick0 || "<cli>"}</code>.
-      </p>
-      {(err || st.error) && <Notice variant="danger">{err || "Last run: " + st.error}</Notice>}
-      {st.log && (st.running || st.error) && <CodeBlock code={tail(st.log, 8)} wrap />}
-      {sure && <Confirm agent={pick0} runs={runs ?? []} onRun={run} onClose={() => setSure(false)} />}
+      <strong>
+        {r.passed}
+        <small>of {r.total}</small>
+      </strong>
     </div>
   );
-  useEffect(() => {
-    if (!a || !b) return;
-    getJSON<Cmp>(`/v1/bench/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)
-      .catch(() => null)
-      .then(setCmp);
-  }, [a, b]);
-  if (!runs) return <Loading label="Reading the runs" />;
-  const pick = (v: string, set: (s: string) => void) => (
-    <Select
-      size="sm"
-      ariaLabel="Run"
-      value={v}
-      onValueChange={set}
-      options={runs.map((r) => ({ value: r.id, label: r.id }))}
-    />
-  );
+  const only = (ids: string[]) =>
+    ids.map((id) => <Row t={taskName(id)} right={<Badge>{rows.find((r) => r.id === id)?.kind}</Badge>} />);
+  const estimate = benchEstimate(runs ?? [], pick);
+
   return (
-    <section class="page" aria-label="Bench">
-      <PageHead
-        title="Bench"
-        sub={
-          <>
-            {runs.length
-              ? plural(runs.length, "saved run", "saved runs")
-              : "No runs yet. Start one below; its result shows here when it ends."}{" "}
-            Bench runs use smithy's own tasks, not a project.
-          </>
-        }
-      />
-      {runner}
-      {!!runs.length && (
-        <div class="card">
-          {runs.map((r) => (
-            <div class="row2">
-              <div class="top2">
-                <span class="mono" style="font-weight:500">
-                  {r.id}
+    <Page t="Bench" tools={runs && !runs.length ? undefined : starter}>
+      {(err || st.error) && (
+        <p class="bench-bad-note" role="alert">
+          {err || "The last run failed: " + st.error}
+        </p>
+      )}
+      {(st.running || st.error) && (
+        <Box t={st.running ? "Running on " + agentName(st.agent ?? "") : "Its log"} pad>
+          <pre class="bench-log" aria-live="polite">
+            {st.log ? tail(st.log, 8) : "Starting…"}
+          </pre>
+        </Box>
+      )}
+      {runs && !runs.length && !st.running && (
+        <Empty
+          i="chart"
+          t={pick ? "Do your skills help?" : "No CLI agent is ready"}
+          d={
+            pick ? (
+              <>
+                The bench gives an agent smithy's own tasks, each in a fresh repo, and counts what their tests accept.
+                Run it twice and compare. From a terminal: <code>smithy bench run --agent {pick}</code>
+              </>
+            ) : (
+              "Set one up to run the bench."
+            )
+          }
+        >
+          {pick ? (
+            starter
+          ) : (
+            <a class="btn p" href="#/agents">
+              See the agents
+            </a>
+          )}
+        </Empty>
+      )}
+      {!!runs?.length && (
+        <p class="bench-why">
+          {tasks ? plural(tasks, "task", "tasks") : "Tasks"} of smithy's own, the same for every run. Compare two runs
+          to know if a model or your skills are worth their tokens.
+        </p>
+      )}
+      {cmp && B && A && (
+        <Box t={two ? headline(cmp) : `${B.passed} of ${B.total} tasks passed`} pad>
+          {two && line(A, "a", "First")}
+          {line(B, "b", "Second")}
+          <Read n={rows.length} at={at} set={setAt} text={hint} label="Tasks of the run" cls="bench-hint">
+            {hint}
+          </Read>
+          {runs!.length > 1 && (
+            <div class="bench-pick">
+              {(
+                [
+                  ["First", a, setA],
+                  ["Second", b, setB],
+                ] as const
+              ).map(([t, v, set]) => (
+                <span>
+                  {t}
+                  <Pick
+                    v={v}
+                    label={t + " run"}
+                    w={300}
+                    set={set}
+                    of={runs!.map((r): Choice => [
+                      r.id,
+                      `${agentName(r.agent)}, ${r.started.slice(5)}`,
+                      `${r.passed} of ${r.total}`,
+                    ])}
+                  />
                 </span>
-                <span class="sp" />
-                <span class="mono">
-                  {r.passed}/{r.total} · {Math.round(r.pass_rate * 100)}%
-                </span>
-              </div>
-              <span class="t3 small">
-                {[r.agent, r.model, r.skills && "skills " + r.skills].filter(Boolean).join(" · ")} ·{" "}
-                {Math.round(r.seconds)}s · {cost(r.usage)}
-              </span>
+              ))}
+              {two && <p>{deltas(cmp)}</p>}
             </div>
-          ))}
+          )}
+        </Box>
+      )}
+      {two && cmp && (!!cmp.fixed.length || !!cmp.regressed.length) && (
+        <div class="two2">
+          <Box t="Passed only in the second">
+            {only(cmp.fixed)}
+            {!cmp.fixed.length && <p class="bench-nil">None.</p>}
+          </Box>
+          <Box t="Passed only in the first">
+            {only(cmp.regressed)}
+            {!cmp.regressed.length && <p class="bench-nil">None.</p>}
+          </Box>
         </div>
       )}
-      {runs.length > 1 && (
-        <>
-          <SectionHeader as="h3" title="Compare" />
-          <p class="btns" style="align-items:center">
-            a {pick(a, setA)} b {pick(b, setB)}
-          </p>
-          {cmp && (
-            <>
-              <p>
-                pass rate {sign(cmp.pass_rate_delta * 100)}pt · time {sign(cmp.seconds_delta)}s · tokens{" "}
-                {sign(cmp.tokens_delta, 0)} · cost {cmp.cost_delta == null ? "unknown" : sign(cmp.cost_delta, 2) + "$"}
-              </p>
-              {!!cmp.regressed.length && <p>regressed: {cmp.regressed.join(", ")}</p>}
-              {!!cmp.fixed.length && <p>fixed: {cmp.fixed.join(", ")}</p>}
-              <div class="card scrollx">
-                <Table
-                  density="compact"
-                  rowKey="id"
-                  rows={cmp.rows}
-                  columns={[
-                    { key: "id", label: "task" },
-                    { key: "kind", label: "kind", render: (r) => <span class="t3">{r.kind}</span> },
-                    { key: "a", label: "a", render: (r) => mark(r.a) },
-                    { key: "b", label: "b", render: (r) => mark(r.b) },
-                  ]}
-                />
-              </div>
-            </>
-          )}
-        </>
+      {!!runs?.length && (
+        <Box t="Saved runs" r={<span class="t3">{runs.length}</span>}>
+          {runs.map((r) => (
+            <Row
+              key={r.id}
+              lead={<Harness a={r.agent} z={36} />}
+              t={who(r)}
+              d={`${r.passed} of ${r.total} passed, ${took(r.seconds)}, ${cost(r.usage)}`}
+              on={() => {
+                if (r.id === b) return;
+                setA(b);
+                setB(r.id);
+              }}
+              right={
+                <>
+                  {r.id === b ? <Badge>{two ? "Second" : "Shown"}</Badge> : r.id === a ? <Badge>First</Badge> : null}
+                  <span class="t3">{r.started}</span>
+                </>
+              }
+            />
+          ))}
+        </Box>
       )}
-    </section>
-  );
-}
-
-// Confirm is the step before a bench run: what past runs on this agent took and cost.
-function Confirm({
-  agent,
-  runs,
-  onRun,
-  onClose,
-}: {
-  agent: string;
-  runs: Run[];
-  onRun: () => void;
-  onClose: () => void;
-}) {
-  const e = benchEstimate(runs, agent);
-  const tasks = runs.find((r) => r.agent === agent)?.total ?? runs[0]?.total;
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={"Run the bench on " + agentName(agent) + "?"}
-      escHint
-      footer={
-        <span class="btns">
-          <Button variant="primary" size="sm" onClick={onRun}>
-            Run the bench
-          </Button>
-          <Button size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-        </span>
-      }
-    >
-      <p>
-        {e.runs ? (
-          <>
-            About {Math.max(1, Math.round(e.seconds / 60))} min
-            {e.cost == null ? "; past runs reported no cost" : <> and {"$" + e.cost.toFixed(2)}</>}, the average of{" "}
-            {plural(e.runs, "past run", "past runs")} on {agentName(agent)}.
-          </>
-        ) : (
-          <>No past run on {agentName(agent)} to estimate from: a run usually takes a few minutes.</>
-        )}{" "}
-        It runs {tasks ? plural(tasks, "task", "tasks") : "every task"} headless, one fresh temp repo each, and spends
+      <Confirm
+        open={sure}
+        close={() => setSure(false)}
+        t={"Run the bench on " + agentName(pick) + "?"}
+        act="Run it"
+        k="p"
+        i="play"
+        on={run}
+      >
+        {estimate.runs
+          ? `About ${Math.max(1, Math.round(estimate.seconds / 60))} minutes${estimate.cost == null ? "; past runs reported no cost" : " and $" + estimate.cost.toFixed(2)}, the average of ${plural(estimate.runs, "past run", "past runs")}. `
+          : "No past run on this agent to estimate from. A run usually takes a few minutes. "}
+        It runs {tasks ? plural(tasks, "task", "tasks") : "every task"} headless, each in a fresh repo, and spends
         tokens on your account.
-      </p>
-    </Dialog>
+      </Confirm>
+    </Page>
   );
 }
