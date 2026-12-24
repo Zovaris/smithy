@@ -483,16 +483,38 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))
 }
 
+// turnOnce runs one turn: in the harness session the last turn left when that still fits the
+// conversation, else in a new one that gets the conversation pasted.
 func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
+	if s, unseen, ok := r.resumable(history); ok {
+		reply, err := r.turnIn(ctx, msg, history, unseen, &s, e)
+		if !errors.Is(err, errLostSession) {
+			return reply, err
+		}
+	}
+	return r.turnIn(ctx, msg, history, nil, nil, e)
+}
+
+// turnIn is one try of a turn: in the harness session prev with only what it has not seen, or in
+// a new one when prev is nil.
+func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Exchange, prev *harnessSession, e Emit) (string, error) {
 	r.n++
 	base := filepath.Join(r.sdir, "turn-"+strconv.Itoa(r.n))
 	prompt, log := base+".prompt.md", base+".log"
 	r.lastLog = log
 	limit := transcriptCap(r.agent, r.model)
-	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, r.instr, cliPrompt(history, msg, limit))), 0o600); err != nil {
+	body := unseenPrompt(unseen, msg, limit)
+	if prev == nil {
+		body = withSystem(r.agent, false, r.instr, cliPrompt(history, msg, limit))
+	}
+	if err := os.WriteFile(prompt, []byte(body), 0o600); err != nil {
 		return "", err
 	}
+	_ = os.Remove(agents.SessionFile(log))
 	args := []string{"agent"}
+	if prev != nil {
+		args = append(args, "--resume", prev.ID)
+	}
 	if r.readonly {
 		args = append(args, "--readonly")
 	}
@@ -532,6 +554,7 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	var codexUsage *usage.Usage
 	var codexStart time.Time
 	var codexError string
+	var held []byte // plain text of a continued JSON run: it may only say that the session is gone
 	follow := func(all bool) {
 		f, err := os.Open(log)
 		if err != nil {
@@ -588,7 +611,9 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 				keep = append(keep, l...)
 			}
 		}
-		if len(keep) > 0 {
+		if prev != nil && (cs != nil || oc != nil) {
+			held = append(held, keep...)
+		} else if len(keep) > 0 {
 			e.Text(string(keep))
 		}
 	}
@@ -614,14 +639,27 @@ loop:
 		}
 	}
 	follow(true)
+	var exit *exec.ExitError
+	if prev != nil && ctx.Err() == nil && errors.As(werr, &exit) && exit.ExitCode() == agents.ExitLost {
+		r.forgetSession()
+		return "", errLostSession
+	}
+	if len(held) > 0 {
+		e.Text(string(held))
+	}
+	var spent *usage.Usage
 	if codexUsage != nil {
-		e.Usage(*codexUsage)
+		spent = codexUsage
 	} else if cs != nil && cs.usage != nil {
-		e.Usage(*cs.usage)
+		spent = cs.usage
 	} else if oc != nil && oc.usage != nil {
-		e.Usage(*oc.usage)
+		spent = oc.usage
 	} else if u, ok := usage.Read(log); ok {
-		e.Usage(u)
+		spent = &u
+	}
+	total := r.turnCost(prev, spent)
+	if spent != nil {
+		e.Usage(*spent)
 	}
 	var out capped
 	out.n = MaxPlanOutput
@@ -662,6 +700,11 @@ loop:
 			}
 			reply = string(b)
 		}
+	}
+	if werr != nil && ctx.Err() == nil {
+		r.forgetSession() // a session that fails must not fail every message after it
+	} else {
+		r.keepSession(agents.ReadSession(log), msg, reply, len(history), summaryOf(history), total)
 	}
 	if ctx.Err() != nil {
 		return reply, ctx.Err()

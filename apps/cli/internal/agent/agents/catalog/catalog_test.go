@@ -36,7 +36,7 @@ func TestQwenAndFreeHandAreHarnesses(t *testing.T) {
 func TestOnlyTheFieldsThatDiffer(t *testing.T) {
 	t.Parallel()
 	c, _ := Lookup("claude")
-	if c.Hooks != HookClaude || c.ResumeFlag == "" || len(c.JSONFlag) == 0 {
+	if c.Hooks != HookClaude || len(c.Resume) == 0 || len(c.JSONFlag) == 0 {
 		t.Errorf("claude = %+v", c)
 	}
 	if g, _ := Lookup("grok"); g.Hooks != "" || len(g.JSONFlag) != 0 {
