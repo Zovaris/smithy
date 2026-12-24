@@ -89,7 +89,7 @@ RUN git config --system credential.https://github.com.helper '!gh auth git-crede
 # that get a volume exist here, so a new volume takes their owner.
 RUN useradd --create-home --uid 10001 --shell /bin/bash smithy \
  && cd /home/smithy \
- && install -d -o smithy -g smithy .smithy .claude .codex .config .config/gh .local .local/share .local/share/mise /work
+ && install -d -o smithy -g smithy .smithy .claude .codex .config .config/gh .local .local/share .local/share/mise .local/share/opencode /work
 
 COPY --chmod=0755 deploy/docker/entrypoint.sh /usr/local/bin/smithy-entrypoint
 
@@ -151,6 +151,8 @@ WORKDIR /work
 # The opt-in for the container listener: the API on every interface, so a published port reaches it.
 # Every route but /v1/hello still needs the daemon token, which is never in the image (see README).
 ENV SMITHY_DAEMON_LISTEN_ALL=1
+# The container is the boundary, so agents run without permission checks (setting agent.permissions).
+ENV SMITHY_AGENT_PERMISSIONS=bypass
 EXPOSE 7477
 
 # The entry point installs the skills on the first daemon start, then becomes the command.

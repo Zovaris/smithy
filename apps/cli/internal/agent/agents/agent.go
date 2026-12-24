@@ -73,7 +73,11 @@ AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy ac
   AGENT_CLI or auto.agent api:<provider>/<model> picks it too. The key comes from smithy auth set
   <provider> only (never an env var or argv; ollama needs none). Text goes to the log; tool calls,
   permission answers and usage with cost become the same events as above; 429 and 5xx are retried.
---profile auto (smithy auto serve's orchestrator; never a full bypass): claude runs with
+Setting agent.permissions bypass (the Docker image's default): every CLI runs without its permission
+  checks, claude with --permission-mode bypassPermissions and codex with
+  --dangerously-bypass-approvals-and-sandbox, and the --profile auto rules below do not apply.
+  Read-only runs and auto.sandbox native keep theirs.
+--profile auto (smithy auto serve's orchestrator): claude runs with
   permission mode dontAsk and an allowed-tools list limited to Read, Edit, Write, Glob, Grep and Bash for
   git, gh, go/npm test and smithy; codex keeps --sandbox workspace-write with approval_policy never;
   opencode gets the same allow-list as OPENCODE_PERMISSION rules (also with --readonly: no edits,
@@ -130,6 +134,7 @@ type Options struct {
 	Account                  string     // the pool account this run uses
 	poolSkip                 []string   // accounts already tried (limited) in this run
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
+	Bypass                   bool       // agent.permissions bypass: no permission checks by the harness (bypass())
 	Resume                   string     // the harness session to continue; the prompt is then only the new message
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
@@ -167,7 +172,7 @@ var installTools = []string{"npm ci", "pnpm install --frozen-lockfile", "yarn in
 const ShowEnv = "SMITHY_SHOW_DIR"
 
 // AutoTools are the only tools a claude session under --profile auto may use; everything else
-// is denied (permission mode dontAsk), so an unattended run never asks and never bypasses.
+// is denied (permission mode dontAsk), so an unattended run never asks. agent.permissions bypass runs without them.
 // smithy itself is allowed only by the absolute paths in Options.SmithyBins.
 func AutoTools(smithy []string) []string {
 	t := []string{"Read", "Edit", "Write", "Glob", "Grep", "Skill"}
@@ -475,6 +480,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if o.Profile == "auto" {
 			perm = "dontAsk"
 		}
+		if o.bypass() {
+			perm = "bypassPermissions"
+		}
 		if o.ReadOnly {
 			perm = "plan"
 		}
@@ -489,9 +497,12 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		}
 		kit, kitSettings := takeArg(kit, "--settings")
 		if o.Profile == "auto" && !o.ReadOnly {
-			tools, denied, note := AutoTools(o.SmithyBins), AutoDenied(o.SmithyBins), AutoNote
-			a = append(append(a, "--allowedTools"), tools...)
-			a = append(append(a, "--disallowedTools"), denied...)
+			note := BypassNote
+			if !o.bypass() {
+				note = AutoNote
+				a = append(append(a, "--allowedTools"), AutoTools(o.SmithyBins)...)
+				a = append(append(a, "--disallowedTools"), AutoDenied(o.SmithyBins)...)
+			}
 			if kitPrompt != "" {
 				note += "\n\n" + kitPrompt
 				kitPrompt = ""
@@ -526,6 +537,8 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		a = []string{"codex", "exec"}
 		if o.ReadOnly {
 			a = append(a, "--sandbox", "read-only")
+		} else if o.bypass() {
+			a = append(a, "--dangerously-bypass-approvals-and-sandbox")
 		} else {
 			a = append(a, "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access="+strconv.FormatBool(o.Sandbox != "native"))
 			if gitDir != "" {
@@ -888,6 +901,7 @@ func run(o Options) int {
 	if o.Cwd == "" {
 		o.Cwd, _ = os.Getwd()
 	}
+	o.Bypass = BypassSet()
 	if o.Profile == "auto" {
 		o.SmithyBins = SmithyPaths()
 		o.AddDirs = AutoDirs(o.SmithyBins)

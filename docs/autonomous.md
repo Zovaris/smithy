@@ -520,13 +520,14 @@ bot an admin with the Manage Topics right; a bot that is not an admin needs priv
 Issue text can carry injected instructions. Run unattended mode under a dedicated OS user or
 machine, with a fine-grained, repo-scoped GitHub token and a test or least-privilege Linear key.
 
-- **What each harness gets under `--profile auto`:**
+- **What each harness gets under `--profile auto`,** unless `agent.permissions` is `bypass`: then every
+  harness runs any command, and only the guard and the limits of its machine and logins hold it.
 
   | Harness | Allow-list |
   |---|---|
   | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) installs from a lockfile (`npm ci`) and `smithy deps add` for the packages an approved plan names; config edits, credential and network commands, and secret files denied |
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
-  | OpenCode | smithy's allow-list as `OPENCODE_PERMISSION` rules: bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
+  | OpenCode | smithy's allow-list as permission rules (`OPENCODE_CONFIG_CONTENT`, and `OPENCODE_PERMISSION` for OpenCode 1): bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |
   | Others (agy, copilot, grok, pi, cursor, dsh, qwen, freehand) | their own headless mode, no smithy allow-list |
 

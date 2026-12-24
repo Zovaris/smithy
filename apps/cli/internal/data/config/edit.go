@@ -19,6 +19,7 @@ var enums = map[string][]string{
 	"warden.cleanup":               {"auto", "ask"},
 	"warden.mode":                  {"smelt fast", "smelt normal", "smelt full", "plain"},
 	"agent.effort":                 {"low", "medium"},
+	"agent.permissions":            {"default", "bypass"},
 	"auto.mode":                    {"labeled", "all"},
 	"git.verify_signatures":        {"off", "warn", "require"},
 	"auto.sandbox":                 {"off", "native"},
@@ -421,7 +422,7 @@ func Remove(repo bool, key string) (string, bool, error) {
 func OwnerOnly(key string) bool {
 	switch key {
 	case "daemon.allow", "daemon.origins", "daemon.listen", "daemon.trusted_proxies", "daemon.port", "daemon.socket", "files.show_sensitive",
-		"session.max", "auto.max_per_day", "auto.merge":
+		"session.max", "auto.max_per_day", "auto.merge", "agent.permissions":
 		return true
 	}
 	if strings.HasPrefix(key, "notify.") && slices.ContainsFunc([]string{".chat", ".url", ".webhook", ".channel", ".to"}, func(s string) bool { return strings.HasSuffix(key, s) }) {

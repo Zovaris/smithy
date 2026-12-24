@@ -189,10 +189,25 @@ in the alerts channel once the daemon is back; to leave it out, list the other `
 A variable wins over the stored key. Prefer the store: `docker inspect` shows variables. The agents the
 daemon starts inherit its environment, `GH_TOKEN` included, but not the Discord and Linear keys.
 
+## What an agent can reach
+
+In the image every agent runs without permission checks (`agent.permissions` is `bypass`), so the
+container is the boundary. An agent can use whatever is in it: `GH_TOKEN`, the agent CLIs' logins, the
+stored keys, every clone in `/work`, and the network. The issue or message it works on can carry
+instructions from someone else. So:
+
+- Make `GH_TOKEN` a fine-grained token for the repos in `/work` only (Contents and Pull requests: read
+  and write), not your own login.
+- Protect the default branch on GitHub with required checks. smithy does not merge a pull request with
+  red checks, but an agent with the token could.
+- Use a Linear key and a chat bot that reach only the team and the channels smithy needs.
+
+To give the agents their checks back: `docker compose exec smithy smithy config set agent.permissions default`.
+
 ## Upgrade, back up, remove
 
 Re-creating the container keeps everything in the volumes: `data` (`~/.smithy`: settings, stored keys,
-threads, queue, sessions), `claude`, `codex`, `gh`, `tools` (what mise
+threads, queue, sessions), `claude`, `codex`, `opencode`, `gh`, `tools` (what mise
 installed) and `work`. Work running at that moment stops.
 
 ```sh

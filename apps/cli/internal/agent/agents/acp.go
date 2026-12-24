@@ -104,7 +104,7 @@ func runACP(cmd *exec.Cmd, o Options, prompt string, out *os.File) int {
 	defer outR.Close()
 	cmd.Stdin, cmd.Stdout = inR, outW
 	item := wardenItem(o.Log)
-	sink := acpSink{out: out, allow: !o.ReadOnly, log: o.Log, item: item, auto: o.Profile == "auto", cwd: o.Cwd, bins: o.SmithyBins}
+	sink := acpSink{out: out, allow: !o.ReadOnly, log: o.Log, item: item, auto: o.Profile == "auto" && !o.bypass(), cwd: o.Cwd, bins: o.SmithyBins}
 	type result struct {
 		r   acp.Result
 		err error
