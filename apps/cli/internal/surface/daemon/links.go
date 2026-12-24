@@ -291,6 +291,11 @@ func (sv *Server) refreshLinks(id string) (SessionLinks, bool) {
 	} else if l.links != nil {
 		l.links.Checked = out.Checked
 	}
+	for _, p := range out.PRs {
+		if p.State == "MERGED" || p.State == "CLOSED" {
+			sv.pullOverLocked(p.URL, p.State)
+		}
+	}
 	sv.mu.Unlock()
 	return out, changed
 }

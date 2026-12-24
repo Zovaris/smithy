@@ -195,6 +195,28 @@ func pullOf(id string) (pr, head string, ok bool) {
 	return pr, f[1], err == nil && mergeRe.MatchString(pr) && commitRe.MatchString(f[1])
 }
 
+// pullOverLocked closes the open questions about merging pull request pr, which somebody merged or closed
+// already: there is nothing left to answer, so nothing is handed to who asked.
+func (sv *Server) pullOverLocked(pr, state string) {
+	for id, d := range sv.decisions {
+		if d.Outcome != nil {
+			continue
+		}
+		of, _, ok := pullOf(id)
+		if f := strings.Fields(d.Question); strings.HasPrefix(id, "merge:") && len(f) > 1 {
+			of, ok = strings.TrimSuffix(f[1], "?"), true
+		}
+		if !ok || of != pr {
+			continue
+		}
+		if _, err := sv.recordLocked(d, "already "+strings.ToLower(state), "smithy"); err != nil {
+			sv.log("merge question: " + err.Error())
+			continue
+		}
+		sv.markRoutedLocked(id)
+	}
+}
+
 // answerMerge carries out a person's answer to a merge question and says in the thread what came of it.
 func (sv *Server) answerMerge(d Decision, o Outcome) {
 	pr, head, ok := pullOf(d.ID)

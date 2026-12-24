@@ -11,7 +11,7 @@ import { current, focus, other, show, WIDE, without } from "../lib/split";
 import { ago, open, type Sess, sessions, STATUS_WORD } from "../lib/store";
 import { THEMES } from "../lib/theme";
 import { PAGES } from "../shell/pages";
-import { split } from "./ui";
+import { shortPR, split } from "./ui";
 import "./palette.css";
 
 type Item = {
@@ -53,8 +53,8 @@ export function items(
       return {
         id: "d:" + d.id,
         group: "Waiting on you",
-        label: split(d.question).code || d.question,
-        hint: s?.bot || s?.title,
+        label: split(d.question).code || shortPR(d.question.split("\n")[0]),
+        hint: s?.bot ? undefined : s?.title,
         pic: pic(s),
         run: () => (d.session ? go({ name: "session", id: d.session }) : go({ name: "decisions" })),
       };

@@ -45,3 +45,6 @@
 .pj-tabs > button {
   flex: none;
 }
+.pj-grid + .box {
+  margin-top: 26px;
+}

@@ -13,7 +13,7 @@ import { type Budget, loadBudget } from "../lib/budget";
 import { newsIcon, openNews, readNews, useNews } from "../lib/news";
 import type { Live } from "../lib/live";
 import { fails } from "../lib/notify";
-import { loadProjects, type ProjectList } from "../lib/projects";
+import { loadProjects, type ProjectList, scratch } from "../lib/projects";
 import { href, type View } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
 import { setAuto, useServices } from "../lib/services";
@@ -206,6 +206,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
 }
 
 // Places is which machine and which project: the saved servers and the folders you work in.
+const MENU = 6;
 function Places({ live, shut }: { live: Live; shut: () => void }) {
   const [l, retry] = useServers();
   const [ps, setPs] = useState<ProjectList | null>(null);
@@ -214,6 +215,9 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
   const n = sessions(live.store).filter((s) => s.status === "working").length;
   const asks = open(live.store);
   const state = n ? `Live, ${n} working` : "Live";
+  // The projects you added, else the ones your sessions ran in, without the folders made for a while.
+  const all = ps?.projects.length ? ps.projects : (ps?.known ?? []);
+  const mine = all.filter((x) => !scratch(x.dir));
   const pick = (name: string) => (shut(), pickServer(name));
   return (
     <>
@@ -235,7 +239,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
       ))}
       <h3>Projects</h3>
       <div class="ls">
-        {(ps?.projects ?? []).map((p) => {
+        {mine.slice(0, MENU).map((p) => {
           const wait = asks.filter((d) => live.store.sessions[d.session]?.dir === p.dir).length;
           return (
             <Row
@@ -259,7 +263,12 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
           );
         })}
       </div>
-      {ps && !ps.projects.length && <p class="nil">None yet.</p>}
+      {ps && !mine.length && <p class="nil">None yet.</p>}
+      {all.length > Math.min(mine.length, MENU) && (
+        <a class="lk host-all" href="#/projects">
+          All {all.length} folders
+        </a>
+      )}
       <div class="foot">
         <a class="btn" href="#/projects">
           <I n="plus" z={16} />

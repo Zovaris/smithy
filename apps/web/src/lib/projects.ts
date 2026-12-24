@@ -60,6 +60,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return j;
 }
 
+/** scratch is a folder made for a while, not a project: a temporary one, a worktree or one of smithy's own. */
+export const scratch = (dir: string) =>
+  /^\/(private\/)?(tmp|var\/folders)\/|\/\.smithy\/|\/worktrees\//.test(dir + "/");
 export const loadProjects = () => call<ProjectList>("GET", "/v1/projects");
 export const addProject = (dir: string, def = false) =>
   call<ProjectList>("POST", "/v1/projects", { dir, default: def });
