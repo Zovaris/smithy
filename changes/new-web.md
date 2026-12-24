@@ -7,7 +7,7 @@
 - When the machine does not answer, the app says so where you are, keeps what you wrote and tries again by itself or when you ask.
 - Search (⌘K or Ctrl+K) finds bots, sessions, pages, settings and commands by any of their words.
 
-### Changed
+### Details
 
 - The sidebar is gone. Code sessions are one click away in the bar, or pinned at the left with ⌥[ or Alt+[.
 - The first load of the web app is about half of what it was.
