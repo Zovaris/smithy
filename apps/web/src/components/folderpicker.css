@@ -1,0 +1,32 @@
+.fp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fp-at {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-at .ib:disabled {
+  opacity: 0.35;
+}
+.fp-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-list {
+  height: min(320px, 45dvh);
+  overflow: auto;
+}
+.fp-list .rt .i {
+  transform: rotate(-90deg);
+}
+.fp-err {
+  margin: 0;
+  color: var(--t-fail-text);
+  font-size: 13px;
+}
+.fp-def {
+  margin-right: auto;
+}

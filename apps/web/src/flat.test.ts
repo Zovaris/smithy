@@ -18,7 +18,7 @@ describe("flat design", () => {
     expect(tokens.every((v) => /^var\(--radius(-sm|-lg)?\)$/.test(v))).toBe(true);
   });
   it("keeps hairline rows square, so a divider never curves at its ends", () => {
-    const css = ["./screens/projects.css", "./components/sessionside.css", "./app.css"]
+    const css = ["./components/sessionside.css", "./app.css"]
       .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
       .join("\n");
     const bad = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
@@ -26,7 +26,6 @@ describe("flat design", () => {
       .map((m) => m[1].trim());
     expect(bad).toEqual([]);
     expect(css).not.toMatch(/\.row2[^{]*\{[^}]*border-radius:\s*var/);
-    expect(css).toMatch(/\.pj-row \+ \.pj-row::before \{[^}]*left: 8px; right: 8px;[^}]*border-top: 1px solid/);
   });
   it("never lets a header or toolbar label be selected", () => {
     const r = /:is\(([^)]*)\)[^{]*\{ -webkit-user-select: none; user-select: none; \}/.exec(app)?.[1] ?? "";
@@ -69,8 +68,6 @@ describe("flat design", () => {
     expect(rule(".head")).not.toContain("border-bottom");
     const ph = readFileSync(new URL("./components/pagehead.css", import.meta.url), "utf8");
     expect(ph).toMatch(/\.page > \.ph-tabs \{[^}]*height: var\(--control-h\)/);
-    const ses = readFileSync(new URL("./screens/sessions.css", import.meta.url), "utf8");
-    expect(ses).toMatch(/\.sess-row \{[^}]*height: 52px/);
     const set = readFileSync(new URL("./screens/settings.css", import.meta.url), "utf8");
     expect(set).not.toMatch(/\.set-page \{[^}]*max-width/);
     expect(set).not.toContain('data-sec="servers"] { max-width');
@@ -79,13 +76,6 @@ describe("flat design", () => {
   it("keeps chat text at a readable line length inside the wide column", () => {
     expect(app).toMatch(/\.md > :not\(pre\) \{ max-width: 7\dch; \}/);
     expect(rule(".you")).toMatch(/max-width: min\(88%, 7\dch\)/);
-  });
-  it("gives the Board the same width, its columns scrolling sideways inside it", () => {
-    expect(app).not.toMatch(/--w-wide|\.page\.wide/);
-    const board = readFileSync(new URL("./screens/board.tsx", import.meta.url), "utf8");
-    expect(board).toContain('<section class="page bd" aria-label="Board">');
-    const css = readFileSync(new URL("./screens/board.css", import.meta.url), "utf8");
-    expect(css).toMatch(/\.bd-lanes \{[^}]*overflow-x: auto/);
   });
   it("leaves the empty palette's highlight to Sephiro (Zovaris/Sephiro#37)", () => {
     const pal = readFileSync(

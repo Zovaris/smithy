@@ -13,7 +13,7 @@ import { newsIcon, openNews, readNews, useNews } from "../lib/news";
 import type { Live } from "../lib/live";
 import { fails } from "../lib/notify";
 import { loadProjects, type ProjectList } from "../lib/projects";
-import { go, href, type View } from "../lib/router";
+import { href, type View } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
 import { setAuto, useServices } from "../lib/services";
 import { ago, open, place, type Sess, sessions } from "../lib/store";
@@ -252,7 +252,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
               on={() => {
                 shut();
                 setCurrent(p.dir);
-                go({ name: "projects" });
+                location.hash = "#/projects/@current";
               }}
             />
           );

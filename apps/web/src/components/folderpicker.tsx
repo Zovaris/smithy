@@ -1,13 +1,8 @@
-import { Dialog } from "@zovaris/sephiro/dialog";
-import { Checkbox } from "@zovaris/sephiro/checkbox";
-import { FileBrowser } from "@zovaris/sephiro/file-browser";
-import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/checkbox.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/dialog.css";
-import "@zovaris/sephiro/css/file-browser.css";
 import { useEffect, useState } from "preact/hooks";
+import { Btn, Check, Dialog, I, Row, Search } from "../kit/kit";
 import { listDirs, type DirList } from "../lib/projects";
+import { Loading } from "./loading";
+import "./folderpicker.css";
 
 // FolderPicker browses the daemon machine's folders (GET /v1/fs) and hands back the one chosen,
 // so nobody types a path from memory.
@@ -29,10 +24,12 @@ export default function FolderPicker({
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [def, setDef] = useState(false);
+  const [q, setQ] = useState("");
 
   const go = (dir = "") => {
     setErr("");
     setListErr("");
+    setQ("");
     listDirs(dir)
       .then(setList)
       .catch((e) => setListErr(String(e.message ?? e)));
@@ -52,34 +49,86 @@ export default function FolderPicker({
     else onClose();
   };
   const name = list ? (list.dir.split(/[\\/]/).filter(Boolean).pop() ?? list.dir) : "folder";
+  const sep = list?.dir.includes("\\") ? "\\" : "/";
+  const under = (d: string) => list!.dir.replace(/[\\/]+$/, "") + sep + d;
+  const shown = (list?.dirs ?? []).filter((d) => d.toLowerCase().includes(q.trim().toLowerCase()));
+  // Arrows walk the folders, Enter opens one, Backspace in an empty filter goes up.
+  const keys = (e: KeyboardEvent) => {
+    const box = e.currentTarget as HTMLElement;
+    const rows = [...box.querySelectorAll<HTMLElement>(".fp-list button.tx")];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const to = e.key === "ArrowDown" ? at + 1 : at - 1;
+      if (to < 0) box.querySelector<HTMLElement>("input")?.focus();
+      else rows[Math.min(to, rows.length - 1)]?.focus();
+    } else if (e.key === "Enter" && at < 0 && (e.target as Element).matches("input") && shown[0]) {
+      e.preventDefault();
+      go(under(shown[0]));
+    } else if (e.key === "Backspace" && !q && list?.parent) {
+      e.preventDefault();
+      go(list.parent);
+    }
+  };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
-      title="Add a project"
-      description={host}
-      escHint
-      footer={<Checkbox checked={def} onChange={(e) => setDef(e.currentTarget.checked)} label="Make it the default" />}
+      close={onClose}
+      t="Add a project"
+      w={520}
+      foot={
+        <>
+          <span class="fp-def">
+            <Check on={def} set={() => setDef(!def)}>
+              Make it the default
+            </Check>
+          </span>
+          <Btn k="g" on={onClose}>
+            Cancel
+          </Btn>
+          <Btn k="p" i="plus" load={busy} off={!list} on={() => list && void pick(list.dir)}>
+            Add {name}
+          </Btn>
+        </>
+      }
     >
-      <FileBrowser
-        path={list?.dir ?? ""}
-        entries={(list?.dirs ?? []).map((d) => ({ name: d, kind: "dir" as const }))}
-        onNavigate={go}
-        onPick={pick}
-        loading={!list && !listErr}
-        error={listErr || undefined}
-        dirsOnly
-        label="Folders"
-        labels={{
-          filter: "Filter folders",
-          pick: busy ? "Adding…" : "Add " + name,
-          loading: "Reading folders…",
-          empty: "No folders here.",
-          noMatch: "No folder matches.",
-        }}
-      />
-      {err && <Notice variant="danger">{err}</Notice>}
+      {open && (
+        <div class="fp" onKeyDown={keys}>
+          <div class="fp-at">
+            <button
+              type="button"
+              class="ib s"
+              aria-label="Up one folder"
+              title="Up one folder"
+              disabled={!list?.parent}
+              onClick={() => go(list!.parent)}
+            >
+              <I n="up" z={16} />
+            </button>
+            <span class="t3 s13 fp-path">
+              {list?.dir ?? ""}
+              {host && ` on ${host}`}
+            </span>
+          </div>
+          <Search v={q} set={setQ} label="Filter folders" />
+          <div class="fp-list">
+            {!list && !listErr && <Loading page={false} label="Reading folders" />}
+            {listErr && <p class="nil">{listErr}</p>}
+            {shown.map((d) => (
+              <Row key={d} lead={<I n="folder" />} t={d} on={() => go(under(d))} right={<I n="chev" z={14} />} />
+            ))}
+            {list && !shown.length && !listErr && (
+              <p class="nil">{list.dirs.length ? "No folder matches." : "No folders here."}</p>
+            )}
+          </div>
+          {err && (
+            <p class="fp-err" role="alert">
+              {err}
+            </p>
+          )}
+        </div>
+      )}
     </Dialog>
   );
 }

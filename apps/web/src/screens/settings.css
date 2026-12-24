@@ -824,7 +824,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.glide {
+/* Only the old settings list: the kit has its own .glide. */
+.slide > .glide {
   position: absolute;
   top: 0;
   left: 0;
