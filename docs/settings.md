@@ -125,6 +125,7 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `git.verify_signatures` | `off` | Checks commit signatures where Smithy pulls: when `smithy cleanup` fast-forwards the local base branch (`main`) to `origin`. `warn` names the new commits that are not validly signed (unsigned, bad, expired, revoked or not checkable; a good signature from an untrusted key counts as signed) and still fast-forwards; `require` names them and leaves the local branch where it was. `off`: no check. See any range with `smithy commit signatures`. Installs no git hooks. |
 | `kit.mcp` | `true` | `false` stops giving driven CLIs smithy's own MCP server (`smithy mcp`). Toggled by `/skills` in the TUI and the web Setup screen. |
 | `kit.skills` | (empty) | Comma list of installed skills (smithy's, then `~/.agents/skills` and `~/.smithy/skills`) linked into every driven CLI that takes skills (claude, codex, opencode, pi). Toggled by `/skills`. |
+| `kit.skills_off` | (empty) | Comma list of skills that the claude, codex and opencode sessions smithy starts leave out, by name, wherever they come from. No skill file is touched. Read from your user settings only. The web Skills page switches them ([docs](apps.md#skills)). |
 | `ui.splash` | `true` | `false` skips the short wordmark animation when `smithy` opens; it never plays without a terminal, color or motion, or under 80×24, and any key skips it. |
 | `ui.agent_tabs` | `false` | `true` shows the open sessions as tabs under the chat header; `false` puts an `agents N` chip in the header that opens the agents panel (`tab`, `/agents`). Shown as "Show agent tabs" in `/config`. |
 | `ui.theme` | `steel` | Color theme the TUI and web share: `steel`, `frost`, `plum`, `moss`, `dune`, `dusk`, `rose`, `flexoki` or `tinta`. `/theme` in the TUI and the web palette set it. |
@@ -134,6 +135,9 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `ui.home_art_vis` | `60` | How strongly the Home background shows (the painting or the dot pattern), `0` to `100`. |
 | `ui.voice` | (empty) | The voice read aloud uses in the web and desktop app: a voice name the browser lists, or empty for the system's default. Settings > Appearance > Read-aloud voice lists the voices. |
 | `ui.reduce_motion` | `false` | `true` draws every `smithy` and `smithy stats` frame still: no splash, shimmer or sliding bars (like `SMITHY_REDUCE_MOTION`). |
+| `ui.sounds` | `true` | `false` turns every sound of the web and desktop app off ([docs](apps.md#sounds)). |
+| `ui.sounds_needs`, `ui.sounds_done`, `ui.sounds_failed`, `ui.sounds_bot` | `true` | A short sound when something needs you, when something finishes, when something fails, and when a bot answers. |
+| `ui.sounds_volume` | `50` | How loud the sounds are, `0` to `100`. |
 | `git.branch` | `{type}/{key}-{slug}` | Branch names (`smithy names`); e.g. `agent/{key}-{slug}`. |
 | `git.worktree` | `{parent}/worktrees/{repo}-{branch}` | Where worktrees go. |
 | `git.worktree_auto_remove` | `false` | `true`: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it ([Storage](#storage)). |

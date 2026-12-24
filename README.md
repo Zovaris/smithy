@@ -238,6 +238,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Autonomous mode](docs/autonomous.md)
 - [Always-on in Docker, with Discord and Linear](docs/docker.md)
 - [Harnesses](docs/harnesses.md)
+- [Skills, tools and apps](docs/apps.md)
 - [Chat and TUI guide](docs/harness-guide.md)
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
