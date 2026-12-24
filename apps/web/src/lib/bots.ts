@@ -143,10 +143,28 @@ export function botFacts(b: BotInfo): string[] {
 /** The names a bot file takes, as the daemon checks them. */
 export const BOT_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-/** What a new bot starts from: the header's keys are the ones docs/settings.md lists. */
-export const NEW_BOT_FILE = `---
-about: What it is for, in one line.
-autonomy: manual
----
-You are … Say who it talks to, what it does when somebody writes, and what it never does.
-`;
+/** NewBot is what the form asks for a new bot. at is "" for here only, "+" for a new channel, else a channel. */
+export type NewBot = {
+  name: string;
+  about: string;
+  told: string;
+  merges: "" | "auto" | "manual";
+  at: string;
+  app: string;
+  channel: string;
+};
+/** newBotEdit is what creates it: its file, and where it answers. */
+export function newBotEdit(f: NewBot): BotEdit {
+  const head = [f.about.trim() && "about: " + f.about.trim().replace(/\s+/g, " "), f.merges && "autonomy: " + f.merges];
+  const text = ["---", ...head.filter(Boolean), "---", f.told.trim(), ""].join("\n");
+  if (f.at === "+") return { text, was: "", new_channel: f.channel.trim(), app: f.app };
+  return f.at ? { text, was: "", channel: f.at } : { text, was: "" };
+}
+/** places is where a new bot can answer: the channels where only the main bot does, and the apps with one. */
+export function places(l: BotInfo[]): { free: string[]; apps: string[] } {
+  const all = l.flatMap((b) => b.channels.filter((c) => !c.error).map((c) => ({ ...c, bot: b.name })));
+  return {
+    free: all.filter((c) => c.bot === "smithy").map((c) => c.name),
+    apps: [...new Set(all.map((c) => c.app))],
+  };
+}

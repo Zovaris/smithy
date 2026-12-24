@@ -2,8 +2,10 @@ package daemon
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
@@ -132,11 +134,34 @@ func (sv *Server) putBot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, map[string]string{"error": "the bot " + text.Clean(name) + " exists or changed meanwhile: open it again"})
 		return
 	}
+	if q.Channel != "" || q.NewChannel != "" {
+		sv.putNewBot(w, r, name, q)
+		return
+	}
 	if err := bots.Save(name, q.Text); err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
 	writeJSON(w, 200, sv.botList(r, nil))
+}
+
+// putNewBot creates a bot with the channel it answers in.
+func (sv *Server) putNewBot(w http.ResponseWriter, r *http.Request, name string, q api.BotEdit) {
+	m := api.NewBot{Name: name, Text: q.Text, Channel: q.Channel, New: q.NewChannel}
+	_, err := sv.newBot(m)
+	if err == nil {
+		m, err = botPlace(m, "", q.App)
+	}
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
+	defer cancel()
+	said := sv.createBot(ctx, m, "")
+	l := sv.botList(r, nil)
+	l.Said = text.Clean(said)
+	writeJSON(w, 200, l)
 }
 
 // deleteBot is DELETE /v1/bots/{name}: it refuses a bot that a channel still names.

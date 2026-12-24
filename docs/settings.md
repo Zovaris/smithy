@@ -250,7 +250,8 @@ can read it. Making one takes a permission that nothing else needs:
 Without it the bot is created with no channel, and the conversation says what is missing.
 
 The web and desktop app list them in the sidebar and on the Bots page, with what each one is doing, and
-`/bots` does in the TUI. The page also writes and deletes the files.
+`/bots` does in the TUI. The page also creates bots, with a channel there is or a new one, and writes and
+deletes their files.
 
 A bot needs no chat app. In the web and desktop app, pick it in the sidebar, or in "To" on the home screen,
 and write: the conversation goes on until you start a new topic. It has the same tools and rules there as in a
