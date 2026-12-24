@@ -408,7 +408,7 @@ export default function Tools() {
             ))}
           </div>
           {!l.length && <p class="nil">No tool matches.</p>}
-          <p class="t3">
+          <p class="t3 reach-note">
             Counted from what sessions wrote down. {named(data.silent)} do not say which tools they call, so their
             sessions are not in the counts. A switch works from the next session.
           </p>

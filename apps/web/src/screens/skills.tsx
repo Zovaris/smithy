@@ -206,7 +206,7 @@ export default function Skills() {
                 </Btn>
               </Empty>
             ))}
-          <p class="t3">
+          <p class="t3 reach-note">
             A switch works from the next session smithy starts, and changes no file. {named(data.silent)} do not say
             which skills they use, so their sessions are not in the counts.
           </p>
