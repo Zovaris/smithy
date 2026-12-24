@@ -4,12 +4,14 @@ import {
   bare,
   first,
   groups,
+  health,
   idle,
   nameOf,
   named,
   ranked,
   shaky,
   skillGroup,
+  skillLine,
   sortSkills,
   used,
   whoUses,
@@ -81,6 +83,27 @@ describe("tools", () => {
   });
   it("finds the servers nobody uses", () => expect(idle(l).map((s) => s.name)).toEqual(["old"]));
   it("says nothing of one just added", () => expect(idle(l, new Set(["old"]))).toEqual([]));
+});
+
+describe("health", () => {
+  const u = (calls30: number, failed30 = 0) => ({ calls7: 0, failed7: 0, calls30, failed30, total: calls30 }) as Use;
+  const t = (name: string, use: Use, enabled = true) => ({ name, enabled, switch: true, use });
+  const s = (enabled: boolean, tools: ReturnType<typeof t>[]) =>
+    ({ name: "x", enabled, tools }) as unknown as ToolServer;
+  it("counts only what is on, in the days asked for", () => {
+    const l = [s(true, [t("a", u(9, 1)), t("b", u(0)), t("c", u(4), false)]), s(false, [t("d", u(7))])];
+    expect(health(l, 30)).toEqual({ calls: 9, failed: 1, tools: 2, unused: 1 });
+    expect(health(l, 7)).toEqual({ calls: 0, failed: 0, tools: 2, unused: 2 });
+  });
+});
+
+describe("skillLine", () => {
+  it("has a line for a person for each skill of smithy, else the first sentence of its own", () => {
+    for (const name of ["use-smithy", "smelt", "warden", "ledger", "scout", "tend", "hush", "simple", "refine"])
+      expect(skillLine({ name, from: "smithy", about: "Use when" }), name).not.toBe("Use when");
+    expect(skillLine({ name: "hush", from: "user", about: "Mine. More." })).toBe("Mine");
+    expect(skillLine({ name: "x", from: "user" })).toBe("It does not say what it does");
+  });
 });
 
 describe("skills", () => {

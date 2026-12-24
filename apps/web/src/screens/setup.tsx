@@ -180,7 +180,7 @@ export default function Setup() {
   };
   const go = (f: Found) => {
     pick(f.sec);
-    if (f.more) setOpened(f.id);
+    if (f.more || f.sec === "channels") setOpened(f.id);
     jump(f.id);
   };
   const ctx: Ctx = { agents: s?.agents ?? [], rows: st?.settings ?? [], saved: loadSt };
@@ -234,7 +234,9 @@ export default function Setup() {
       return (
         <>
           <Channels st={st} />
-          {st && <ConfigBoxes parts={partsOf(sec, st.settings)} ctx={ctx} open={!!opened} />}
+          {st && (
+            <ConfigBoxes parts={partsOf(sec, st.settings)} ctx={ctx} open={!!opened} fold="Nothing is set here yet" />
+          )}
         </>
       );
     return config();

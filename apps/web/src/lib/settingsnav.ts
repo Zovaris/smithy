@@ -1,6 +1,7 @@
 // The Settings pages: which section holds what, where each config key sits, how a key is edited and
 // the words it is described with. No drawing here (screens/settings).
 import { controlOf, type Control, type SettingRow } from "./parity";
+import { freeOf } from "./settingwords";
 
 export type Section = { id: string; label: string; group: string; icon: string; about: string };
 const sec = (group: string, id: string, label: string, icon: string, about: string): Section => ({
@@ -138,7 +139,7 @@ export const PARTS: Record<string, Part[]> = {
   tend: [
     {
       label: "Pull requests",
-      keys: ["tend.daemon", "tend.watch", "tend.label", "tend.offered", "watch.events", "watch.every", "watch.max"],
+      keys: ["tend.daemon", "tend.watch", "tend.label", "watch.events", "watch.every", "watch.max"],
     },
   ],
   serve: [
@@ -203,8 +204,17 @@ export const PARTS: Record<string, Part[]> = {
 };
 
 // OWN are keys a panel already edits (the theme tiles, the movement switches, the default agent, the
-// session kit, the desktop app's daemon switch, Storage's worktree switch): no second row.
+// session kit, the Skills page, the sounds, the desktop app's daemon switch, Storage's worktree switch) or
+// that smithy keeps for itself (whether it already offered to tend): no row.
 const OWN = [
+  "ui.sounds",
+  "ui.sounds_needs",
+  "ui.sounds_done",
+  "ui.sounds_failed",
+  "ui.sounds_bot",
+  "ui.sounds_volume",
+  "tend.offered",
+  "kit.skills_off",
   "ui.theme",
   "ui.home_art",
   "ui.home_art_vis",
@@ -290,6 +300,7 @@ export const PANELS: Found[] = [
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
   found("appearance", "set-home", "Behind the home", "Background: glow, painting, lines or none."),
   found("appearance", "set-forge", "The forge", "Fire at both sides of a chat while someone works."),
+  found("appearance", "set-faces", "Faces move", "When they greet you, work or finish."),
   found("appearance", "set-still", "Reduce motion", "No movement, the same states."),
   found("appearance", "set-glass", "Translucent window", "Transparency in the desktop app."),
   found("servers", "set-servers", "Servers", "Switch, rename, remove or make a server the default."),
@@ -301,12 +312,13 @@ export const PANELS: Found[] = [
   found("models", "set-limits", "Spawn depth and running agents", "Limits of agents inside agents."),
   found("models", "set-providers", "Your own providers", "Custom OpenAI or Anthropic compatible services."),
   found("kit", "set-mcp", "smithy MCP server", "Smithy's own tools for every agent."),
-  found("kit", "set-skills", "Skills", "Which skills every agent gets."),
+  found("kit", "set-skills", "Skills for every agent", "Smithy hands them to agents that do not have them."),
   found("kit", "set-harnesses", "Installed in each agent", "Install or update smithy skills."),
   found("keys", "set-keys", "API keys", "Store, replace or remove a key."),
   found("channels", "set-channels", "Chat channels", "Telegram, Slack and Discord: add, test, who answers."),
   found("channels", "set-bots", "Channel bots", "Replace or remove a bot's token."),
   found("notifications", "set-device", "Notify this device", "Browser and desktop notifications."),
+  found("notifications", "set-sounds", "Sounds", "Which moments make a sound, and how loud."),
   found("devices", "set-devices", "Paired devices", "Revoke a phone or a computer."),
   found("devices", "set-pair", "Pair a device", "Full access or read only, with a QR code."),
   found("advanced", "set-hosts", "Suggested sites", "Sites the guard may let agents open."),
@@ -342,6 +354,7 @@ const KINDS = [
 // VOCAB are the list keys whose entries come from a fixed set.
 export function vocabOf(key: string): string[] | undefined {
   if (key === "notify.kinds" || /^connect\.\w+\.kinds$/.test(key)) return KINDS;
+  if (key === "tend.watch") return ["prs", "issues", "actions", "base", "alerts", "all"];
   if (key === "auto.sources") return ["github", "linear", "board"];
   if (key === "linear.states") return ["triage", "backlog", "unstarted", "started", "completed", "canceled"];
   if (key === "watch.events")
@@ -349,7 +362,7 @@ export function vocabOf(key: string): string[] | undefined {
   return undefined;
 }
 
-export type SettingControl = Control | "agent" | "model" | "multi" | "ctxlimit" | "ctxmap";
+export type SettingControl = Control | "agent" | "model" | "multi" | "free" | "ctxlimit" | "ctxmap";
 
 // controlFor picks the editor: a fixed value is a toggle, select or multi-select, never free text.
 export function controlFor(r: SettingRow): SettingControl {
@@ -359,35 +372,47 @@ export function controlFor(r: SettingRow): SettingControl {
   if (r.key === "context.limit") return "ctxlimit";
   if (r.key === "context.limit_providers" || r.key === "context.limit_models") return "ctxmap";
   if (vocabOf(r.key)) return "multi";
+  if (freeOf(r.key)) return "free";
   return controlOf(r);
 }
 
 // PLAIN is a setting's help as one plain sentence; the daemon's own text names keys and formats (it stays the row's tooltip).
 const PLAIN: Record<string, string> = {
+  "ui.voice": "The voice that reads answers aloud.",
+  "ui.images": "On hover: a small mark that opens the picture. Shown: the picture itself, in the chat.",
+  "tend.daemon":
+    "What smithy does with a batch's open pull requests: nothing, show how they are, or also fix what breaks. It never merges them.",
+  "tend.watch": "What an agent follows in a repo when you ask it to tend and watch.",
+  "tend.label": "Issues with this label may be taken as new work while tending.",
+  "watch.events": "What on GitHub wakes an agent that waits for it.",
+  "watch.every": "Seconds between two looks at GitHub.",
+  "watch.max": "Minutes an agent waits before it comes back without news.",
+  "git.verify_signatures":
+    "Whether new commits are signed, checked when your branch catches up with GitHub. Warn names the ones that are not; Require also stops there.",
   "notify.kinds": "Which events send a message. Pick the ones you want to hear about.",
   "notify.style": "How a Telegram message looks: with an icon per line, or plain text.",
   "notify.telegram.chat": "The Telegram chat that gets alerts. Leave empty for no Telegram alerts.",
   "connect.telegram.notify":
-    "The Telegram group for alerts, with a topic per session. Leave empty to use the alerts chat above.",
+    "The Telegram group for alerts, with a topic per session. Leave empty to use the Telegram chat in Notifications.",
   "connect.telegram.chat":
     "The Telegram group where you can start and steer sessions by message. Leave empty to turn it off.",
-  "connect.telegram.kinds": "Which events go to Telegram. Leave empty to use the events chosen above.",
+  "connect.telegram.kinds": "Which events go to Telegram. Leave empty to use the ones chosen in Notifications.",
   "connect.telegram.users": "Who may answer from Telegram, by user id. Leave empty and Telegram only receives.",
   "connect.slack.notify":
-    "The Slack channel for alerts, with a thread per session. Leave empty to use the Slack channel below.",
+    "The Slack channel for alerts, with a thread per session. Leave empty to use the Slack channel above.",
   "connect.slack.chat":
     "The Slack channel where you can start and steer sessions by message. Leave empty to turn it off.",
   "connect.slack.channel":
     "The Slack channel smithy posts in, with a thread per session. Leave empty to turn Slack off.",
-  "connect.slack.kinds": "Which events go to Slack. Leave empty to use the events chosen above.",
+  "connect.slack.kinds": "Which events go to Slack. Leave empty to use the ones chosen in Notifications.",
   "connect.slack.users": "Who may answer from Slack, by user id. Leave empty and Slack only receives.",
   "connect.discord.notify":
-    "The Discord channel for alerts, with a thread per session. Leave empty to use the Discord channel below.",
+    "The Discord channel for alerts, with a thread per session. Leave empty to use the Discord channel above.",
   "connect.discord.chat":
     "The Discord channel where you can start and steer sessions by message. Leave empty to turn it off.",
   "connect.discord.channel":
     "The Discord channel smithy posts in, with a thread per session. Leave empty to turn Discord off.",
-  "connect.discord.kinds": "Which events go to Discord. Leave empty to use the events chosen above.",
+  "connect.discord.kinds": "Which events go to Discord. Leave empty to use the ones chosen in Notifications.",
   "connect.discord.users": "Who may answer from Discord, by user id. Leave empty and Discord only receives.",
   "tasks.location": "Where specs and task lists are kept: in the repo, on this machine only, or on the board.",
   "tasks.commit": "Whether specs and task lists are committed with the code or kept out of git.",
@@ -451,7 +476,7 @@ const PLAIN: Record<string, string> = {
   "auto.model":
     "The model that builds, as in codex:gpt-5.5. It wins over the roster. Empty: the roster or the task's tier picks.",
   "auto.merge":
-    "How batches serve starts merge. The default branch is yours, except with main: then a chat's bot merges its own pull requests there too.",
+    "Who merges what serve builds. Only the last choice lets a chat's bot merge its own pull requests into the default branch.",
   "auto.retry_stronger": "A blocked issue goes back to the queue once, on the next stronger model.",
   "auto.max_per_day": "Issues launched a day at most, 50 to 200; the rest wait in the queue. 0: no daily limit.",
   "auto.max_cost_per_day": "Dollars a day at most; at the cap serve starts nothing new until tomorrow. Empty: no cap.",
@@ -472,15 +497,15 @@ const PLAIN: Record<string, string> = {
   "session.auto_compact": "Summarize older messages when the context fills up; the full transcript is kept.",
   "session.auto_compact_percent":
     "How full the context gets before it is summarized. With auto-compaction off, a safety net compacts at 95%.",
-  "session.idle_compact": "Compact a conversation nobody wrote in for this long, such as 30m. Off: never.",
+  "session.idle_compact": "Summarize a conversation nobody wrote in for this long.",
   "context.limit": "Cap the context window of every model. A cap above a model's own window changes nothing.",
   "context.limit_providers": "Cap the context window per agent or provider; overrides the cap for all models.",
   "context.limit_models": "Cap the context window per model; overrides the provider and all-models caps.",
-  "sessions.auto_archive": "Archive sessions idle this long, such as 30d. Off: never.",
+  "sessions.auto_archive": "Archive sessions nobody used for this long. They stay searchable.",
   "shell.background_after": "How long a !command runs in the chat before it moves to a background task.",
   "files.show_sensitive": "The file explorer also shows the content of secret files such as .env.",
   "session.model": "The model new sessions start with. Empty: the agent's own default.",
-  "btw.model": "The model /btw side questions run on. session: the session's own.",
+  "btw.model": "The model side questions (/btw) run on.",
   "warden.worker_model": "Which model batch workers use: picked per task, the session's, or one model for all.",
   "pool.order": "The agents a pool run tries, in order, such as claude,codex.",
   "decide.enabled": "Ask the decision model before small choices; turns off after three failed calls.",

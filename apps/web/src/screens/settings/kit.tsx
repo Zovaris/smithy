@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import { Badge, Box, Btn, Harness, Row, Switch } from "../../kit/kit";
 import { installSkills, type Kit, setKit, type Setup, toggleSkill } from "../../lib/setup";
+import { agentName } from "../../lib/store";
 import { say, SRow, why } from "./parts";
 
 export default function SessionKit({ s, reload }: { s: Setup; reload: () => void }) {
@@ -35,13 +36,18 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
       </Box>
       <section class="box" id="set-skills">
         <h2>
-          Skills
+          Skills for every agent
           <span class="sp" />
           <a class="btn sm" href="#/skills">
             Open skills
           </a>
         </h2>
         <div>
+          {!!s.skills.length && (
+            <p class="set-note set-pad">
+              Smithy hands these to agents that do not have them. To stop using a skill, turn it off in Skills.
+            </p>
+          )}
           {s.skills.map((k) => (
             <SRow key={k} t={k}>
               <Switch label={k} on={kit.skills.includes(k)} set={() => save(toggleSkill(kit, k))} />
@@ -63,7 +69,7 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
             <Row
               key={h.harness}
               lead={<Harness a={h.harness} z={34} />}
-              t={h.harness}
+              t={agentName(h.harness)}
               d={
                 <span class="set-wrap">
                   {h.present

@@ -49,6 +49,11 @@
     animation: drift 5s linear infinite;
   }
 }
+/* "Faces move" is off on this device: the expressions stay, the movement goes. */
+.f.still .face * {
+  animation: none;
+  translate: none;
+}
 @keyframes blink {
   50% {
     scale: 1.15 0.24;

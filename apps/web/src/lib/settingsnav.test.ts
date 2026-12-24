@@ -30,6 +30,11 @@ describe("settings labels and filter", () => {
     expect(placeOf(row("auto.paused", { group: "Serve" }))).toBeNull();
     expect(placeOf(row("roles.main", { group: "Models" }))).toBeNull();
     expect(placeOf(row("provider.x.url", { group: "Models" }))).toBeNull();
+    expect(placeOf(row("ui.sounds_volume", { group: "Appearance" }))).toBeNull();
+    expect(placeOf(row("kit.skills_off", { group: "Agent" }))).toBeNull();
+  });
+  it("does not show what smithy keeps for itself", () => {
+    expect(placeOf(row("tend.offered", { group: "Tend" }))).toBeNull();
   });
   it("matches the label, the key or the meaning, ignoring case", () => {
     const r = row("agent.effort", { label: "Effort", meaning: "how hard the agent thinks" });
@@ -133,6 +138,10 @@ describe("settings search", () => {
     ]);
     expect(search("  ", [r])).toEqual([]);
   });
+  it("finds the sounds where they are set, once", () => {
+    const sounds = { ...r, key: "ui.sounds", label: "Sounds", group: "Appearance" };
+    expect(search("sounds", [sounds])).toEqual([expect.objectContaining({ sec: "notifications", id: "set-sounds" })]);
+  });
 });
 
 describe("controlFor", () => {
@@ -146,6 +155,8 @@ describe("controlFor", () => {
     expect(controlFor(row("auto.agent"))).toBe("agent");
     expect(controlFor(row("session.model"))).toBe("model");
     expect(controlFor(row("notify.kinds", { kind: "list" }))).toBe("multi");
+    expect(controlFor(row("tend.watch", { kind: "list" }))).toBe("multi");
+    expect(controlFor(row("sessions.auto_archive"))).toBe("free");
     expect(controlFor(row("git.branch"))).toBe("text");
   });
 });
@@ -178,7 +189,7 @@ describe("plain help", () => {
     }
   });
   it("leaves other keys alone", () => {
-    expect(plainHelp("tend.label")).toBeUndefined();
+    expect(plainHelp("ui.splash")).toBeUndefined();
   });
 });
 

@@ -396,15 +396,13 @@
     flex-wrap: wrap;
   }
   .set-page .box .row > .tx {
-    flex: 1 1 60%;
+    flex: 1 1 40%;
   }
-  .set-page .box .row > .rt {
+  /* Small controls stay on the line of what they change; two or more with words, a choice or a field go under it. */
+  .set-page .box .row:not(.set-part) > .rt:has(> * + *):has(> .btn:not(.sq), > .an > .sel, > input, > .t3) {
     flex: 1 1 100%;
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-  .set-page .box .row > .rt:has(> :only-child) {
-    flex: none;
   }
   .set-page .box .set2 {
     flex-wrap: wrap;
@@ -421,6 +419,9 @@
   }
   .set-range input {
     width: 220px;
+  }
+  .set-page .doc2 .tx {
+    flex-basis: calc(100% - 68px);
   }
   .set-page .btn,
   .set-page .sel,

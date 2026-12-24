@@ -17,6 +17,7 @@ import {
   saveChannel,
 } from "../../lib/channels";
 import { loadProjects } from "../../lib/projects";
+import { word } from "../../lib/settingwords";
 import { Field, Modal, Pick, why } from "./parts";
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
@@ -375,7 +376,7 @@ export function ChannelDialog({
                 on={f.kinds.includes(k)}
                 set={() => set({ kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] })}
               >
-                {k}
+                {word("notify.kinds", k)}
               </Check>
             ))}
           </div>

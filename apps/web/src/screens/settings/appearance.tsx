@@ -10,7 +10,7 @@ import { applyLevel, desktopGlass, type GlassState, levelOf, showGlass } from ".
 import { ART, homeArtOf, HOME_VIS_EVENT, homeArtValue, keepVis } from "../../lib/homeart";
 import { HOME_BG, type HomeBg, useFire, useHomeBg } from "../../lib/homebg";
 import { swatches } from "../../lib/palettes";
-import { setPref } from "../../lib/prefs";
+import { setPref, usePref } from "../../lib/prefs";
 import { placeOf } from "../../lib/settingsnav";
 import {
   applyAccent,
@@ -95,6 +95,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
       <Behind st={st} ctx={ctx} mode={mode} theme={theme} />
       <Box t="Movement">
         <Forge />
+        <Faces />
         {reduce && <Still on={reduce.value === "true"} saved={ctx.saved} />}
       </Box>
       <Glass st={st} />
@@ -114,6 +115,15 @@ function Forge() {
   return (
     <SRow id="set-forge" t="The forge" d="Fire at both sides of a chat while someone works. Kept on this device.">
       <Switch label="The forge" on={fire} set={(on) => setPref("forge", on ? "on" : "off")} />
+    </SRow>
+  );
+}
+
+function Faces() {
+  const move = usePref("faces", "on") !== "off";
+  return (
+    <SRow id="set-faces" t="Faces move" d="When they greet you, work or finish. Kept on this device.">
+      <Switch label="Faces move" on={move} set={(on) => setPref("faces", on ? "on" : "off")} />
     </SRow>
   );
 }

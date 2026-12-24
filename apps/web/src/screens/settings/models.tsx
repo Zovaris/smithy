@@ -147,7 +147,7 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
               />
             ))}
             {!r.models.length && (
-              <p class="set-none">No models yet: every run uses its session's model. Add one, or run smithy onboard.</p>
+              <p class="set-none">No models yet: every run uses the model of its session until you add one.</p>
             )}
             <p class="set-note set-pad">
               Work goes to the first model with the role and at least the level it needs, cheapest level first, then
@@ -212,7 +212,7 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
             </SRow>
           </div>
         </Box>
-        {view.notes.map((n) => (
+        {(r.models.length ? view.notes : []).map((n) => (
           <p class="set-note set-pad" key={n}>
             {n}
           </p>

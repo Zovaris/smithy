@@ -2,6 +2,7 @@
 import { useId, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import Mark from "../components/marks";
 import { facedBefore, useBots } from "../lib/bots";
+import { usePref } from "../lib/prefs";
 import { draw, facesOf, type Mood, parse, type Parts, pick } from "./faces";
 import { still } from "./move";
 import "./face.css";
@@ -28,6 +29,7 @@ type P = { n: string; parts?: Parts; z: number; mood?: Mood | "busy" | ""; cls?:
 /** Face draws a bot. The drawing changes only when its expression does; working or blinking is a class on it. */
 export function Face({ n, parts, z, mood = "", cls = "", fly }: P) {
   const faces = useFaces();
+  const moves = usePref("faces", "on") !== "off";
   const p = parts ?? faces[n] ?? pick(n);
   const ref = useRef<HTMLSpanElement>(null);
   const id = useId().replace(/\W/g, "");
@@ -41,7 +43,15 @@ export function Face({ n, parts, z, mood = "", cls = "", fly }: P) {
       ["face", mood === "busy" && "busy", mood === "glad" && "hop", cls].filter(Boolean).join(" "),
     );
   }, [html, mood, cls]);
-  return <span class="f" ref={ref} data-fly={fly} data-face={n} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <span
+      class={moves ? "f" : "f still"}
+      ref={ref}
+      data-fly={fly}
+      data-face={n}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 /** Who is the picture of a bot, else of an agent. */

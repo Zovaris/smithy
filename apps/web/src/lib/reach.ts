@@ -113,6 +113,22 @@ export const when = (iso: string, now = Date.now()) => {
 /** first is a text's first sentence: the descriptions are written for the agents and run long. */
 export const first = (s = "") => /^[\s\S]*?[.!?](?=\s|$)/.exec(s)?.[0].replace(/[.]$/, "") ?? s;
 
+// Smithy's own skills, for a person: their descriptions tell an agent when to use them.
+const SKILLS: Record<string, string> = {
+  hush: "Works without talking, and tells you only the result",
+  ledger: "Writes down decisions and keeps the docs true to the code",
+  refine: "Turns a rough idea into a clear request",
+  scout: "Looks things up and answers with its sources, without changing anything",
+  simple: "Keeps answers short and plain",
+  smelt: "Takes a change from plan to pull request, tested on the way",
+  tend: "Keeps open pull requests green and ready to merge",
+  "use-smithy": "Picks the skill that fits what you ask for",
+  warden: "Runs several tasks at once, each in its own copy of the repo",
+};
+/** skillLine is what a skill does, in a line. */
+export const skillLine = (s: Pick<SkillInfo, "name" | "about" | "from">) =>
+  (s.from === "smithy" && SKILLS[s.name]) || first(s.about) || "It does not say what it does";
+
 export type Ranked = { server: string; name: string; n: number; bad: number };
 /** ranked are the tools that were used, the most used first. */
 export const ranked = (l: ToolServer[], d: Days): Ranked[] =>
@@ -128,6 +144,18 @@ export const shaky = (l: Ranked[]) =>
 /** idle are the servers of the user that are on and that no session used in 30 days, but not those just added. */
 export const idle = (l: ToolServer[], fresh: Set<string> = new Set()) =>
   l.filter((s) => s.kind === "external" && s.enabled && !s.use.calls30 && !fresh.has(s.name));
+
+/** health is what the counts say when nothing is wrong: the calls that failed, and the tools nobody used. */
+export function health(l: ToolServer[], d: Days) {
+  const all = l.filter((s) => s.enabled).flatMap((s) => s.tools.filter((t) => t.enabled));
+  const sum = (of: (u: Use, d: Days) => number) => all.reduce((n, t) => n + of(t.use, d), 0);
+  return {
+    calls: sum(calls),
+    failed: sum(failed),
+    tools: all.length,
+    unused: all.filter((t) => !calls(t.use, d)).length,
+  };
+}
 
 /** groups keeps a list's order and puts what shares a group together. */
 export function groups<T>(l: T[], of: (x: T) => string): [string, T[]][] {
