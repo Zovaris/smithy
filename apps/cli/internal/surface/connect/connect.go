@@ -58,6 +58,7 @@ type Inbound struct {
 	Name                                 string // what the app calls the sender: shown, never trusted
 	ReplyTo, Mention, Channel            string
 	Others, Chat                         bool
+	At                                   string // the message itself, as React takes it; "" for a button
 }
 
 // Request is what a message asks a server to do: Text without its tag, By who sent it, and the
@@ -123,6 +124,8 @@ type state struct {
 	// Owners is whose a thread is where a second bot was called into it ("<app>/<id>|<thread>": the
 	// channel that had it first).
 	Owners map[string]string `json:"owners,omitempty"`
+	// Asked is the messages that wait for an answer in each thread ("<conn>|<thread>"), oldest first.
+	Asked map[string][]string `json:"asked,omitempty"`
 }
 
 // queued is a send that failed, waiting for its next try.
@@ -160,6 +163,10 @@ type Hub struct {
 	people map[string]string    // what the app calls each sender heard, by "app:id"
 	typed  map[string]time.Time // when each thread was last told that smithy works
 	link   links
+
+	marks   []func()          // reactions to send, in order
+	marking bool              // mark runs
+	last    map[string]string // the last message settled in each thread
 }
 
 // Keep is how long sent keys and decision buttons are remembered.
@@ -393,6 +400,9 @@ func (h *Hub) send(ctx context.Context, c Connector, n Note) error {
 			return err
 		}
 		st.Sent[key] = time.Now()
+		for IsIdea(n.Session) && len(st.Asked[name+"|"+thread]) > 0 { // an idea answers with its plan or what became of it
+			h.settle(name+"|"+thread, 0, MarkDone)
+		}
 		if hd != "" {
 			d := st.Decisions[hd]
 			if d == nil {
@@ -620,6 +630,15 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 			h.save()
 		}
 	}
+	place := name + "|" + in.Thread
+	if root { // its thread is still to be made
+		place = name + "|at:" + in.At
+	}
+	waits := session != "" || from != "" || idea != "" || start != ""
+	if waits {
+		h.ask(place, in.At)
+		h.save()
+	}
 	h.mu.Unlock()
 	if hint != "" {
 		h.tell(ctx, c, in.Thread, Note{Kind: KindIdeaNote, Text: hint})
@@ -686,6 +705,12 @@ func (h *Hub) Handle(ctx context.Context, c Connector, in Inbound) {
 	}
 	h.mu.Lock()
 	h.logOnce(name+" inbound", err)
+	if waits && err != nil {
+		h.settle(place, slices.Index(h.st.Asked[place], in.At), MarkFailed)
+		h.save()
+	} else if id != "" && err == nil {
+		h.react(name, in.At, MarkNone, MarkDone)
+	}
 	h.mu.Unlock()
 	if err != nil && server != Local {
 		h.tell(ctx, c, in.Thread, Note{Kind: KindServers, Title: server, Text: "The action failed on " + server + "; the daemon log has the details."})
@@ -815,6 +840,7 @@ func (h *Hub) startChat(ctx context.Context, c Connector, in Inbound, req Reques
 	h.load()
 	h.own(c, thread)
 	h.bind(name, session, thread, true)
+	h.moveAsked(name+"|at:"+in.At, name+"|"+thread)
 	h.save()
 	return nil
 }
@@ -838,8 +864,9 @@ func (h *Hub) Reply(ctx context.Context, session, key, text string) {
 				n = j
 			}
 		}
-		h.Notify(ctx, Note{Key: "chat|" + session + "|" + key + "|" + strconv.Itoa(i), Kind: KindChat, Session: session, Text: string(r[:n])})
-		r = []rune(strings.TrimLeft(string(r[n:]), "\n "))
+		said, rest := keepFence(string(r[:n]), strings.TrimLeft(string(r[n:]), "\n"))
+		h.Notify(ctx, Note{Key: "chat|" + session + "|" + key + "|" + strconv.Itoa(i), Kind: KindChat, Session: session, Text: said})
+		r = []rune(rest)
 	}
 }
 

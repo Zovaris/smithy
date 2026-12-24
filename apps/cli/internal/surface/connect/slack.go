@@ -156,6 +156,9 @@ func slackText(n Note) string {
 
 func slackBlocks(n Note, buttons []Button) []any {
 	blocks := []any{map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": slackText(n)}}}
+	if n.Kind == KindChat && n.Title == "" && n.URL == "" {
+		blocks[0] = map[string]any{"type": "markdown", "text": chatSlack(n.Text)}
+	}
 	if n.Multi && len(buttons) > 1 {
 		var opts []any
 		for i, b := range buttons {
@@ -405,7 +408,7 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 		if ev.Type != "message" || ev.Subtype != "" || ev.BotID != "" || ev.Text == "" || ev.Channel == "" || !heard(s.Channels, ev.Channel, ev.User) {
 			return nil
 		}
-		in := Inbound{Channel: ev.Channel, Thread: ev.TS, Ref: ev.TS, By: ev.User,
+		in := Inbound{Channel: ev.Channel, Thread: ev.TS, Ref: ev.TS, By: ev.User, At: ev.TS,
 			Text: text.Clip(slackUnesc(slackTag.ReplaceAllString(ev.Text, "#smithy")), 4000)}
 		if ev.ThreadTS != "" {
 			in.Thread = ev.ThreadTS

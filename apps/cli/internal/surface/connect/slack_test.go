@@ -165,7 +165,7 @@ func TestSlackReceive(t *testing.T) {
 	sock.send <- reply("e2", "U1", "C999999", "100.1", "100.5")
 	sock.send <- reply("e4", "U1", "C123456", "100.1", "100.6")
 	ins, err := s.Receive(ctx)
-	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Channel: "C123456", Thread: "100.1", Ref: "100.6", Text: "go on", By: "U1"}) {
+	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Channel: "C123456", Thread: "100.1", Ref: "100.6", Text: "go on", By: "U1", At: "100.6"}) {
 		t.Fatalf("%+v %v", ins, err)
 	}
 	if api.auths[0] != "Bearer xapp-1-APPSECRET" {

@@ -128,6 +128,8 @@ func TestIdeaFlowOnSlack(t *testing.T) {
 	sock.send <- `{"envelope_id":"b","type":"interactive","payload":{"type":"block_actions","user":{"id":"U1"},"channel":{"id":"C123456"},"message":{"ts":"100.2"},"actions":[{"value":"` + data + `"}]}}`
 	f.receive(t, r, 1)
 	f.want(t, "slack:U1", "https://acme.slack.com/archives/C123456/p101")
+	api.mu.Lock()
+	defer api.mu.Unlock()
 	for i, m := range api.calls {
 		if m == "chat.postMessage" && api.bodies[i]["thread_ts"] != "10.1" {
 			t.Errorf("posted outside the thread: %v", api.bodies[i])
@@ -157,6 +159,8 @@ func TestIdeaFlowOnTelegram(t *testing.T) {
 	data := f.plan()
 	next("3", `"callback_query":{"id":"c","from":{"id":5},"data":"`+data+`","message":{"message_id":9,"chat":{"id":-100600}}}`)
 	f.want(t, "telegram:5", "https://t.me/c/600/3")
+	api.mu.Lock()
+	defer api.mu.Unlock()
 	for i, m := range api.calls {
 		if m == "sendMessage" && api.forms[i]["message_thread_id"] != "77" {
 			t.Errorf("posted outside the topic: %v", api.forms[i])

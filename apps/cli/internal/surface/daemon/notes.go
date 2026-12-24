@@ -191,7 +191,7 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 	joinThread(h, server, e)
 	chatStatus(ctx, h, server, buf, e)
 	switch {
-	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus:
+	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache:
 		chatNote(ctx, h, server, buf, e)
 	case e.Kind == KindAnswered:
 		var o Outcome
@@ -224,6 +224,16 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if e.Session == "" || !h.IsChat(s) {
 		return
 	}
+	seq := strconv.FormatInt(e.Seq, 10)
+	if e.Kind == KindSessionCache { // a turn ended: each message gets its own answer, also when more wait
+		h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
+		delete(buf, s)
+		mine, rest, _ := strings.Cut(buf["asked|"+s], ",")
+		if buf["asked|"+s] = rest; mine != "other" {
+			h.Answered(s)
+		}
+		return
+	}
 	var d map[string]string
 	if json.Unmarshal(e.Data, &d) != nil {
 		return
@@ -234,6 +244,14 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if e.Kind == KindSessionMessage {
 		if d["role"] == "agent" && buf[s] == "" { // a CLI that gives its answer only at the end
 			buf[s] = d["text"]
+		}
+		if d["role"] == "user" { // turns take the messages in this order, some written outside the chat
+			app, _, _ := strings.Cut(d["by"], ":")
+			if connect.AppName(app) != "" {
+				buf["asked|"+s] += "chat,"
+			} else {
+				buf["asked|"+s] += "other,"
+			}
 		}
 		return
 	}
@@ -248,10 +266,14 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if d["status"] == StatusWorking {
 		return
 	}
-	seq := strconv.FormatInt(e.Seq, 10)
 	h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
 	delete(buf, s)
+	if d["status"] == StatusDone && d["detail"] == "stopped" {
+		h.Unanswered(s, connect.MarkNone, true)
+		delete(buf, "asked|"+s)
+	}
 	if d["status"] == StatusFailed {
+		h.Unanswered(s, connect.MarkFailed, false)
 		h.Reply(ctx, s, "failed-"+seq, "That failed: "+cmp.Or(line1(d["detail"], 300), "the agent gave no reason")+"\nWrite again to go on.")
 	}
 	if key, said, ok := strings.Cut(buf["after|"+s], "|"); ok {

@@ -92,10 +92,10 @@ things built, the other gets the news.
 2. **The invite.** Copy the Application ID from the **General Information** page into this link, open it
    and pick your server (you need Manage Server there). Its scope is `bot`; the permissions are View
    Channels, Read Message History, Send Messages, Attach Files (the whole plan of an idea is a file),
-   Create Public Threads and Send Messages in Threads.
+   Create Public Threads, Send Messages in Threads and Add Reactions.
 
    ```
-   https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237746688
+   https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237746752
    ```
 
    In a private channel, add the bot under Edit Channel → Permissions as well.

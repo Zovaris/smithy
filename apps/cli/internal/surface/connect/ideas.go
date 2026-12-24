@@ -81,6 +81,9 @@ func (h *Hub) startIdea(ctx context.Context, c Connector, in Inbound, req Reques
 	req.URL = linkOf(ctx, c, in)
 	h.mu.Lock()
 	h.bind(name, Qualify(server, req.ID), thread, true)
+	if thread != "" {
+		h.moveAsked(name+"|at:"+in.At, name+"|"+thread)
+	}
 	h.save()
 	h.mu.Unlock()
 	err := intake(req)
