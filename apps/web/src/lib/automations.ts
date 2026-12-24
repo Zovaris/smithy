@@ -5,7 +5,20 @@ import type { RunRecord, TaskInfo } from "./workflows";
 export const went = (r: Pick<RunRecord, "status">): "ok" | "bad" | "run" =>
   r.status === "ok" ? "ok" : r.status === "running" ? "run" : "bad";
 
-export const clock = (t: Date | string) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** clock is the hour of a time in your zone, the 24 hours the schedules are written in. */
+export const clock = (t: Date | string) =>
+  new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** abroad reports that zone tz has another time than yours at t: its schedule and your clock differ. */
+export function abroad(tz: string | undefined, t: string): boolean {
+  if (!tz) return false;
+  const say = (timeZone?: string) => new Date(t).toLocaleString("en-GB", { timeZone });
+  try {
+    return say(tz) !== say();
+  } catch {
+    return false;
+  }
+}
 
 /** moment is a time near now: today and tomorrow by name, the rest by its date. */
 export function moment(t: string, now = new Date()): string {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Box, Btn, Face, Fold, Harness, I, Menu, Row, Search, Switch } from "../kit/kit";
 import { Confirm } from "../components/pick";
-import { moment, went } from "../lib/automations";
+import { abroad, moment, went } from "../lib/automations";
 import { fails, notify } from "../lib/notify";
 import { projectName } from "../lib/scope";
 import {
@@ -86,6 +86,21 @@ export default function Routines({
           const active = t.enabled && !t.changed;
           const edit = () => (t.task ? onEdit(t) : onFlow(t.workflow));
           const why = runBlock(t, live);
+          const state = live ? (
+            <Badge k="ember">running</Badge>
+          ) : t.error ? (
+            <Badge k="fail">error</Badge>
+          ) : t.changed ? (
+            <Badge k="wait">changed</Badge>
+          ) : !t.enabled ? (
+            "Paused"
+          ) : t.last && went(t.last) === "bad" ? (
+            <Badge k="fail">failed</Badge>
+          ) : t.next ? (
+            moment(t.next)
+          ) : (
+            "Waiting"
+          );
           return (
             <>
               <Row
@@ -93,28 +108,17 @@ export default function Routines({
                 cls="cols auto-rt"
                 lead={<Who t={t} bot={bot} />}
                 t={t.name}
-                d={[bot, t.every, t.dir && projectName(t.dir)].filter(Boolean).join(", ")}
+                d={
+                  <>
+                    <span class="auto-state">{state}</span>
+                    {[bot, t.every, t.dir && projectName(t.dir)].filter(Boolean).join(", ")}
+                  </>
+                }
                 on={() => setOpen(on ? "" : t.name)}
                 right={
                   <>
                     <Squares runs={history[t.name] ?? []} />
-                    <span class="auto-next t3">
-                      {live ? (
-                        <Badge k="ember">running</Badge>
-                      ) : t.error ? (
-                        <Badge k="fail">error</Badge>
-                      ) : t.changed ? (
-                        <Badge k="wait">changed</Badge>
-                      ) : !t.enabled ? (
-                        "Paused"
-                      ) : t.last && went(t.last) === "bad" ? (
-                        <Badge k="fail">failed</Badge>
-                      ) : t.next ? (
-                        moment(t.next)
-                      ) : (
-                        "Waiting"
-                      )}
-                    </span>
+                    <span class="auto-next t3">{state}</span>
                     <Btn s k="g" i="play" off={!!why} label={why || `Run ${t.name} now`} on={() => void run(t)} />
                     <Switch
                       on={active}
@@ -137,7 +141,7 @@ export default function Routines({
                   <p class="auto-prompt">{t.task?.prompt ?? "Runs the workflow " + t.workflow}</p>
                   <p class="t3">
                     {[
-                      t.next && active && "Next " + moment(t.next),
+                      t.next && active && "Next " + moment(t.next) + (abroad(t.tz, t.next) ? " your time" : ""),
                       t.last && `Last run ${t.last.status} ${moment(t.last.started)}`,
                       t.task && (t.dir ? "in " + projectName(t.dir) : "in the default project"),
                       t.task?.agent,
