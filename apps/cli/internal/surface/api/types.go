@@ -796,6 +796,7 @@ type BotList struct {
 	Bots     []BotInfo `json:"bots"`
 	Dir      string    `json:"dir"`
 	Editable bool      `json:"editable"`
+	Said     string    `json:"said,omitempty"` // what came of a new bot's channel
 }
 
 // BotInfo is one bot. Text is its whole file; Ours says it is the one that comes with smithy. State is
@@ -827,10 +828,13 @@ type BotChannel struct {
 }
 
 // BotEdit is PUT /v1/bots/{name}. Was is the text the edit started from, "" for a new bot: a file that
-// changed since is not written over.
+// changed since is not written over. A new bot can come with where it answers, as in BotReq.
 type BotEdit struct {
-	Text string `json:"text"`
-	Was  string `json:"was"`
+	Text       string `json:"text"`
+	Was        string `json:"was"`
+	Channel    string `json:"channel,omitempty"`
+	NewChannel string `json:"new_channel,omitempty"`
+	App        string `json:"app,omitempty"`
 }
 
 // CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks

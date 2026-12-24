@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,6 +63,19 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 		if _, code, said := call("PUT", q[0], q[1]); code/100 != 4 {
 			t.Errorf("%s: %d %s", name, code, said)
 		}
+	}
+	where := func(e api.BotEdit) string { e.Text = "Hi."; b, _ := json.Marshal(e); return string(b) }
+	for name, e := range map[string]api.BotEdit{
+		"no such channel": {Channel: "nowhere"},
+		"no app for it":   {NewChannel: "reviews"},
+		"two places":      {Channel: "talk", NewChannel: "reviews"},
+	} {
+		if _, code, said := call("PUT", "/v1/bots/placed", where(e)); code != 400 || slices.Contains(bots.Names(), "placed") {
+			t.Errorf("%s: %d %s", name, code, said)
+		}
+	}
+	if l, code, _ := call("PUT", "/v1/bots/placed", where(api.BotEdit{Channel: "talk"})); code != 200 || !strings.HasPrefix(l.Said, "The bot placed is ready and answers in talk on Discord.") || channelNamed(t, "talk").As != "placed" {
+		t.Errorf("%d %q", code, l.Said)
 	}
 	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 {
 		t.Errorf("delete: %d", code)

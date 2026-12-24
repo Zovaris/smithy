@@ -15,6 +15,9 @@ export type BotChannel = {
 export type BotEdit = {
   text: string;
   was: string;
+  channel?: string;
+  new_channel?: string;
+  app?: string;
 };
 
 export type BotInfo = {
@@ -40,6 +43,7 @@ export type BotList = {
   bots: BotInfo[];
   dir: string;
   editable: boolean;
+  said?: string;
 };
 
 export type BotTokens = {

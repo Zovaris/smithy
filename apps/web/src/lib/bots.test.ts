@@ -12,7 +12,9 @@ import {
   botState,
   comesBack,
   itself,
+  newBotEdit,
   newTopic,
+  places,
   said,
   sortBots,
   talkPlace,
@@ -135,6 +137,38 @@ describe("a bot as it stands", () => {
     expect(said("All is well.\n\nNO_REPLY")).toBe("All is well.\n");
     expect(said("`NO_REPLY`")).toBe("Nothing to tell.");
     expect(said("NO_REPLY is a word")).toBe("NO_REPLY is a word");
+  });
+  it("writes the file of a new bot and says where it answers", () => {
+    const f = {
+      name: "x",
+      about: " Reviews\nchanges ",
+      told: "Read it.\n",
+      merges: "" as const,
+      at: "",
+      app: "discord",
+      channel: "",
+    };
+    expect(newBotEdit(f)).toEqual({ text: "---\nabout: Reviews changes\n---\nRead it.\n", was: "" });
+    expect(newBotEdit({ ...f, merges: "auto", at: "talk" })).toEqual({
+      text: "---\nabout: Reviews changes\nautonomy: auto\n---\nRead it.\n",
+      was: "",
+      channel: "talk",
+    });
+    expect(newBotEdit({ ...f, at: "+", channel: " reviews " })).toMatchObject({
+      new_channel: "reviews",
+      app: "discord",
+    });
+    const l = [
+      bot({
+        name: "smithy",
+        channels: [
+          { name: "talk", app: "discord" },
+          { name: "off", app: "slack", error: "no token" },
+        ],
+      }),
+      bot({ name: "ideas", channels: [{ name: "ideas", app: "discord" }] }),
+    ];
+    expect(places(l)).toEqual({ free: ["talk"], apps: ["discord"] });
   });
   it("says where a conversation is", () => {
     const one = bot({ channels: [{ name: "talk", app: "discord" }] });

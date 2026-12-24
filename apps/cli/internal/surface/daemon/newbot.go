@@ -216,14 +216,14 @@ func (sv *Server) placeBot(ctx context.Context, m api.NewBot, about, by string) 
 	if app != near.App {
 		who = ""
 	}
-	id, err := sv.Chat.hub.NewChannel(ctx, near.Key(), m.New, about, who)
+	id, err := sv.Chat.hub.NewChannel(ctx, near.Key(), m.New, about, cmp.Or(who, strings.Join(near.Users, ",")))
 	if id == "" {
 		return "", "", err
 	}
 	if err != nil {
 		note = " You were not let in there, so join it yourself: " + line1(err.Error(), 300) + "."
 	}
-	c := connect.Channel{Name: m.New, App: near.App, Bot: near.Bot, ID: id, Mode: connect.ModeChat, Project: m.Dir, Users: slices.Clone(near.Users), As: m.Name}
+	c := connect.Channel{Name: m.New, App: near.App, Bot: near.Bot, ID: id, Mode: connect.ModeChat, Project: cmp.Or(m.Dir, near.Project), Users: slices.Clone(near.Users), As: m.Name}
 	if who != "" && !slices.Contains(c.Users, who) {
 		c.Users = append(c.Users, who)
 	}
