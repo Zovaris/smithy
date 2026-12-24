@@ -112,10 +112,7 @@ export function run(st: Store, s: Sess, now = Date.now()): Run {
   }
   steps.sort((a, b) => a.start - b.start);
   const all = steps.flatMap((x) => [x, ...(x.sub ?? [])]);
-  const clock = worked([
-    ...turns(st.convo[s.id] ?? [], live(s) ? now : 0),
-    ...all.map((x): Span => [x.start, x.end]),
-  ]);
+  const clock = worked([...turns(st.convo[s.id] ?? [], live(s) ? now : 0), ...all.map((x): Span => [x.start, x.end])]);
   for (const x of all) [x.start, x.end] = [clock(x.start), clock(x.end)];
   return { start: 0, end: clock(Infinity), steps, count };
 }

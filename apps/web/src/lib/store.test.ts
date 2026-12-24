@@ -319,7 +319,14 @@ describe("helpers", () => {
     expect(alone(st({ id: "a", cut_from: "b" }, { id: "b", cut_to: "a" }), { ...s, cut_from: "b" })).toBe(true);
   });
   it("gives a background run that only had a file name a title", () => {
-    const at = (id: string, title: string) => fold(blank(), { seq: 1, time: "t", kind: "session_started", session: id, data: { id, title, dir: "/w", agent: "claude" } }).sessions[id].title;
+    const at = (id: string, title: string) =>
+      fold(blank(), {
+        seq: 1,
+        time: "t",
+        kind: "session_started",
+        session: id,
+        data: { id, title, dir: "/w", agent: "claude" },
+      }).sessions[id].title;
     expect(at("h-1", "20261224-001145.prompt.md")).toBe("Background run");
     expect(at("h-1", "Review pull request 9")).toBe("Review pull request 9");
     expect(at("s-1", "README.md")).toBe("README.md");

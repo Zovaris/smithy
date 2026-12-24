@@ -21,7 +21,7 @@ export function recentSessions(ss: Sess[], limit = RECENT_ROWS): Sess[] {
 export function lastSaid(st: Store, s: Sess): string {
   if (s.status === "failed" && s.detail) return failure(s.detail).text;
   const l = resultLine(st, s.id)
-    .replace(/^[#>*\-\s]+/, "")
+    .replace(/^(?:(?:#+|[>*-])\s+)+/, "")
     .replace(/\*\*|`/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
   return /^NO_REPLY\b/.test(l) ? "Nothing to tell." : l;

@@ -17,16 +17,7 @@ import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { verbOf } from "../../lib/loader";
 import { notify } from "../../lib/notify";
-import {
-  agentName,
-  type Dec,
-  type Item,
-  prose,
-  type Sess,
-  sessionModel,
-  type Store,
-  type Tool,
-} from "../../lib/store";
+import { agentName, type Dec, type Item, prose, type Sess, sessionModel, type Store, type Tool } from "../../lib/store";
 import { doing, toolArg, toolName } from "../../lib/toolname";
 import { failure, liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
@@ -402,8 +393,11 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
                 <span class="cv-q">
                   {why.more ? why.text : `The turn failed: ${why.text}`}
                   {why.more && (
-                    <details>
-                      <summary>What it said</summary>
+                    <details class="cv-why">
+                      <summary>
+                        What it said
+                        <I n="chev" z={13} />
+                      </summary>
                       {why.more}
                     </details>
                   )}

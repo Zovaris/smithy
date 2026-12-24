@@ -34,7 +34,9 @@ export default function Hello({ s, send }: { s: Sess; send: (t: string) => void 
         <div class="facts">
           <span>
             <I n={busy ? "clock" : s.status === "done" ? "check" : "warn"} z={14} />
-            {busy ? "Working" : `${word.replace(/^./, (c) => c.toUpperCase())} after ${dur(Date.parse(s.updated) - Date.parse(s.created))}`}
+            {busy
+              ? "Working"
+              : `${word.replace(/^./, (c) => c.toUpperCase())} after ${dur(Date.parse(s.updated) - Date.parse(s.created))}`}
           </span>
           {[s.role, sessionModel(s.agent, s.model) || agentName(s.agent), place(s)].filter(Boolean).map((x) => (
             <span key={x}>{x}</span>

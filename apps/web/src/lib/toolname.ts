@@ -8,7 +8,8 @@ export const toolName = (name: string): string =>
   name.replace(MCP, (_, server: string, tool: string) => `${server}: ${tool}`.replace(/_+/g, " "));
 
 /** toolArg is the argument beside the name; a search for tools names them the same way. */
-export const toolArg = (t: Tool): string => toolName(argLine(t).replace(/^select:/, "")).replace(/,(?=\S)/g, t.name === "ToolSearch" ? ", " : ",");
+export const toolArg = (t: Tool): string =>
+  toolName(argLine(t).replace(/^select:/, "")).replace(/,(?=\S)/g, t.name === "ToolSearch" ? ", " : ",");
 
 const VERB: [RegExp, string][] = [
   [/^(read|view|notebookread)$/i, "Reading"],

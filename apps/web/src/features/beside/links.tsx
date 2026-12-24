@@ -50,13 +50,7 @@ export function Links({ store, s }: { store: Store; s: Sess }) {
             />
           ))}
           {l.issues?.map((i) => (
-            <Row
-              key={i.url}
-              lead={<Pic n="list" />}
-              t={`${i.id} ${i.title}`}
-              d={issueHint(i)}
-              href={safeHref(i.url)}
-            />
+            <Row key={i.url} lead={<Pic n="list" />} t={`${i.id} ${i.title}`} d={issueHint(i)} href={safeHref(i.url)} />
           ))}
         </Grp>
       )}

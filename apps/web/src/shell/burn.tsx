@@ -182,7 +182,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
       <div class="crew">
         {l.slice(0, 8).map((c) => (
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
-            <Who bot={c.bot} agent={c.agent} z={92} state="work" />
+            <Who bot={c.bot} agent={c.agent} z={d ? (w < 720 ? 44 : 64) : 92} state="work" />
             <b>{c.bot || c.title}</b>
             <span>{now(live.store, c)}</span>
           </a>

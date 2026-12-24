@@ -22,6 +22,7 @@ it("says the last thing said as one plain line", () => {
   const st = (text: string) =>
     ({ ...blank(), convo: { a: [{ kind: "agent", at: "", parts: [{ kind: "text", text }] }] } }) as Store;
   expect(lastSaid(st("Look:\n\n- **Merged** `main` in [#9](https://x)"), sess("a", 1))).toBe("Merged main in #9");
+  expect(lastSaid(st("- #41 waits"), sess("a", 1))).toBe("#41 waits");
   expect(lastSaid(st("NO_REPLY"), sess("a", 1))).toBe("Nothing to tell.");
   expect(lastSaid(blank(), sess("a", 1))).toBe("");
   const usage = { status: "failed", detail: "smithy agent: unknown option --resume usage: smithy agent" } as const;

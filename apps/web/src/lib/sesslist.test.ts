@@ -8,7 +8,12 @@ describe("sessions list", () => {
   it("keeps background runs in a list of their own, under the same filters", () => {
     const run = (id: string, o: Partial<Sess> = {}) =>
       ({ id, title: "Check it", agent: "claude", dir: "/w/api", status: "done", ...o }) as Sess;
-    const l = [run("s-1"), run("h-1"), run("h-2", { status: "failed", agent: "codex" }), run("h-3", { archived: true })];
+    const l = [
+      run("s-1"),
+      run("h-1"),
+      run("h-2", { status: "failed", agent: "codex" }),
+      run("h-3", { archived: true }),
+    ];
     const ids = (f: Partial<Filter>) => runsOf(l, { ...none, ...f }).map((s) => s.id);
     expect(ids({})).toEqual(["h-1", "h-2"]);
     expect(ids({ status: "failed" })).toEqual(["h-2"]);
