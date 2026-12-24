@@ -96,3 +96,17 @@ channels of a bot share its one connection, because a bot token has a single rec
   on every harness, because it is an MCP tool and not a permission rule of one of them.
 - **The merge guard is not a wall**: the session has a GitHub token, so only a branch rule on GitHub stops
   an agent that means to get around it.
+
+## Amendment: a bot's routines (TK-209)
+
+- **A routine is a cron entry with a channel and a bot**, not a second scheduler. It is pinned, listed,
+  run by hand and kept in history like any other.
+- **A bot proposes it and a person turns it on.** The question holds the whole entry, so what is turned on
+  is what was shown. The button also names the time zone: a time said in a chat is the person's, not the
+  server's.
+- **It says nothing with one fixed token**, `NO_REPLY` on its last line, and not by guessing from the text.
+  A failure is always told.
+- **The limits are in code**: 15 minutes between runs, off after three failures in a row, and a routine's
+  session cannot create or change routines.
+- **The run answers in a thread it opens at the end**, or when it has to ask something. Before that, nothing
+  shows it is working: most runs that have nothing to tell should leave no trace.

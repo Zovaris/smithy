@@ -38,6 +38,16 @@ type IssueReq struct {
 	Body  string `json:"body"`
 }
 
+// RoutineReq is what a chat session wants done with the routines of its channel, for the MCP tool routine.
+// Action is add, on, off or list.
+type RoutineReq struct {
+	Action string `json:"action"`
+	Name   string `json:"name,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	Cron   string `json:"cron,omitempty"`
+	TZ     string `json:"tz,omitempty"`
+}
+
 // BusStartReq is what a session asks for when it starts a child session.
 type BusStartReq struct {
 	Agent   string `json:"agent"`
@@ -204,6 +214,8 @@ type Decision struct {
 	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
 	Until     time.Time  `json:"until,omitzero"`    // when an unanswered secret: decision is denied
 	Outcome   *Outcome   `json:"outcome,omitempty"`
+	// Starts is the routine a yes turns on.
+	Starts *workflow.Schedule `json:"starts,omitempty"`
 }
 
 // DirList is GET /v1/fs: the folders inside Dir, hidden ones left out.
@@ -318,8 +330,11 @@ type Session struct {
 	Dir      string `json:"dir"`
 	// Instructions are the standing ones of a session in a chat, the channel's prompt last.
 	Instructions string `json:"instructions,omitempty"`
-	// Bot is the bot that answers in a chat session.
+	// Bot is the bot that answers in a chat session, Channel the chat channel it is in (<app>/<id>) and
+	// Routine the schedule that started it.
 	Bot     string    `json:"bot,omitempty"`
+	Channel string    `json:"channel,omitempty"`
+	Routine string    `json:"routine,omitempty"`
 	Title   string    `json:"title"`
 	Status  string    `json:"status"`
 	Detail  string    `json:"detail,omitempty"`

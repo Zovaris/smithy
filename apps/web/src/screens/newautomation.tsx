@@ -88,6 +88,9 @@ export function fromTask(t: TaskInfo & { task: Task }): Draft {
     when: w,
     repo: t.github?.repo ?? "",
     template: t.task.template,
+    tz: t.tz,
+    channel: t.task.channel,
+    bot: t.task.bot,
   };
 }
 

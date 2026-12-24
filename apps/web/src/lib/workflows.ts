@@ -92,6 +92,7 @@ export type Schedule = {
   description?: string;
   workflow: string;
   cron?: string;
+  tz?: string;
   webhook?: boolean;
   github?: { event: string; label?: string; repo?: string };
   dir?: string;
@@ -215,7 +216,15 @@ export const ms = (n: number) =>
   n < 1000 ? `${n}ms` : n < 60000 ? `${(n / 1000).toFixed(1)}s` : `${Math.round(n / 60000)}m`;
 
 // A scheduled task: a schedule whose workflow is one session step (smithy writes both).
-export type Task = { prompt: string; agent?: string; model?: string; effort?: string; template?: string };
+export type Task = {
+  prompt: string;
+  agent?: string;
+  model?: string;
+  effort?: string;
+  template?: string;
+  channel?: string;
+  bot?: string;
+};
 export type When = { kind: string; at?: string; day?: string; hours?: number; minutes?: number; cron?: string };
 export type Template = { id: string; title: string; description: string; prompt: string; when: When; event?: string };
 export type TaskInfo = Schedule & { every: string };
@@ -224,6 +233,7 @@ export type TaskBody = {
   name: string;
   dir?: string;
   cron?: string;
+  tz?: string;
   github?: { event: string; repo: string };
   task: Task;
 };
@@ -306,6 +316,10 @@ export type Draft = {
   when: When;
   repo: string;
   template?: string;
+  // of a routine a bot has: the form keeps them
+  tz?: string;
+  channel?: string;
+  bot?: string;
 };
 
 // draftOf is what the form sends, or why it cannot be sent yet.
@@ -321,6 +335,8 @@ export function draftOf(f: Draft): { run: RunRequest } | { task: TaskBody } | st
     model: f.model.trim() || undefined,
     effort: f.effort || undefined,
     template: f.template,
+    channel: f.channel,
+    bot: f.bot,
   };
   const b: TaskBody = { name: f.name, dir, task };
   if (f.kind === "pr") {
@@ -328,5 +344,5 @@ export function draftOf(f: Draft): { run: RunRequest } | { task: TaskBody } | st
     return { task: { ...b, github: { event: "pr_merged", repo: f.repo.trim() } } };
   }
   const cron = cronOf({ ...f.when, kind: f.kind });
-  return cron ? { task: { ...b, cron } } : "Pick a time (HH:MM), a number in range or a cron line.";
+  return cron ? { task: { ...b, cron, tz: f.tz } } : "Pick a time (HH:MM), a number in range or a cron line.";
 }

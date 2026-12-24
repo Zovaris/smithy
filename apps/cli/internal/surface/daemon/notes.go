@@ -63,7 +63,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		_, _, isMode := modeOf(d.ID)
 		_, _, isMerge := pullOf(d.ID)
-		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge {
+		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge || d.Starts != nil {
 			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
@@ -152,6 +152,12 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 		sv.chatBuf = map[string]string{}
 	}
 	for _, e := range evs {
+		if sv.routineNote(ctx, h, sv.chatBuf, e) {
+			if _, err := sv.st.AppendCursor(nil, notesSource, strconv.FormatInt(e.Seq, 10)); err != nil {
+				return err
+			}
+			continue
+		}
 		noteEvent(ctx, h, "", sv.chatBuf, e)
 		if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
 			h.Notify(ctx, n)
@@ -280,7 +286,7 @@ func (sv *Server) ChatStart(q connect.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s, err := sv.newSessionIn(b.Name, "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
+	s, err := sv.newSessionIn(seat{bot: b.Name, channel: q.Channel}, "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
 	return s.ID, err
 }
 

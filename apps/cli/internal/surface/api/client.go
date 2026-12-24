@@ -1040,6 +1040,11 @@ func (b *BusClient) Issue(ctx context.Context, req IssueReq) (string, error) {
 	return b.tool(ctx, "issue", req)
 }
 
+// Routine is POST /v1/bus/routine: the routines of the session's chat channel.
+func (b *BusClient) Routine(ctx context.Context, req RoutineReq) (string, error) {
+	return b.tool(ctx, "routine", req)
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

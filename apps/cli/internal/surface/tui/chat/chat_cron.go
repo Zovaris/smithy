@@ -370,6 +370,7 @@ func (m chatView) scheduledKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 type taskForm struct {
 	edit     bool
 	template string
+	was      workflow.Schedule // the one being edited: what the form does not show is kept
 	fields   []formField
 	sel      int
 	err      string
@@ -415,7 +416,7 @@ func or(s, d string) string {
 
 func editTaskForm(s workflow.Schedule) *taskForm {
 	f := newTaskForm(workflow.Template{ID: s.Name, Prompt: s.Task.Prompt, When: workflow.When{Kind: "cron", Cron: s.Cron}}, s.Dir)
-	f.edit, f.template = true, s.Task.Template
+	f.edit, f.template, f.was = true, s.Task.Template, s
 	f.set("agent", s.Task.Agent)
 	f.set("model", s.Task.Model)
 	f.set("effort", s.Task.Effort)
@@ -468,6 +469,9 @@ func (f *taskForm) schedule() (workflow.Schedule, error) {
 	s := workflow.Schedule{Name: strings.TrimSpace(f.get("name")), Dir: strings.TrimSpace(f.get("dir")),
 		Task: &workflow.Task{Prompt: strings.TrimSpace(f.get("prompt")), Agent: strings.TrimSpace(f.get("agent")),
 			Model: strings.TrimSpace(f.get("model")), Effort: f.get("effort"), Template: f.template}}
+	if f.was.Task != nil {
+		s.Task.Channel, s.Task.Bot = f.was.Task.Channel, f.was.Task.Bot
+	}
 	s.Workflow = workflow.TaskPrefix + s.Name
 	if f.get("when") == "pr merged" {
 		s.GitHub = &workflow.GitHubTrigger{Event: workflow.EventPRMerged, Repo: strings.TrimSpace(f.get("repo"))}
@@ -478,7 +482,7 @@ func (f *taskForm) schedule() (workflow.Schedule, error) {
 	if err != nil {
 		return s, err
 	}
-	s.Cron = c
+	s.Cron, s.TZ = c, f.was.TZ
 	return s, s.Validate()
 }
 

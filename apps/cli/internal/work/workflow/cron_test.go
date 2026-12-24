@@ -47,3 +47,22 @@ func TestCronInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestOften(t *testing.T) {
+	for spec, want := range map[string]bool{"*/15 * * * *": false, "*/10 * * * *": true, "0 9 * * 1-5": false, "55 23 * * *": false, "0,55 0,23 * * *": true, "0,5 9 1 6 *": true} {
+		c, err := ParseCron(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.often(MinGap) != want {
+			t.Errorf("%s: %v", spec, !want)
+		}
+	}
+}
+
+func TestNextRunInItsZone(t *testing.T) {
+	s := Schedule{Cron: "0 9 * * *", TZ: "America/Bogota"}
+	if n := s.NextRun(time.Date(2026, 7, 1, 13, 0, 0, 0, time.UTC)); !n.Equal(time.Date(2026, 7, 1, 14, 0, 0, 0, time.UTC)) {
+		t.Fatal(n)
+	}
+}
