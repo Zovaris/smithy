@@ -98,6 +98,13 @@ func TestABotMergesOnlyWhatIsReady(t *testing.T) {
 			t.Errorf("%q taken", bad)
 		}
 	}
+	sv.mu.Lock()
+	sv.sessions[s].s.Bot = ""
+	sv.mu.Unlock()
+	g.v.Fork = false
+	if said, err := merge(aPull); err != nil || !strings.Contains(said, "button") {
+		t.Errorf("a thread from before goes on as the main bot: %q %v", said, err)
+	}
 	other, err := sv.StartSession("claude", dir, "hi", "local")
 	if err != nil {
 		t.Fatal(err)

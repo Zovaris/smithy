@@ -108,6 +108,9 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 		s = l.s
 	}
 	sv.mu.Unlock()
+	if s.Bot == "" && s.Instructions != "" { // a thread from before bots were files
+		s.Bot = bots.Main
+	}
 	switch {
 	case err != nil:
 		return "", err
