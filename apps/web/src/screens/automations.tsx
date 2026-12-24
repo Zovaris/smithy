@@ -231,7 +231,7 @@ export default function Automations() {
             })}
           </div>
           <div class="axis">
-            {["0:00", "6:00", "12:00", "18:00", "24:00"].map((h) => (
+            {["00:00", "06:00", "12:00", "18:00", "24:00"].map((h) => (
               <span>{h}</span>
             ))}
           </div>

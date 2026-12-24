@@ -1107,7 +1107,7 @@ func (e *emitter) Usage(u usage.Usage) {
 	}
 	sv.mu.Unlock()
 	if ev.Agent == "" {
-		ev.Agent = "default"
+		ev.Agent = agents.DefaultCLI(os.Getenv) // what DefaultRunner ran
 	}
 	_ = events.Append(ev)
 }

@@ -42,7 +42,10 @@ func boardOf(dir string) TaskBoard {
 	b.Lists = append(b.Lists, taskLists(dir, "")...)
 	if !fsx.Exists(filepath.Join(dir, ".git")) {
 		for _, r := range ChildRepos(dir) {
-			b.Lists = append(b.Lists, taskLists(r, filepath.Base(r)+"/")...)
+			for _, l := range taskLists(r, filepath.Base(r)+"/") {
+				l.Project = dir
+				b.Lists = append(b.Lists, l)
+			}
 		}
 	}
 	return b
@@ -63,7 +66,7 @@ func boardOfAll(ks []Known) TaskBoard {
 func taskLists(dir, prefix string) []TaskList {
 	var out []TaskList
 	for _, d := range tasks.DirsIn(dir) {
-		l := TaskList{Dir: d, Name: prefix + filepath.Base(d), Tasks: []TaskCard{}}
+		l := TaskList{Dir: d, Project: dir, Name: prefix + filepath.Base(d), Tasks: []TaskCard{}}
 		for _, t := range tasks.Load(d) {
 			l.Tasks = append(l.Tasks, card(t))
 			if fi, err := os.Stat(t.File); err == nil && fi.ModTime().After(l.Updated) {
@@ -75,9 +78,9 @@ func taskLists(dir, prefix string) []TaskList {
 	return out
 }
 
-// knownTaskFile reports whether file is a task file inside a task dir of one of this daemon's
-// projects: the board moves cards there and nowhere else.
-func knownTaskFile(file string) bool {
+// knownTaskFile reports whether file is a task file inside a task dir of a project the board
+// shows, saved or known (l.Known): the board moves cards there and nowhere else.
+func knownTaskFile(l ProjectList, file string) bool {
 	if !filepath.IsAbs(file) || !tasks.IsTaskFile(filepath.Base(file)) {
 		return false
 	}
@@ -85,12 +88,16 @@ func knownTaskFile(file string) bool {
 	if real, err := filepath.EvalSymlinks(f); err == nil {
 		f = real
 	}
-	for _, p := range Projects().Projects {
-		if slices.Contains(tasks.DirsIn(p.Dir), filepath.Dir(f)) {
-			return true
+	var dirs []string
+	for _, p := range l.Projects {
+		dirs = append(dirs, p.Dir)
+	}
+	for _, k := range l.Known {
+		if k.Git {
+			dirs = append(dirs, k.Dir)
 		}
 	}
-	return false
+	return slices.ContainsFunc(dirs, func(d string) bool { return slices.Contains(tasks.DirsIn(d), filepath.Dir(f)) })
 }
 
 func (sv *Server) listTasks(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +126,7 @@ func (sv *Server) moveTask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "status must be one of todo, doing, done, dropped"})
 		return
 	}
-	if !knownTaskFile(req.File) {
+	if !knownTaskFile(sv.withKnown(Projects()), req.File) {
 		writeJSON(w, 400, map[string]string{"error": "not a task file of a project on this daemon"})
 		return
 	}

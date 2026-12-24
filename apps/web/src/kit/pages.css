@@ -2424,6 +2424,9 @@
 .now5 .ok span > i {
   background: var(--t-ok);
 }
+.now5 .fail span > i {
+  background: var(--t-fail);
+}
 .wall {
   display: grid;
   grid-template-columns: repeat(96, 1fr);

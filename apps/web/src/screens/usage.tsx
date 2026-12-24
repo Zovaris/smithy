@@ -1,14 +1,27 @@
 // Usage is what is left of each subscription and what was spent: today against the daily cap,
-// tokens and cost by agent and by model, and the last seven days.
+// what each hour of today cost, every day of the last weeks, and tokens and cost by agent, model and day.
 import { useEffect, useState } from "preact/hooks";
-import { Box, Btn, Harness, Page, Seg } from "../kit/kit";
+import { Box, Btn, Empty, Harness, I, Page, Seg } from "../kit/kit";
+import { Columns } from "../components/charts";
 import { from, none, when } from "../components/limits";
+import { Heat } from "../features/lifetime/lifetime";
 import { columns, kilo, type Life, loadLife, weekRows } from "../features/lifetime/model";
+import { clock } from "../lib/automations";
 import { type Budget, loadBudget } from "../lib/budget";
 import { useLive } from "../lib/live";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { agentName } from "../lib/store";
-import { cached, loadTallies, ranked, type Tallies, tokens, type Use } from "../lib/tally";
+import {
+  cached,
+  type HourUse,
+  loadTallies,
+  money,
+  perAgent,
+  ranked,
+  type Tallies,
+  tokens,
+  type Use,
+} from "../lib/tally";
 import { Limits, useLimits } from "../shell/limits";
 import "./usage.css";
 
@@ -32,8 +45,17 @@ function Table({ first, rows, agents }: { first: string; rows: [string, Use][]; 
           {rows.map(([name, u]) => (
             <tr key={name}>
               <td>
-                {agents && <Harness a={name} z={26} />}
-                <span>{agents ? agentName(name) : name === "unknown" ? "Model not reported" : name}</span>
+                <span class="usage-name">
+                  {agents &&
+                    (name === "unknown" ? (
+                      <span class="ic usage-ic">
+                        <I n="terminal" z={14} />
+                      </span>
+                    ) : (
+                      <Harness a={name} z={26} />
+                    ))}
+                  {name === "unknown" ? first + " not reported" : agents ? agentName(name) : name}
+                </span>
               </td>
               <td>{kilo(tokens(u))}</td>
               <td>{kilo(u.output_tokens)}</td>
@@ -44,6 +66,31 @@ function Table({ first, rows, agents }: { first: string; rows: [string, Use][]; 
         </tbody>
       </table>
     </div>
+  );
+}
+
+// Hours is what each hour of today cost, an agent on top of the other.
+function Hours({ of }: { of: HourUse[] }) {
+  const series = perAgent(of);
+  const top = Math.max(0, ...of.map((_, i) => series.reduce((a, s) => a + s.values[i], 0)));
+  return (
+    <Box t="Spent each hour today" pad>
+      {series.length ? (
+        <Columns
+          label="Spent each hour today"
+          labels={of.map((h) => clock(h.at))}
+          ticks={of.map((h, i) => (i % 4 ? "" : clock(h.at)))}
+          series={series.map((s) => ({
+            name: s.agent ? agentName(s.agent) : "Others",
+            cls: s.agent ? "s-" + s.agent : "charts-1",
+            values: s.values,
+          }))}
+          fmt={(n) => money(n, top)}
+        />
+      ) : (
+        <p class="usage-nil">No agent reported a cost today.</p>
+      )}
+    </Box>
   );
 }
 
@@ -69,6 +116,7 @@ export default function Usage() {
   const here = current();
   const over = budget?.cap != null && budget.today >= budget.cap;
   const week = life ? weekRows(life.week) : [];
+  const messages = (n: number) => `${n} ${n === 1 ? "message" : "messages"}`;
   const spent = life?.week.reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
   return (
     <Page
@@ -90,9 +138,11 @@ export default function Usage() {
       }
     >
       {err && (
-        <p class="usage-bad" role="alert">
-          Could not read the usage: {err}
-        </p>
+        <Empty i="warn" t="Could not read the usage" d={err}>
+          <Btn i="turn" on={() => setGen(gen + 1)}>
+            Try again
+          </Btn>
+        </Empty>
       )}
       {budget && (
         <section class="spent">
@@ -116,37 +166,43 @@ export default function Usage() {
           )}
         </section>
       )}
-      <Box t="Subscriptions" r={<span class="t3">As each agent reports them</span>}>
-        <Limits of={limits} />
-        {limits.some((a) => a.windows.length || a.spend_today != null || a.error) && (
-          <ul class="usage-from">
-            {limits.map((a) =>
-              a.error ? (
-                <li class="usage-bad">{none(a)}</li>
-              ) : a.windows.length || a.spend_today != null ? (
-                <li>
-                  {agentName(a.agent)}: reported by {from(a)}
-                  {a.spend_today != null && `, $${a.spend_today.toFixed(2)} today`}
-                  {a.limited_until ? `, limited until ${when(a.limited_until)}` : ""}
-                </li>
-              ) : null,
-            )}
-          </ul>
-        )}
-      </Box>
-      <div class="bar2">
-        <Seg v={range} of={Object.keys(RANGE)} set={(v) => setRange(v as keyof typeof RANGE)} />
-        <span class="sp" />
-        {tally && (
-          <span class="t3 s13">
-            {tally.runs} {tally.runs === 1 ? "run" : "runs"}, {kilo(tokens(tally.total))} tokens,{" "}
-            {tally.total.cost_usd == null ? "cost not reported" : usd(tally.total.cost_usd)}
-          </span>
-        )}
-      </div>
+      {(!err || !!limits.length) && (
+        <Box t="Subscriptions" r={<span class="t3">As each agent reports them</span>}>
+          <Limits of={limits} />
+          {limits.some((a) => a.windows.length || a.spend_today != null || a.error) && (
+            <ul class="usage-from">
+              {limits.map((a) =>
+                a.error ? (
+                  <li class="usage-bad">{none(a)}</li>
+                ) : a.windows.length || a.spend_today != null ? (
+                  <li>
+                    {agentName(a.agent)}: reported by {from(a)}
+                    {a.spend_today != null && `, $${a.spend_today.toFixed(2)} today`}
+                    {a.limited_until ? `, limited until ${when(a.limited_until)}` : ""}
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          )}
+        </Box>
+      )}
+      {tallies?.hours && <Hours of={tallies.hours} />}
+      {life && <Heat life={life} />}
+      {tallies && (
+        <div class="bar2">
+          <Seg v={range} of={Object.keys(RANGE)} set={(v) => setRange(v as keyof typeof RANGE)} />
+          <span class="sp" />
+          {tally && (
+            <span class="t3 s13">
+              {messages(tally.runs)}, {kilo(tokens(tally.total))} tokens,{" "}
+              {tally.total.cost_usd == null ? "cost not reported" : usd(tally.total.cost_usd)}
+            </span>
+          )}
+        </div>
+      )}
       {tally && !tally.runs && (
         <Box t="By agent">
-          <p class="usage-nil">No runs {range === "Today" ? "today" : "in the last " + range}.</p>
+          <p class="usage-nil">No messages {range === "Today" ? "today" : "in the last " + range}.</p>
         </Box>
       )}
       {!!tally?.runs && (
@@ -159,10 +215,10 @@ export default function Usage() {
           </Box>
         </>
       )}
-      {life && (
+      {life && week.length > 1 && (
         <Box t="Last 7 days" r={<span class="t3">Every project, ${spent.toFixed(2)}</span>}>
           <div class="tw">
-            <table class="usage-table usage-days">
+            <table class="usage-table">
               <thead>
                 <tr>
                   <th scope="col">Day</th>

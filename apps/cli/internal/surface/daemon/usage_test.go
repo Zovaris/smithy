@@ -29,6 +29,28 @@ func TestUsageReportsSessionTokensByAgentAndModel(t *testing.T) {
 	}
 }
 
+// A session that names no agent runs the default one, and its use counts for that one.
+func TestUsageNamesTheDefaultAgent(t *testing.T) {
+	_, url, _ := sessionTest(t, func(_ context.Context, _ string, _ []Exchange, e Emit) (string, error) {
+		e.Usage(usage.Usage{Input: 7})
+		return "ok", nil
+	})
+	t.Setenv("AGENT_CLI", "opencode")
+	c := &Client{Base: url, Token: testToken}
+	s, err := c.StartSession(context.Background(), "", t.TempDir(), "hi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep events.Report
+	waitFor(t, func() bool {
+		rep, err = c.Usage(context.Background(), s.ID)
+		return err == nil && rep.Session.Runs == 1
+	})
+	if rep.Session.Agents["opencode"].Input != 7 {
+		t.Fatalf("agents %+v", rep.Session.Agents)
+	}
+}
+
 func TestLifeUsageServesTheDaySeries(t *testing.T) {
 	_, url, _ := sessionTest(t, nil)
 	if err := events.Append(events.Event{Kind: "usage", Model: "local", Usage: &usage.Usage{Input: 5, Output: 2}}); err != nil {

@@ -54,7 +54,7 @@ func TestPlansListsEveryPlanNewestFirst(t *testing.T) {
 	if p.Counts["done"] != 1 || p.Counts["doing"] != 1 || p.Counts["todo"] != 1 || p.Blocked != 1 {
 		t.Fatalf("counts %+v blocked %d", p.Counts, p.Blocked)
 	}
-	if l.Plans[1].Repo != "other" || l.Plans[1].Title != "" {
+	if l.Plans[1].Repo != "other" || l.Plans[1].Title != "Old task" { // no spec: its first task names it
 		t.Fatalf("second %+v", l.Plans[1])
 	}
 }

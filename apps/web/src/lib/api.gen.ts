@@ -873,6 +873,7 @@ export type TaskInfo = SchedInfo & {
 
 export type TaskList = {
   dir: string;
+  project: string;
   name: string;
   updated: string;
   tasks: TaskCard[];

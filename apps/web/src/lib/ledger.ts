@@ -41,12 +41,6 @@ export const markOf = (label: string) => MARKS.find(([r]) => r.test(label.trim()
 // sentence gives a label its first capital: the daemon's rows are lower case, the page's are not.
 export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// stamp reads the event log's local "2026-12-07 11:07:48" (or an ISO time) as epoch ms.
-export function stamp(s: string): number {
-  const t = Date.parse(s.includes("T") ? s : s.replace(" ", "T"));
-  return Number.isFinite(t) ? t : NaN;
-}
-
 // launches counts the Activity view's "launched" events per slot of `minutes`, the last `slots`
 // slots up to now, oldest first. It reads each row's time from its detail.
 export function launches(rows: StatsRow[], now: number, slots = 96, minutes = 15): number[] {
@@ -55,7 +49,7 @@ export function launches(rows: StatsRow[], now: number, slots = 96, minutes = 15
     start = now - slots * span;
   for (const r of rows) {
     if (r.head || r.cells[1] !== "launched") continue;
-    const at = stamp(String((r.detail ?? []).find((d) => d[0] === "time")?.[1] ?? ""));
+    const at = Date.parse(String((r.detail ?? []).find((d) => d[0] === "time")?.[1] ?? ""));
     if (!(at > start && at <= now)) continue;
     out[Math.min(slots - 1, Math.floor((at - start) / span))]++;
   }

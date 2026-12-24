@@ -1,5 +1,6 @@
 // What the Bench page says about saved `smithy bench run` results.
 import { getJSON, postJSON } from "./client";
+import { agentName } from "./shellbar";
 
 export type Run = {
   id: string;
@@ -40,13 +41,31 @@ export const cost = (u: Run["usage"]) => (u.cost_usd == null ? "cost unknown" : 
 export const took = (seconds: number) =>
   seconds < 90 ? Math.round(seconds) + " seconds" : Math.round(seconds / 60) + " minutes";
 
-/** headline says how run b did against run a. */
-export function headline(c: Compare): string {
+/** when is a run's start, "2026-12-24 10:05", in few words. */
+export const when = (started: string) => {
+  const t = new Date(started.replace(" ", "T"));
+  return t.toLocaleDateString("en", { day: "numeric", month: "short" }) + " " + started.slice(11);
+};
+
+/** apart names two runs by what tells them apart: the agent, else the model, the skills, or when they ran. */
+export function apart(a: Run, b: Run): [string, string] {
+  const says: ((r: Run) => string)[] = [
+    (r) => agentName(r.agent),
+    (r) => r.model || "default model",
+    (r) => (r.skills ? "skills " + r.skills : "no skills"),
+    (r) => when(r.started),
+  ];
+  const say = says.find((f) => f(a) !== f(b)) ?? says[3];
+  return [say(a), say(b)];
+}
+
+/** headline says how run b did against run a, by their names. */
+export function headline(c: Compare, [a, b]: [string, string]): string {
   const n = c.fixed.length - c.regressed.length;
   if (!c.fixed.length && !c.regressed.length) return "Both runs pass the same tasks";
   if (!n) return "Both runs pass as many, not the same ones";
   const k = Math.abs(n);
-  return `The second run passes ${k} ${n > 0 ? "more" : "fewer"} ${k === 1 ? "task" : "tasks"}`;
+  return `${b}: ${k} ${n > 0 ? "more" : "fewer"} ${k === 1 ? "task" : "tasks"} than ${a}`;
 }
 
 const sign = (n: number, d = 0) => (n >= 0 ? "+" : "") + n.toFixed(d);

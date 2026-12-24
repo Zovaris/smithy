@@ -203,7 +203,8 @@ to do. The person's own text and the bot's answers keep their language.
 | Automations | Today as a line of time, then routines with their last runs, then what bots wait for |
 | Memory | What was learned and waits for your yes, then what is kept, by project |
 | Agents, Skills, Tools, Apps | What smithy can use, who uses it, how much, and a switch |
-| Stats, Usage | What was done, and what is left of each subscription |
+| Stats | What was done, and what works now |
+| Usage | What is left of each subscription, and what each hour, day, agent and model cost |
 | Bench | The same 20 tasks with your skills and without them, to know if they are worth their tokens |
 | Settings | One list of sections; a row is a name, one line of help and its control |
 | Components | Every piece on one page. Start here to build a screen |

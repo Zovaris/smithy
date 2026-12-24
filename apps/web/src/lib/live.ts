@@ -10,6 +10,7 @@ import { apply, empty, type Ev, type Model } from "./model";
 import { blank, foldAll, seed, setNames, type Sess, type Store } from "./store";
 import { setEffortRules } from "./parity";
 import type { Setup } from "./setup";
+import { pref } from "./prefs";
 import { ready } from "./ready";
 
 // synced is true once the backlog replay has landed: until then an empty list may only be unread.
@@ -143,7 +144,11 @@ export function useLive(): Live {
 
 export const startSession = (
   b: { dir: string; message: string } & ({ agent: string; model: string; effort?: string } | { bot: string }),
-): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
+): Promise<Sess> =>
+  send<Sess>("POST", "/v1/sessions", b).then((s) => {
+    if (pref("start", "")) void import("./starttask").then((m) => m.started(b.message));
+    return s;
+  });
 export const sendMessage = (id: string, text: string) =>
   send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
 export const archiveSession = (id: string, archived: boolean) =>

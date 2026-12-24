@@ -3,7 +3,7 @@ import { getJSON } from "../lib/client";
 import { agentName, type AgentLimits } from "../lib/shellbar";
 
 export const when = (t: number) =>
-  new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+  new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const SOURCE: Record<string, string> = { session: "its last turn", cli: "its CLI" };
 export const loadLimits = () => getJSON<{ agents: AgentLimits[] }>("/v1/usage/limits").then((r) => r.agents);
 
