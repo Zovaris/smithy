@@ -29,8 +29,8 @@ ACP agents. smithy keeps its command or address in its settings, so do not write
 With a key from [Composio](https://composio.dev), your bots can use mail, calendars, documents and about a
 thousand other apps. It is optional, and what an app sends and returns goes through Composio.
 
-1. Open **Apps** and paste the key of a Composio project. smithy keeps it with its other keys and does not show it
-   again.
+1. Open **Apps** and paste the key of a Composio project (its settings, under API keys; a personal key, `ck_`,
+   does not work here). smithy keeps it with its other keys and does not show it again.
 2. Pick an app and sign in on the tab that opens. The page notices when you are done.
 3. Choose who may use it. Until you do, nobody can.
 

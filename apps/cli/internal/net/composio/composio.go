@@ -329,6 +329,10 @@ func (c *Client) do(ctx context.Context, method, path string, body, into any) er
 		return &Error{msg: "The connection to Composio broke off. Try again."}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		// A personal key (ck_) signs in to Composio's own MCP server and to nothing here.
+		if resp.StatusCode == http.StatusUnauthorized && strings.HasPrefix(c.Key, "ck_") {
+			return &Error{Status: resp.StatusCode, msg: "This is a personal Composio key (ck_). smithy needs the key of a project: make one in the project's settings, under API keys, and change it in Apps."}
+		}
 		return refused(resp, b)
 	}
 	if len(b) > maxBody {

@@ -27,6 +27,7 @@ export function answerIcon(o: string, main: boolean): Icon {
   if (/commit/i.test(o)) return "commit";
   if (/^(run|start|begin|empez)/i.test(o)) return "play";
   if (/always/i.test(o)) return "shield";
+  if (/^(allow|yes|approve|accept|ok|s[ií])\b/i.test(o)) return "check";
   if (/change|edit|cambi/i.test(o) && !main) return "edit";
   return main ? "check" : "list";
 }

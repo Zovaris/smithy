@@ -169,6 +169,16 @@ func TestToolReads(t *testing.T) {
 	}
 }
 
+func TestPersonalKeyIsNamed(t *testing.T) {
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))
+	defer hs.Close()
+	for key, want := range map[string]string{"ck_abc": "personal Composio key", "ak_abc": "did not accept the key"} {
+		if _, err := (&Client{Key: key, Base: hs.URL}).Accounts(context.Background()); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+}
+
 func TestErrorsSayWhatToDo(t *testing.T) {
 	ctx := context.Background()
 	if _, err := (&Client{}).Accounts(ctx); err != ErrNoKey {
