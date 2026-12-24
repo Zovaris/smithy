@@ -19,7 +19,6 @@ import { verbOf } from "../../lib/loader";
 import { notify } from "../../lib/notify";
 import {
   agentName,
-  argLine,
   type Dec,
   type Item,
   prose,
@@ -28,6 +27,7 @@ import {
   type Store,
   type Tool,
 } from "../../lib/store";
+import { doing, toolArg, toolName } from "../../lib/toolname";
 import { liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
@@ -63,8 +63,8 @@ function ToolRow({ t, open }: { t: Tool; open: boolean }) {
   return (
     <details class="cv-t" open={open}>
       <summary>
-        <b>{t.name}</b>
-        <code class="cut">{argLine(t)}</code>
+        <b title={t.name}>{toolName(t.name)}</b>
+        <code class="cut">{toolArg(t)}</code>
         <span class="sp" />
         {t.is_error && <span class="bad">failed</span>}
         {t.took && <span class="t3">{t.took}</span>}
@@ -91,7 +91,7 @@ function Tools({
 }) {
   const [set, setSet] = useState<boolean>();
   const bad = tools.filter((t) => t.is_error).length;
-  const names = [...new Set(tools.map((t) => t.name))].join(", ");
+  const names = [...new Set(tools.map((t) => toolName(t.name)))].join(", ");
   const open = set ?? (detail === "verbose" || (detail === "expandable" && live));
   return (
     <>
@@ -219,7 +219,7 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
     ? "Summing up the start of this chat to free space"
     : wait
       ? "Waiting for a free place. It starts when another session ends"
-      : verb.replace(/^./, (c) => c.toUpperCase());
+      : doing(items) || verb.replace(/^./, (c) => c.toUpperCase());
   return (
     <div class="busyline" role="status" data-busy={sum ? "sum" : wait ? "wait" : "turn"}>
       {s.bot ? (

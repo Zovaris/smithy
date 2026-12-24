@@ -13,6 +13,7 @@ import { sendMessage, type useLive } from "../lib/live";
 import { fails } from "../lib/notify";
 import { setPref } from "../lib/prefs";
 import { open, place, type Sess, sessions, type Store } from "../lib/store";
+import { doing } from "../lib/toolname";
 import { Dots, useMode } from "./backdrop";
 import "./burn.css";
 
@@ -34,6 +35,12 @@ const blows = (st: Store, w: Sess[]) =>
     const last = st.convo[s.id]?.at(-1);
     return n + (st.convo[s.id]?.length ?? 0) + (last?.kind === "agent" ? last.parts.length : 0);
   }, 0);
+
+// What a working session does now, else what it is about.
+const now = (st: Store, s: Sess) =>
+  /^queued:/.test(s.detail ?? "")
+    ? "Waiting for a free place"
+    : doing(st.convo[s.id]) || s.detail || (s.bot ? s.title : place(s));
 
 // rest is how strong the fire is when nobody works.
 function useHeat(st: Store, first?: Sess, rest = 0.45): Heat {
@@ -65,7 +72,7 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
                 <Who bot={c.bot} agent={c.agent} z={30} state="work" />
                 <span class="tx">
                   <b class="cut">{c.bot || c.title}</b>
-                  <span class="d cut">{c.bot ? c.title : place(c)}</span>
+                  <span class="d cut">{now(live.store, c)}</span>
                 </span>
               </a>
             ))}
@@ -174,7 +181,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
             <Who bot={c.bot} agent={c.agent} z={92} state="work" />
             <b>{c.bot || c.title}</b>
-            <span>{c.detail || (c.bot ? c.title : place(c))}</span>
+            <span>{now(live.store, c)}</span>
           </a>
         ))}
       </div>

@@ -2,7 +2,8 @@
 // and each sub-session, its own calls nested under it. Only what the daemon records: a call the
 // runner sent no duration for is a point at its finish time.
 import { resultLine } from "./agenttree";
-import { argLine, type Item, type Sess, type Store } from "./store";
+import type { Item, Sess, Store } from "./store";
+import { toolArg } from "./toolname";
 
 export type Step = {
   id: string;
@@ -49,7 +50,7 @@ function calls(items: Item[]): Step[] {
         out.push({
           id: t.id || "t" + out.length,
           name: t.name,
-          arg: argLine(t),
+          arg: toolArg(t),
           start: end - secs(t.took),
           end,
           status: t.is_error ? "err" : "ok",
