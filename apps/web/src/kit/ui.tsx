@@ -109,7 +109,9 @@ export function Pop({
         if (e.key === "Escape") {
           e.stopPropagation();
           close();
-          from?.focus();
+          // A field inside may have taken the focus already: then it goes back to the button.
+          const box = ref.current;
+          (box?.contains(from) ? box.parentElement?.querySelector<HTMLElement>("button") : from)?.focus();
         }
       };
     addEventListener("pointerdown", d, true);

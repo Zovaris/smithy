@@ -41,6 +41,7 @@ const REST = {
   commit: "git-commit-horizontal",
   copy: "copy",
   db: "database",
+  dn: "arrow-down",
   down: "download",
   edit: "pencil",
   eye: "eye",
