@@ -14,6 +14,7 @@ type fakeChat struct {
 	merge api.MergeReq
 	issue api.IssueReq
 	did   api.RoutineReq
+	bot   api.BotReq
 }
 
 func (f *fakeChat) Merge(_ context.Context, q api.MergeReq) (string, error) {
@@ -28,6 +29,11 @@ func (f *fakeChat) Issue(_ context.Context, q api.IssueReq) (string, error) {
 
 func (f *fakeChat) Routine(_ context.Context, q api.RoutineReq) (string, error) {
 	f.did = q
+	return "asked", nil
+}
+
+func (f *fakeChat) Bot(_ context.Context, q api.BotReq) (string, error) {
+	f.bot = q
 	return "asked", nil
 }
 
@@ -51,12 +57,20 @@ func TestChatToolsPassOnWhatTheBotSays(t *testing.T) {
 	if out, bad := call(t.Context(), on["routine"], map[string]any{"action": "list"}); bad || f.did.Action != "list" {
 		t.Fatalf("%q %+v", out, f.did)
 	}
-	for name, args := range map[string]map[string]any{"routine": {"action": "add", "name": "x"}, "merge": {"pr": "x"}, "issue": {"title": "x"}, "model": {"model": "x"}} {
+	bot := api.BotReq{Action: "propose", Name: "reviewer", About: "Reviews.", Instructions: "Read it.\nSay it.", Autonomy: "manual", Model: "codex:m", Effort: "low", Skills: "tdd", Face: "wink", NewChannel: "reviews", App: "slack"}
+	if out, bad := call(t.Context(), on["bot"], map[string]any{"action": "propose", "name": bot.Name, "about": bot.About, "instructions": bot.Instructions, "autonomy": bot.Autonomy,
+		"model": bot.Model, "effort": bot.Effort, "skills": bot.Skills, "face": bot.Face, "new_channel": bot.NewChannel, "app": bot.App}); bad || out != "asked" || f.bot != bot {
+		t.Fatalf("%q %+v", out, f.bot)
+	}
+	if out, bad := call(t.Context(), on["bot"], map[string]any{"action": "list"}); bad || f.bot != (api.BotReq{Action: "list"}) {
+		t.Fatalf("%q %+v", out, f.bot)
+	}
+	for name, args := range map[string]map[string]any{"routine": {"action": "add", "name": "x"}, "bot": {"action": "propose", "name": "x", "about": "y"}, "merge": {"pr": "x"}, "issue": {"title": "x"}, "model": {"model": "x"}} {
 		if out, bad := call(t.Context(), on[name], args); !bad {
 			t.Errorf("%s with a part missing: %q", name, out)
 		}
 	}
-	full := map[string]map[string]any{"merge": {"pr": "x", "checked": "y"}, "issue": {"title": "x", "body": "y"}, "routine": {"action": "list"}}
+	full := map[string]map[string]any{"merge": {"pr": "x", "checked": "y"}, "issue": {"title": "x", "body": "y"}, "routine": {"action": "list"}, "bot": {"action": "list"}}
 	for _, tool := range ChatTools(func() (Chat, error) { return nil, errors.New("no daemon") }) {
 		if args := full[tool.Name]; args != nil {
 			if out, bad := call(t.Context(), tool, args); !bad || !strings.Contains(out, "smithy daemon") {

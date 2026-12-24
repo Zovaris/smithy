@@ -163,7 +163,7 @@ change counts in a few seconds without a restart: open threads and running sessi
 |---|---|---|
 | `name` | text, required | What `/channels` and Settings call it; no two alike. |
 | `app` | `telegram`, `slack`, `discord` | The chat app. |
-| `channel` | id in quotes, required | The channel (Slack `C…`, Discord id) or Telegram supergroup id. Discord channels may be on different servers; the bot must be in each. |
+| `channel` | id in quotes, required | The channel (Slack `C…`, Discord id) or Telegram supergroup id. `<group>/<topic>` (`-100…/77`) is one topic of a Telegram group: Telegram has no threads inside a topic, so all of it is one conversation, and what a routine says goes there too. Discord channels may be on different servers; the bot must be in each. |
 | `mode` | `notify`, `chat` | `notify` only sends. In `chat` a message starts a conversation with [a bot](autonomous.md#a-bot-in-a-chat) in a thread. |
 | `trigger` | `all`, `tag` | Which messages count: all, or only those with `#smithy`, starting with `smithy:` or mentioning the bot. Unset, `all`. With `tag` anything else is dropped before a model sees it; replies in a thread smithy opened need no tag. |
 | `project` | full folder path or `~/…` | Where its sessions start. Unset, the default project. |
@@ -231,6 +231,23 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
 | `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
 | `face` | `chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink` | Its face on the Bots page. Unset, its name gives it one that no other bot has while there are any left. |
+
+**From a chat.** Ask a bot for a new one, or it proposes one when the same kind of work keeps coming up. A
+button shows its name, what it is for, where it answers, whether it merges by itself and how its instructions
+begin (the whole file comes along when they are long). Nothing is written before somebody presses it. The new
+bot can go without a channel, take one where `smithy` answers now, or get a new one: a text channel on
+Discord, a public channel on Slack, a topic of the group on Telegram. A channel has one bot. The new one is on
+the same server, workspace or group as the conversation, with its project and its `users` plus the person who
+pressed the button. On Discord it goes in the same category and takes that category's permissions, so check who
+can read it. Making one takes a permission that nothing else needs:
+
+| App | To make a channel |
+|---|---|
+| Discord | **Manage Channels** for the bot, on the server or in that category. |
+| Slack | The bot scope `channels:manage`; install the app again after adding it. It also invites the person who asked. |
+| Telegram | Topics on in the group, and the bot an admin with **Manage Topics**, the same as for its threads. |
+
+Without it the bot is created with no channel, and the conversation says what is missing.
 
 The Bots page of the web and desktop app, and `/bots` in the TUI, list them with what each one is doing. The
 page also writes and deletes the files.

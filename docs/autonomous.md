@@ -371,6 +371,11 @@ smithy cron add digest --prompt "Tell what merged since yesterday" --when "weekd
   --tz America/Bogota --channel talk --as ideas
 ```
 
+**New bots.** Ask for a bot with a job of its own ("make me one that only reviews pull requests, in a channel
+called reviews") and the bot proposes it with a button; it exists only once somebody presses it. smithy can make
+its channel too, on Discord, Slack or Telegram, [with one more permission](settings.md#bots). Ask which bots there
+are to get each one with its channels and routines. A routine cannot propose bots.
+
 **What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 

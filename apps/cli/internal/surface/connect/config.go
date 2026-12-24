@@ -13,7 +13,7 @@ import (
 
 var (
 	botTokenRe  = lazyre.Lazy(`^[0-9]+:[A-Za-z0-9_-]+$`)
-	chatIDRe    = lazyre.Lazy(`^-?[0-9]+$`)
+	chatIDRe    = lazyre.Lazy(`^-?[0-9]+(/[0-9]+)?$`)
 	slackBotRe  = lazyre.Lazy(`^xoxb-[A-Za-z0-9-]+$`)
 	slackAppRe  = lazyre.Lazy(`^xapp-[A-Za-z0-9-]+$`)
 	discordRe   = lazyre.Lazy(`^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{20,}$`)

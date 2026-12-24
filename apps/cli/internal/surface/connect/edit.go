@@ -131,6 +131,19 @@ func Save(rv string, t Target, c Channel) (from, to string, err error) {
 	return from, c.Key(), err
 }
 
+// Give makes the bot file as answer in the channel whose key is key.
+func Give(key, as string) error {
+	v := Read()
+	i := slices.IndexFunc(v.Channels, func(s Status) bool { return s.Key() == key })
+	if i < 0 {
+		return errors.New("there is no chat channel " + key)
+	}
+	c := v.Channels[i]
+	c.As = as
+	_, _, err := Save(v.Rev, Target{At: c.At, Key: key}, c.Channel)
+	return err
+}
+
 // fits says what is wrong with entry at in the list, or with one it breaks.
 func fits(items []json.RawMessage, at int) error {
 	raw, err := json.Marshal(items)

@@ -211,7 +211,8 @@ func (s *Slack) React(ctx context.Context, channel, at string, was, now Mark) er
 var telegramMark = map[Mark]string{MarkQueued: "👀", MarkWorking: "✍", MarkDone: "👍", MarkFailed: "👎"}
 
 // React replaces the bot's reaction: Telegram keeps one per message.
-func (t *Telegram) React(ctx context.Context, chat, at string, _, now Mark) error {
+func (t *Telegram) React(ctx context.Context, channel, at string, _, now Mark) error {
+	chat, _ := spot(channel, "")
 	r := "[]"
 	if e := telegramMark[now]; e != "" {
 		r = `[{"type":"emoji","emoji":"` + e + `"}]`

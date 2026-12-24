@@ -110,3 +110,13 @@ channels of a bot share its one connection, because a bot token has a single rec
   session cannot create or change routines.
 - **The run answers in a thread it opens at the end**, or when it has to ask something. Before that, nothing
   shows it is working: most runs that have nothing to tell should leave no trace.
+
+## Amendment: a bot can propose a bot
+
+- **A person creates it, with a button**, as with a routine: the question holds the whole file and the
+  channel, and both are checked again when it is pressed.
+- **A new channel is an entry like any other**, saved the way Settings does. A channel has one bot, so one that
+  has its own is refused; the ones where the main bot answers are free.
+- **A Telegram topic can be a channel**, `<group>/<topic>`. Telegram has no threads inside a topic, so it is
+  one conversation. Opening a topic per conversation, as a group does, would scatter the bot over the group.
+- **A missing permission costs the channel and not the bot**, and is named.

@@ -97,6 +97,9 @@ things built, the other gets the news.
    https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=309237746752
    ```
 
+   To let a bot make the channel of a new bot you ask it for, add Manage Channels: the number is then
+   `309237746768`.
+
    In a private channel, add the bot under Edit Channel → Permissions as well.
 3. **The ids.** In Discord turn on User Settings → Advanced → Developer Mode. Then right-click a channel →
    Copy Channel ID, for both channels, and right-click your own name → Copy User ID.

@@ -185,6 +185,7 @@ export type Decision = {
   until?: string;
   outcome?: Outcome;
   starts?: Schedule;
+  makes?: NewBot;
 };
 
 export type EffortRules = {
@@ -301,6 +302,15 @@ export type LiveMsg = {
   epoch?: string;
   ts?: number;
   data?: unknown;
+};
+
+export type NewBot = {
+  name: string;
+  text: string;
+  channel?: string;
+  new?: string;
+  near?: string;
+  dir?: string;
 };
 
 export type Outcome = {

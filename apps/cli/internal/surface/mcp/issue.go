@@ -13,11 +13,12 @@ type Chat interface {
 	Merge(ctx context.Context, q api.MergeReq) (string, error)
 	Issue(ctx context.Context, q api.IssueReq) (string, error)
 	Routine(ctx context.Context, q api.RoutineReq) (string, error)
+	Bot(ctx context.Context, q api.BotReq) (string, error)
 }
 
 // ChatTools are the tools only the session of a chat thread has.
 func ChatTools(connect func() (Chat, error)) []Tool {
-	return []Tool{ModelTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect)}
+	return []Tool{ModelTool(connect), MergeTool(connect), IssueTool(connect), RoutineTool(connect), BotTool(connect)}
 }
 
 // IssueTool lets a bot file work in the project's tracker without holding its key.

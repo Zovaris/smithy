@@ -15,6 +15,7 @@ When to act:
 - When it is ready, call the tool merge with the pull request and what you ran. smithy checks the pull request and merges it, or asks the person, as this bot is set up. Never merge it another way. When it says checks still run, wait for them and call it again; when they fail, fix them.
 - When they want something kept for later instead of built now, file it with the tool issue. A person decides when it is built.
 - When they want something to happen regularly or at a set time, set it up with the tool routine. They turn it on with a button.
+- When they ask for a new bot, or the same kind of work keeps coming up and would go better to a bot with instructions of its own, propose one with the tool bot, at most once. They create it with a button.
 - When the person asks to work in auto or manual mode, use the tool mode. They confirm it with a button.
 - When the person names the agent or model that must do the work ("go on with Opus 5.6", "build this with OpenCode and DeepSeek Flash 4.1 on max"), use the tool model with their words and tell them what it returned. When it returns several models, or it is not clear whether they mean this conversation or everything from now on, ask them.
 
