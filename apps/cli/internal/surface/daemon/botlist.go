@@ -94,7 +94,7 @@ func botInfo(name string) api.BotInfo {
 	if o.Text, o.Ours, err = bots.Text(name); err == nil {
 		var b bots.Bot
 		if b, err = bots.Load(name); err == nil {
-			o.About, o.Effort, o.Skills = text.Clean(b.About), b.Effort, b.Skills
+			o.About, o.Effort, o.Skills, o.Face = text.Clean(b.About), b.Effort, b.Skills, b.Face
 			if b.Role != "" {
 				o.Runs = "role " + b.Role
 			} else if b.Model.Agent != "" {
