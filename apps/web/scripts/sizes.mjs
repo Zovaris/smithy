@@ -325,6 +325,8 @@ try {
       ["#/board", "main .page"],
       ["#/usage", "main .page"],
       ["#/bench", "main .page"],
+      ["#/bots", "main .page"],
+      ["#/bots/smithy", "main .page"],
       ["#/automations/workflows", "main .page"],
       ["#/automations/cron", "main .page"],
       ["#/memory", "main .page"],

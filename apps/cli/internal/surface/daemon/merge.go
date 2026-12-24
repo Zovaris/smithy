@@ -82,18 +82,40 @@ var (
 	pullView  = func(pr string) (v mergeable, err error) { return v, ghx.PRView(pr, &v) }
 	pullBlock = gitx.MergeBlockUnchecked
 	pullMerge = func(pr, head string) error { return ghx.PRMergeAt(pr, "merge", head) }
+	pullRuns  = func(pr, head string) (gitx.CI, error) { return gitx.HeadCI(gitx.PRRepo(pr), head) }
 )
 
-// blocked says why pull request pr must not be merged now, "" when it may. A failed or unfinished check
-// always blocks; a project that has no checks does not.
-func blocked(pr, dir string) (why string, unchecked bool) {
+// checked is what is known of the checks of a pull request that nothing blocks.
+type checked int
+
+const (
+	checksPassed checked = iota
+	noChecks             // the project has none
+	checksUnread         // the GitHub token may not read them
+)
+
+// blocked says why pull request pr at commit head must not be merged now, "" when it may. A failed or
+// unfinished check always blocks; a project that has no checks does not. GitHub says "no checks" too when the
+// token may not read them, so they are read a second time in a way that tells the two apart.
+func blocked(pr, head, dir string) (why string, seen checked) {
 	// The commit has to be here to know when it was pushed, and so whether checks can still appear.
 	_, _ = ghx.Git(ghx.Exec{}, dir, "fetch", "-q", "origin", "refs/pull/"+pr[strings.LastIndexByte(pr, '/')+1:]+"/head")
 	why, none := pullBlock(pr, dir)
-	if none {
-		return "", true
+	if why != "" && !none {
+		return why, checksPassed
 	}
-	return why, false
+	ci, err := pullRuns(pr, head)
+	switch {
+	case err != nil:
+		return "", checksUnread
+	case ci.State == "red":
+		return "checks red: " + strings.Join(ci.Failed, ","), checksPassed
+	case ci.State == "pending":
+		return "pending: " + ci.Why, checksPassed
+	case none && !ci.Green():
+		return "", noChecks
+	}
+	return "", checksPassed
 }
 
 // MergePR is the MCP tool merge of the chat session that holds key. What it returns is for that session
@@ -116,27 +138,32 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 	if v.Fork || !commitRe.MatchString(v.Head) {
 		return "", fmt.Errorf("%w: it comes from a fork, and smithy merges only what was built here", errBusDenied)
 	}
-	why, unchecked := blocked(q.PR, s.Dir)
+	why, seen := blocked(q.PR, v.Head, s.Dir)
 	if why != "" {
 		return "Not merged: " + text.Clean(why) + ". " + map[bool]string{true: "Wait for its checks, then call merge again.", false: "Fix that first."}[strings.HasPrefix(why, "pending")], nil
 	}
-	if !mergesItself(s.Bot) {
+	if !mergesItself(s.Bot) || seen == checksUnread {
 		b := make([]byte, 6)
 		_, _ = rand.Read(b)
 		ask := "Merge " + line1(v.Title, 120) + "?\n" + q.PR + "\n"
-		if unchecked {
+		said := "Asked with a button in the chat. It is merged only when a person presses it."
+		switch seen {
+		case noChecks:
 			ask += "The project has no checks. "
-		} else {
+		case checksUnread:
+			ask += "I could not read its checks: look at them on GitHub first. "
+			said += " smithy could not read the checks of this pull request: its GitHub token needs read access to Actions and Commit statuses. Tell them."
+		default:
 			ask += "Its checks passed. "
 		}
 		err := sv.askDecision(Decision{ID: "pr:" + url.QueryEscape(q.PR) + "/" + v.Head + "/" + hex.EncodeToString(b), Question: ask + line1(q.Checked, 600), Options: []string{mergeIt, leaveMerge}, Session: s.ID})
-		return "Asked with a button in the chat. It is merged only when a person presses it.", err
+		return said, err
 	}
 	if err := pullMerge(q.PR, v.Head); err != nil {
 		return "", errors.New("not merged: " + line1(text.Clean(err.Error()), 300))
 	}
 	said := "Merged into " + text.Clean(v.Base) + "."
-	if unchecked {
+	if seen == noChecks {
 		said += " The project has no checks, so say what you ran."
 	}
 	return said + followBase(s.Dir, v.Base), nil
@@ -183,7 +210,7 @@ func (sv *Server) answerMerge(d Decision, o Outcome) {
 		said = "Not merged: " + line1(text.Clean(err.Error()), 250)
 	} else if v.Head != head {
 		said = "Not merged: the pull request changed since you were asked. Ask me again to look at it as it is now."
-	} else if why, _ := blocked(pr, dir); why != "" {
+	} else if why, _ := blocked(pr, head, dir); why != "" {
 		said = "Not merged: " + line1(text.Clean(why), 250) + "."
 	} else if err := pullMerge(pr, head); err != nil {
 		said = "Not merged: " + line1(text.Clean(err.Error()), 250)

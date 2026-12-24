@@ -29,6 +29,7 @@ const HINTS: Record<string, string> = {
   decisions: "",
   bench: "",
   workflows: "",
+  bots: "what each one is doing",
   automations: "workflows and cron",
   cron: "",
   memory: "what agents remember: search, edit, approve",

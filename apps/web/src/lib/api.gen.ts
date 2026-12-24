@@ -6,6 +6,41 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type BotChannel = {
+  name: string;
+  app: string;
+  error?: string;
+};
+
+export type BotEdit = {
+  text: string;
+  was: string;
+};
+
+export type BotInfo = {
+  name: string;
+  about?: string;
+  path: string;
+  ours: boolean;
+  text: string;
+  error?: string;
+  state: string;
+  runs?: string;
+  effort?: string;
+  skills?: string[];
+  merges: string;
+  channels: BotChannel[];
+  waiting: Decision[];
+  sessions: Session[];
+  routines: TaskInfo[];
+};
+
+export type BotList = {
+  bots: BotInfo[];
+  dir: string;
+  editable: boolean;
+};
+
 export type BotTokens = {
   token: string;
   socket: string;
@@ -434,6 +469,29 @@ export type Ready = {
   installable?: boolean;
 };
 
+export type RunRecord = {
+  workflow: string;
+  trigger?: string;
+  schedule?: string;
+  inputs?: Record<string, string>;
+  outputs?: Record<string, string>;
+  started: string;
+  ended?: string;
+  status: string;
+  error?: string;
+  cost_usd?: number;
+  steps: StepResult[];
+};
+
+export type SchedInfo = Schedule & {
+  file: string;
+  enabled: boolean;
+  changed?: boolean;
+  next?: string;
+  last?: RunRecord;
+  error?: string;
+};
+
 export type Schedule = {
   name: string;
   description?: string;
@@ -588,6 +646,25 @@ export type StatsView = {
   rows: StatsRow[];
 };
 
+export type StepResult = {
+  id: string;
+  kind: string;
+  status: string;
+  started: string;
+  ended: string;
+  duration_ms: number;
+  attempts?: number;
+  input?: string;
+  output?: string;
+  exit: number;
+  answer?: string;
+  why?: string;
+  branch?: string;
+  cost_usd?: number;
+  error?: string;
+  steps?: StepResult[];
+};
+
 export type StorageFreed = {
   action: string;
   freed: number;
@@ -682,6 +759,10 @@ export type TaskCard = {
   pr_url?: string;
   blocked?: boolean;
   blockers: string[];
+};
+
+export type TaskInfo = SchedInfo & {
+  every: string;
 };
 
 export type TaskList = {

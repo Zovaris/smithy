@@ -7,6 +7,7 @@
 - Auto and manual mode, from the chat: say "work in auto mode" and confirm it with the button. In auto mode (`auto.merge main`) the bot merges its own pull requests once their checks pass.
 - Ask a bot to write something down for later and it creates an issue in Linear, or on smithy's board, with the new tool `issue`. It waits for a person.
 - Routines: ask a bot for something regular ("every weekday at nine, tell me what merged") and turn it on with a button. Each run answers in a thread of its own, or posts nothing when there is nothing to tell. `smithy cron add` takes `--channel`, `--as` and `--tz`.
+- A Bots page in the web and desktop app, and `/bots` in the TUI: what each bot is doing, what waits on you, its conversations, its routines and its instructions. Each one has a face, drawn from its name.
 - The bot `ideas` comes with smithy: name it in a channel's `as` and it turns loose ideas into issues.
 - A chat session tells when its context passes 50% and 80%, when it was compacted, when a usage limit stops it and why a turn failed. Discord and Telegram show that smithy is writing.
 
@@ -21,5 +22,6 @@
 
 - Removed: `idea:` in the main Telegram chat, with its plan and its yes or no, and `POST /v1/chat/intake`. Write to a bot in a chat channel instead.
 - `smithy auto report` takes a new state, `ready`; `completed --pr` from an agent counts as `ready`, and the loop reports the merge.
+- A bot in auto mode whose GitHub token may not read the checks of a pull request asks before it merges. GitHub answers "no checks" to such a token. Give it read access to Actions and Commit statuses.
 - A schedule has a time zone, `tz`. A routine is turned off after three failed runs in a row and runs at most every 15 minutes.
 - `auto.merge` takes a third value, `main`. In batches it is `auto`: their pull requests to the default branch stay yours.

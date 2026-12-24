@@ -11,6 +11,7 @@ export type Page =
   | "decisions"
   | "setup"
   | "bench"
+  | "bots"
   | "automations"
   | "memory"
   | "projects";
@@ -20,9 +21,19 @@ export type View = { name: "session"; id: string } | { name: "new" } | { name: P
 export const AUTOMATIONS: Page = "automations";
 
 // The navigation the web and the TUI share (docs/GLOSSARY.md): the same labels, order and groups;
-// key is the web's Alt+Shift+<key> jump, 1 to 9 then 0 (Alt+1 and Alt+2 focus the split panes).
+// key is the web's Alt+Shift+<key> jump, 1 to 9 then 0, and - for Bots (Alt+1 and Alt+2 focus the split panes).
 export type NavId =
-  "sessions" | "decisions" | "board" | "plans" | "stats" | "usage" | "bench" | "automations" | "memory" | "settings";
+  | "sessions"
+  | "decisions"
+  | "board"
+  | "plans"
+  | "stats"
+  | "usage"
+  | "bench"
+  | "bots"
+  | "automations"
+  | "memory"
+  | "settings";
 export type NavItem = { id: NavId; label: string; view: View; key: string };
 const item = (label: string, page: Page, id = page as NavId): Omit<NavItem, "key"> => ({
   id,
@@ -40,13 +51,13 @@ const groups: { label: string; items: Omit<NavItem, "key">[] }[] = [
     ],
   },
   { label: "Watch", items: [item("Stats", "stats"), item("Usage", "usage"), item("Bench", "bench")] },
-  { label: "Automate", items: [item("Automations", AUTOMATIONS), item("Memory", "memory")] },
+  { label: "Automate", items: [item("Bots", "bots"), item("Automations", AUTOMATIONS), item("Memory", "memory")] },
   { label: "Configure", items: [item("Settings", "setup", "settings")] },
 ];
 let n = 0;
 export const GROUPS: { label: string; items: NavItem[] }[] = groups.map((g) => ({
   label: g.label,
-  items: g.items.map((i) => ({ ...i, key: String(++n % 10) })),
+  items: g.items.map((i) => ({ ...i, key: i.id === "bots" ? "-" : String(++n % 10) })),
 }));
 export const NAV: NavItem[] = GROUPS.flatMap((g) => g.items);
 // The desktop sidebar lists Decisions, Sessions, Stats and Projects as rows, folds every other

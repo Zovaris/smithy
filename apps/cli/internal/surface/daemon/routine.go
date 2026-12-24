@@ -178,8 +178,8 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 		return "", errors.New("schedules are off in this daemon")
 	case s.Channel == "":
 		return "", fmt.Errorf("%w: this thread is from before routines existed; ask for it in a new one", errBadRequest)
-	case s.Routine != "" && q.Action != "list":
-		return "", fmt.Errorf("%w: a routine does not change routines; a person asks for that in the channel", errBusDenied)
+	case s.Routine != "" && q.Action != "list" && !sv.answered(s.ID):
+		return "", fmt.Errorf("%w: a routine does not change routines unless a person asks for it here", errBusDenied)
 	}
 	st := sv.Workflows.Store
 	if q.Action == "list" {
@@ -218,6 +218,21 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 		return "", fmt.Errorf("%w: %v", errBadRequest, err)
 	}
 	return sv.askRoutine(s, sc)
+}
+
+// answered reports whether anyone wrote in session id after what started it.
+func (sv *Server) answered(id string) bool {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	n := 0
+	if l := sv.sessions[id]; l != nil {
+		for _, x := range l.history {
+			if x.Role == "user" {
+				n++
+			}
+		}
+	}
+	return n > 1
 }
 
 // askRoutine asks in the thread of s whether sc is turned on, with all that it does.

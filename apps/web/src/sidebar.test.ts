@@ -93,7 +93,9 @@ describe("header", () => {
     expect(panel).toContain('class="hint tend-mode">{MODES.find((m) => m.id === l.mode)?.title}');
   });
   it("jumps with Alt+Shift+digit, leaving Alt+1 and Alt+2 to the split panes", () => {
-    expect(main).toContain('const p = e.shiftKey && NAV.find((x) => "Digit" + x.key === e.code);');
+    expect(main).toContain(
+      'const p = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);',
+    );
     const panes = flat(new URL("./features/split/panes.tsx", import.meta.url));
     expect(panes).toContain("e.shiftKey ||");
   });

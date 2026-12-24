@@ -56,6 +56,8 @@ var roots = []struct{ pkg, name string }{
 	{"apps/cli/internal/surface/api", "FileSearch"},
 	{"apps/cli/internal/surface/api", "ChannelList"},
 	{"apps/cli/internal/surface/api", "ChannelEdit"},
+	{"apps/cli/internal/surface/api", "BotList"},
+	{"apps/cli/internal/surface/api", "BotEdit"},
 	{"apps/cli/internal/surface/api", "BotTokens"},
 	{"apps/cli/internal/surface/api", "ChannelsSaved"},
 	{"apps/cli/internal/surface/api", "ConnectTestResult"},
@@ -70,7 +72,8 @@ var methods = struct{ pkg, name string }{"apps/cli/internal/surface/live", "Meth
 
 // rename gives a type a different TypeScript name (to avoid shadowing a global).
 var rename = map[string]string{"apps/cli/internal/surface/live.Error": "LiveError", "apps/cli/internal/surface/live.Msg": "LiveMsg",
-	"apps/cli/internal/work/stats.Report": "StatsReport", "apps/cli/internal/work/stats.View": "StatsView", "apps/cli/internal/work/stats.Row": "StatsRow"}
+	"apps/cli/internal/work/stats.Report": "StatsReport", "apps/cli/internal/work/stats.View": "StatsView", "apps/cli/internal/work/stats.Row": "StatsRow",
+	"apps/cli/internal/work/workflow.Record": "RunRecord"}
 
 // external types with a fixed TypeScript shape.
 var external = map[string]string{

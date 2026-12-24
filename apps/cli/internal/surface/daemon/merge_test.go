@@ -14,6 +14,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 )
 
 const (
@@ -27,12 +28,15 @@ type github struct {
 	none   bool
 	merged []string
 	fail   error
+	ci     gitx.CI
+	unread error
 }
 
 func fakeGitHub(t *testing.T) *github {
 	g := &github{v: mergeable{Title: "Add a page", Head: aHead, Base: "main"}}
-	view, block, merge := pullView, pullBlock, pullMerge
-	t.Cleanup(func() { pullView, pullBlock, pullMerge = view, block, merge })
+	view, block, merge, runs := pullView, pullBlock, pullMerge, pullRuns
+	t.Cleanup(func() { pullView, pullBlock, pullMerge, pullRuns = view, block, merge, runs })
+	pullRuns = func(string, string) (gitx.CI, error) { return g.ci, g.unread }
 	pullView = func(string) (mergeable, error) { return g.v, nil }
 	pullBlock = func(string, string) (string, bool) { return g.why, g.none }
 	pullMerge = func(pr, head string) error { g.merged = append(g.merged, pr+"@"+head); return g.fail }
@@ -86,6 +90,22 @@ func TestABotMergesOnlyWhatIsReady(t *testing.T) {
 		}
 	}
 	g.why, g.none = "pending: no checks yet", true
+	for _, c := range []struct {
+		name   string
+		ci     gitx.CI
+		unread error
+		said   string
+	}{
+		{"red, though GitHub said none", gitx.CI{State: "red", Failed: []string{"test"}}, nil, "Fix that first."},
+		{"running, though GitHub said none", gitx.CI{State: "pending", Why: "checks running"}, nil, "call merge again"},
+		{"not readable", gitx.CI{}, errors.New("HTTP 403"), "could not read the checks"},
+	} {
+		g.ci, g.unread = c.ci, c.unread
+		if said, err := merge(aPull); err != nil || !strings.Contains(said, c.said) || len(g.merged) != 0 {
+			t.Errorf("%s: %q %v %v", c.name, said, err, g.merged)
+		}
+	}
+	g.ci, g.unread = gitx.CI{State: "none"}, nil
 	if said, err := merge(aPull); err != nil || !strings.Contains(said, "Merged into main.") || !strings.Contains(said, "no checks") || strings.Join(g.merged, "") != aPull+"@"+aHead {
 		t.Fatalf("no checks: %q %v %v", said, err, g.merged)
 	}

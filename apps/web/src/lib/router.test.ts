@@ -47,17 +47,17 @@ describe("navigation", () => {
     expect(GROUPS.map((g) => [g.label, g.items.map((i) => i.label)])).toEqual([
       ["Work", ["Sessions", "Decisions", "Board", "Plans"]],
       ["Watch", ["Stats", "Usage", "Bench"]],
-      ["Automate", ["Automations", "Memory"]],
+      ["Automate", ["Bots", "Automations", "Memory"]],
       ["Configure", ["Settings"]],
     ]);
   });
-  it("numbers the items Alt+Shift+1 to 9, then 0, in that order", () => {
-    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
+  it("numbers the items Alt+Shift+1 to 9, then 0, in that order, and Bots -", () => {
+    expect(NAV.map((n) => n.key)).toEqual(["1", "2", "3", "4", "5", "6", "7", "-", "8", "9", "0"]);
     expect(NAV[0].view).toEqual({ name: "sessions" });
   });
   it("keeps only Decisions, Sessions and Stats as sidebar rows; every other page is under More with its key", () => {
-    expect(MORE.map((i) => i.label)).toEqual(["Board", "Plans", "Usage", "Bench", "Automations", "Memory"]);
-    expect(MORE.map((i) => i.key)).toEqual(["3", "4", "6", "7", "8", "9"]);
+    expect(MORE.map((i) => i.label)).toEqual(["Board", "Plans", "Usage", "Bench", "Bots", "Automations", "Memory"]);
+    expect(MORE.map((i) => i.key)).toEqual(["3", "4", "6", "7", "-", "8", "9"]);
   });
   it("points Automations at one constant", () => {
     expect(NAV.find((n) => n.id === "automations")?.view).toEqual({ name: AUTOMATIONS });
