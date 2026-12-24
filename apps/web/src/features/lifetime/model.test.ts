@@ -31,12 +31,14 @@ describe("lifetime usage", () => {
     const t = tiles(life);
     expect(t.map((x) => x.label)).toEqual(["Tokens", "Spent, est.", "Peak day", "Days used", "Streak", "First used"]);
     expect(t[0].value).toBe("1.2M");
+    expect(t[2].value).toBe("Nov 20, 2026");
     expect(t[2].hint).toBe("345.0k tokens");
     expect(t[4].value).toBe("3 days");
     expect(t[4].hint).toBe("longest 11");
   });
-  it("sums the week with a total row", () => {
+  it("sums the week with a total row, without the days nothing ran", () => {
     const r = weekRows(life.week);
+    expect(r.map((x) => x.id)).toEqual(["2026-11-24", "total"]);
     expect(r.at(-1)).toMatchObject({ id: "total", cells: { messages: "2", total: "2.2k" } });
   });
 });

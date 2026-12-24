@@ -181,3 +181,19 @@ func TestSpecsAreNotShownAsBuilds(t *testing.T) {
 		t.Errorf("activity = %+v", r)
 	}
 }
+
+func TestActivityKeepsLaunchesAmongManyPolls(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	es := []events.Event{{T: now.Add(-20 * time.Hour), Kind: "launched", ID: "TK-1"}}
+	for i := 600; i > 0; i-- {
+		es = append(es, events.Event{T: now.Add(-time.Duration(i) * time.Minute), Kind: "poll"})
+	}
+	rows := activityRows(Snapshot{At: now, Events: es})
+	last := rows[len(rows)-1]
+	if last.Cells[1] != "launched" || len(rows) != maxPolls+1 {
+		t.Fatalf("%d rows, the last one %v", len(rows), last.Cells)
+	}
+	if last.Detail[0] != [2]string{"time", "2026-11-26T16:00:00Z"} {
+		t.Errorf("time: %v", last.Detail[0])
+	}
+}

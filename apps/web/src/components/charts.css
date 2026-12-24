@@ -1,7 +1,10 @@
 .legend.charts-legend {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 2px 14px;
   font-size: 13px;
+  white-space: nowrap;
   padding: 0 0 6px;
 }
 .charts-cols {

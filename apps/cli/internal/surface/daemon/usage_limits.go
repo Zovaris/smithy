@@ -191,7 +191,7 @@ func (sv *Server) usageLimits(w http.ResponseWriter, r *http.Request) {
 
 	es, _ := events.Read(now.AddDate(0, 0, -7), 0)
 	for _, e := range es {
-		if e.Kind == "usage" && e.Agent != "" {
+		if e.Kind == "usage" && e.Agent != "" && e.Agent != "default" { // older logs: no agent named
 			at(strings.TrimPrefix(e.Agent, "acp:")).Turns++
 		}
 	}

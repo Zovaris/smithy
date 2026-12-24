@@ -56,3 +56,32 @@ func TestTallyKeepsThirtyDaysForTheChart(t *testing.T) {
 		t.Fatalf("two days ago %+v, month %d, all %d", d, r.Month.Runs, r.All.Runs)
 	}
 }
+
+func TestTallySplitsTodayByHourAndAgent(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 27, 15, 30, 0, 0, time.UTC)
+	c := 0.5
+	use := func(at time.Time, agent string, cost *float64) Event {
+		return Event{T: at, Kind: "usage", Agent: agent, Usage: &usage.Usage{Input: 1, CostUSD: cost}}
+	}
+	r := Tally([]Event{
+		use(now, "opencode", &c),
+		use(now.Add(-time.Minute), "acp:opencode", &c),
+		use(now.Add(-time.Hour), "claude", &c),
+		use(now.Add(-time.Hour), "codex", nil),
+		use(now.Add(-time.Hour), "default", &c),
+		use(now.AddDate(0, 0, -1), "claude", &c),
+	}, now, "")
+	if len(r.Hours) != 24 || !r.Hours[0].At.Equal(time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("hours: %+v", r.Hours)
+	}
+	if h := r.Hours[15].Agents; len(h) != 1 || h["opencode"] != 1 {
+		t.Errorf("15:00: %+v", h)
+	}
+	if h := r.Hours[14].Agents; len(h) != 2 || h["claude"] != 0.5 || h["unknown"] != 0.5 {
+		t.Errorf("14:00: %+v", h)
+	}
+	if len(r.Today.Agents) != 4 || r.Today.Agents["opencode"].Input != 2 || r.Today.Agents["unknown"].Input != 1 {
+		t.Errorf("today: %+v", r.Today.Agents)
+	}
+}

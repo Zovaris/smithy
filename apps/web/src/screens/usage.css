@@ -31,11 +31,19 @@
   font-size: 12px;
 }
 .usage-table td:first-child {
-  min-height: 44px;
+  display: table-cell;
+}
+.usage-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.usage-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 26px;
 }
 .usage-total td {
   font-weight: 600;
-}
-.usage-days td:first-child {
-  display: table-cell;
 }

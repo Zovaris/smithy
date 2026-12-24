@@ -41,15 +41,15 @@ describe("ledger numbers", () => {
     expect(sentence("last poll")).toBe("Last poll");
   });
   it("counts launches per 15 minutes from the event log's times", () => {
-    const now = new Date(2026, 11, 7, 12, 0, 0).getTime();
+    const now = Date.parse("2026-12-07T12:00:00Z");
     const row = (kind: string, time: string) => ({ cells: ["", kind, "", ""], detail: [["time", time]] });
     const c = launches(
       [
-        row("launched", "2026-12-07 11:50:00"),
-        row("launched", "2026-12-07 11:55:00"),
-        row("launched", "2026-12-07 08:01:00"),
-        row("poll", "2026-12-07 11:59:00"),
-        row("launched", "2026-12-05 11:00:00"),
+        row("launched", "2026-12-07T11:50:00Z"),
+        row("launched", "2026-12-07T05:55:00-06:00"),
+        row("launched", "2026-12-07T08:01:00Z"),
+        row("poll", "2026-12-07T11:59:00Z"),
+        row("launched", "2026-12-05T11:00:00Z"),
       ],
       now,
     );

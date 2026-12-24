@@ -41,7 +41,7 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
           <span class="d">
             {a.limited_until
               ? `Limited until ${when(a.limited_until)}`
-              : `${a.turns} run${a.turns === 1 ? "" : "s"} in 7 days`}
+              : `${a.turns} message${a.turns === 1 ? "" : "s"} in 7 days`}
           </span>
         </div>
         {a.windows.length ? (
