@@ -1,8 +1,8 @@
 // Doctor: smithy doctor on the daemon's machine, what to fix first.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Box, Btn, Fold, I, Row } from "../../kit/kit";
 import { runDoctor } from "../../lib/actions";
-import { type DoctorRow, doctorRows } from "../../lib/doctor";
+import { type DoctorRow, doctorRows, isBusy } from "../../lib/doctor";
 import { copy, why } from "./parts";
 
 const line = (r: DoctorRow, i: number) => (
@@ -15,11 +15,11 @@ const line = (r: DoctorRow, i: number) => (
       </span>
     }
     t={r.text}
-    d={r.fix && <span class="set-wrap set-mono">{r.fix}</span>}
+    d={r.fix && <span class={r.cmd ? "set-wrap set-mono" : "set-wrap"}>{r.fix}</span>}
     right={
-      r.fix ? (
-        <Btn i="copy" label="Copy the fix" on={() => copy(r.fix!, "Fix copied")}>
-          Copy fix
+      r.cmd ? (
+        <Btn i="copy" label="Copy the command" on={() => copy(r.cmd!, "Command copied")}>
+          Copy
         </Btn>
       ) : undefined
     }
@@ -30,26 +30,34 @@ export default function Doctor() {
   const [doc, setDoc] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [passed, setPassed] = useState(false);
+  const [other, setOther] = useState(false);
+  const again = useRef(0);
+  const gone = useRef(false);
   const run = async () => {
     setBusy(true);
-    setDoc(
-      await runDoctor().then(
-        (r) => r.lines,
-        (x) => ["fail doctor: " + why(x)],
-      ),
+    await runDoctor().then(
+      (r) => (setDoc(r.lines), setOther(false), setBusy(false)),
+      (x) => {
+        if (gone.current) return;
+        // Another window started the checks: wait for them, then ask.
+        setOther(isBusy(x));
+        if (isBusy(x)) again.current = window.setTimeout(run, 2000);
+        else (setDoc(["fail The checks did not run: " + why(x)]), setBusy(false));
+      },
     );
-    setBusy(false);
   };
-  useEffect(() => void run(), []);
+  useEffect(() => (void run(), () => ((gone.current = true), clearTimeout(again.current))), []);
   const rows = doc ? doctorRows(doc) : [];
   const bad = rows.filter((r) => r.level === "fail" || r.level === "warn");
   const info = rows.filter((r) => r.level === "info");
   const ok = rows.filter((r) => r.level === "ok");
-  const title = !doc
-    ? "Running the checks"
-    : bad.length
-      ? `${bad.length} ${bad.length === 1 ? "thing" : "things"} to fix`
-      : "Everything is in place";
+  const title = other
+    ? "Already checking"
+    : !doc
+      ? "Running the checks"
+      : bad.length
+        ? `${bad.length} ${bad.length === 1 ? "thing" : "things"} to fix`
+        : "Everything is in place";
   return (
     <div id="set-doctor">
       <div class={"doc2" + (doc && !bad.length ? " ok" : "")}>
@@ -58,7 +66,13 @@ export default function Doctor() {
         </span>
         <div class="tx">
           <b>{title}</b>
-          <span class="d">{doc ? `${ok.length} checks passed` : "On the daemon's machine"}</span>
+          <span class="d">
+            {other
+              ? "Another window started the checks. They show here when they end."
+              : doc
+                ? `${ok.length} checks passed`
+                : "On the daemon's machine"}
+          </span>
         </div>
         <Btn k="g" i="copy" off={!doc} on={() => copy(doc!.join("\n"), "Doctor output copied")}>
           Copy as text
