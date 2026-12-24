@@ -40,6 +40,6 @@ stays the rule: a screen that is not on the first load is a lazy chunk in both b
 ## Amendment (2026-12-23): faces for the bots
 
 The Bots page draws each bot's face with `@winkfold/avatars` (MIT, exact version, no dependency of its
-own), in its bauhaus style. The face is made in the browser with the package's string renderer; its hosted API
+own), in its bloom style. The face is made in the browser with the package's string renderer; its hosted API
 is not used, so no name leaves the machine. It loads with the Bots page, in a chunk of its own, and the first
 load does not grow by it.

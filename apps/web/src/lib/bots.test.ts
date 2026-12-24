@@ -1,5 +1,6 @@
-import { BAUHAUS_AVATARS } from "@winkfold/avatars/core";
+import { BLOOM_AVATARS } from "@winkfold/avatars/core";
 import { describe, expect, it } from "vitest";
+import { facesOf } from "../components/face";
 import type { BotInfo } from "./api.gen";
 import { BOT_NAME, botAt, botFacts, botPath, botState } from "./bots";
 
@@ -37,6 +38,16 @@ describe("faces", () => {
   it("are the ones a bot's file may name", () => {
     const go = readFileSync(new URL("../../../cli/internal/agent/bots/bots.go", import.meta.url), "utf8");
     const named = /Faces = strings\.Fields\("([^"]+)"\)/.exec(go)?.[1].split(" ");
-    expect(BAUHAUS_AVATARS.map((a) => a.slug).sort()).toEqual(named);
+    expect(BLOOM_AVATARS.map((a) => a.slug).sort()).toEqual(named);
+  });
+  it("differ between bots while there are any left, and keep the one a file names", () => {
+    const eight = facesOf(
+      ["smithy", "ops", "ideas", "docs", "tests", "release", "design", "support"].map((name) => ({ name })),
+    );
+    expect(new Set(eight.values()).size).toBe(8);
+    const two = facesOf([{ name: "smithy" }, { name: "ideas", face: "wink" }]);
+    expect(two.get("ideas")).toBe("wink");
+    expect(two.get("smithy")).not.toBe("wink");
+    expect(facesOf([...eight.keys(), "more"].map((name) => ({ name }))).get("more")).toBeTruthy();
   });
 });

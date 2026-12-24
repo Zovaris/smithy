@@ -230,7 +230,7 @@ first, with the file and line. When there is nothing, say so in one line. Change
 | `effort` | as in `agent.effort` | Its effort. |
 | `skills` | installed skills, separated by commas | Linked into its sessions, besides those of `kit.skills`. |
 | `autonomy` | `auto`, `manual` | `auto` merges by itself what it built. `manual` asks with a button. Unset, it follows the mode you choose in the chat (`auto.merge`: `main` is auto). |
-| `face` | `chime`, `clover`, `crimp`, `cuppa`, `curl`, `dawn`, `dizzy`, `drift`, `fiddle`, `fizz`, `flare`, `flint`, `frill`, `glint`, `notch`, `nova`, `pip`, `plop`, `prong`, `quill`, `skip`, `slink`, `streak`, `torch`, `vault` | Its face on the Bots page. Unset, its name gives it one. |
+| `face` | `chuckle`, `drowsy`, `giddy`, `oops`, `peeking`, `pout`, `smirk`, `wink` | Its face on the Bots page. Unset, its name gives it one that no other bot has while there are any left. |
 
 The Bots page of the web and desktop app, and `/bots` in the TUI, list them with what each one is doing. The
 page also writes and deletes the files.

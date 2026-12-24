@@ -66,14 +66,14 @@ func TestLingerHoldsForClientsAndWork(t *testing.T) {
 	if stopsWithin(t, stopped, 250*time.Millisecond) {
 		t.Fatal("stopped while work was running")
 	}
-	busy.Store(false)
 	sv.clients.Add(1)
+	busy.Store(false)
 	if stopsWithin(t, stopped, 250*time.Millisecond) {
 		t.Fatal("stopped while a client was connected")
 	}
-	sv.clients.Add(-1)
-	sv.touch()
 	start := time.Now()
+	sv.touch() // before the client goes, as the live channel does: the watcher may look in between
+	sv.clients.Add(-1)
 	if !stopsWithin(t, stopped, 2*time.Second) {
 		t.Fatal("did not stop after the linger with no clients and no work")
 	}

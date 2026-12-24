@@ -41,8 +41,8 @@ type Bot struct {
 	Instructions                        string
 }
 
-// Faces are the faces a bot can have in the web app, the bauhaus set of @winkfold/avatars.
-var Faces = strings.Fields("chime clover crimp cuppa curl dawn dizzy drift fiddle fizz flare flint frill glint notch nova pip plop prong quill skip slink streak torch vault")
+// Faces are the faces a bot can have in the web app, the bloom set of @winkfold/avatars.
+var Faces = strings.Fields("chuckle drowsy giddy oops peeking pout smirk wink")
 
 // own are the bots that come with smithy; a file of the same name in Dir replaces one.
 //

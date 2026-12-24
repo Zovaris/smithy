@@ -19,7 +19,7 @@ import "@zovaris/sephiro/css/textarea.css";
 import { useEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import AskPanel from "../components/askpanel";
-import { Face } from "../components/face";
+import { Face, facesOf } from "../components/face";
 import { Loading } from "../components/loading";
 import { PageHead } from "../components/pagehead";
 import { St } from "../components/ui";
@@ -73,6 +73,7 @@ export default function Bots() {
   useEffect(() => watch("workflows", read), []);
   useEffect(() => setShown(false), [loc]);
   const start = (e: Edit) => (setEdit(e), setShown(true));
+  const faces = facesOf(list?.bots ?? []);
   const bot = list?.bots.find((b) => b.name === name);
   const waiting = list?.bots.reduce((n, b) => n + b.waiting.length, 0) ?? 0;
   return (
@@ -111,11 +112,20 @@ export default function Bots() {
       {list && !name && (
         <div class="bot-list">
           {list.bots.map((b) => (
-            <Row b={b} />
+            <Row b={b} face={faces.get(b.name)} />
           ))}
         </div>
       )}
-      {bot && <One b={bot} key={bot.name} editable={!!list?.editable} onList={setList} onRead={read} />}
+      {bot && (
+        <One
+          b={bot}
+          face={faces.get(bot.name)}
+          key={bot.name}
+          editable={!!list?.editable}
+          onList={setList}
+          onRead={read}
+        />
+      )}
       {edit && (
         <Editor
           key={edit.name + edit.was}
@@ -129,12 +139,12 @@ export default function Bots() {
   );
 }
 
-function Row({ b }: { b: BotInfo }) {
+function Row({ b, face }: { b: BotInfo; face?: string }) {
   const st = botState(b);
   const last = b.sessions[0];
   return (
     <a class="bot-row" href={"#" + botPath(b.name)}>
-      <Face name={b.name} face={b.face} size={44} busy={b.state === "working"} />
+      <Face face={face} size={44} busy={b.state === "working"} />
       <span class="bot-t">
         <strong>{b.name}</strong>
         <span class="t3">{b.error || b.about}</span>
@@ -152,11 +162,13 @@ function Row({ b }: { b: BotInfo }) {
 
 function One({
   b,
+  face,
   editable,
   onList,
   onRead,
 }: {
   b: BotInfo;
+  face?: string;
   editable: boolean;
   onList: (l: BotList) => void;
   onRead: () => void;
@@ -184,7 +196,7 @@ function One({
         ← All bots
       </a>
       <div class="bot-head">
-        <Face name={b.name} face={b.face} size={72} busy={b.state === "working"} />
+        <Face face={face} size={72} busy={b.state === "working"} />
         <div>
           <h2>{b.name}</h2>
           <p class="t3">{b.about}</p>
