@@ -22,5 +22,6 @@
 
 - Removed: `idea:` in the main Telegram chat, with its plan and its yes or no, and `POST /v1/chat/intake`. Write to a bot in a chat channel instead.
 - `smithy auto report` takes a new state, `ready`; `completed --pr` from an agent counts as `ready`, and the loop reports the merge.
+- A bot in auto mode whose GitHub token may not read the checks of a pull request asks before it merges. GitHub answers "no checks" to such a token. Give it read access to Actions and Commit statuses.
 - A schedule has a time zone, `tz`. A routine is turned off after three failed runs in a row and runs at most every 15 minutes.
 - `auto.merge` takes a third value, `main`. In batches it is `auto`: their pull requests to the default branch stay yours.

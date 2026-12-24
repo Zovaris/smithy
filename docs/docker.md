@@ -181,7 +181,8 @@ stored keys, every clone in `/work`, and the network. The issue or message it wo
 instructions from someone else. So:
 
 - Make `GH_TOKEN` a fine-grained token for the repos in `/work` only (Contents and Pull requests: read
-  and write), not your own login.
+  and write; Actions and Commit statuses: read), not your own login. Without the last two smithy cannot see
+  whether the checks passed, so it asks you before each merge, in auto mode too.
 - Protect the default branch on GitHub with required checks. smithy does not merge a pull request with
   red checks, but an agent with the token could.
 - Use a Linear key and a chat bot that reach only the team and the channels smithy needs.

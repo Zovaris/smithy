@@ -153,12 +153,18 @@ func TestWhatARoutineMayNotDo(t *testing.T) {
 	if id != "" || err != nil {
 		t.Fatalf("a plain task ran as a bot: %s %v", id, err)
 	}
-	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "me", "")
+	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "me", "Talk.")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); !errors.Is(err, errBusDenied) {
+	if _, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); !errors.Is(err, errBusDenied) || !strings.Contains(err.Error(), "unless a person asks") {
 		t.Errorf("a routine made a routine: %v", err)
+	}
+	if err := sv.SendSession(s.ID, "make it Tuesdays", "discord:5"); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); err != nil || !strings.Contains(said, "button") {
+		t.Errorf("a person asked for it in the thread: %q %v", said, err)
 	}
 }
 

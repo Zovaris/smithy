@@ -20,7 +20,7 @@ func TestBotsPanel(t *testing.T) {
 			Waiting:  []api.Decision{{ID: "a", Session: "s-1"}},
 			Sessions: []api.Session{{ID: "s-1", Title: "Add a dark mode", Status: "done"}},
 			Routines: []workflow.TaskInfo{{SchedInfo: workflow.SchedInfo{Schedule: workflow.Schedule{Name: "digest"}, Enabled: true, Next: &next}, Every: "daily at 09:00 (America/Bogota)"}}},
-		{Name: "ops", State: "off", Error: `it does not know "modle"`, Merges: "manual"},
+		{Name: "ops", State: "off", Error: `it does not know "speed"`, Merges: "manual"},
 	}}}
 	m := newChatTest(0)
 	m.width, m.height = 160, 48
@@ -35,7 +35,7 @@ func TestBotsPanel(t *testing.T) {
 			}
 		}
 	}
-	has("smithy", "Talks and builds.", "#talk", "1 routine", "needs you", "modle", "off", "/home/me/.smithy/bots")
+	has("smithy", "Talks and builds.", "#talk", "1 routine", "needs you", "speed", "off", "/home/me/.smithy/bots")
 	m = cpress(m, ckey("enter"))
 	has("Add a dark mode", "digest", "daily at 09:00 (America/Bogota)", "next Thu 09:00", "by itself, once the checks pass", "comes with smithy")
 	m = cpress(m, ckey("down"))
@@ -45,7 +45,7 @@ func TestBotsPanel(t *testing.T) {
 		t.Fatalf("runs=%v sets=%v", f.runs, f.sets)
 	}
 	m = cpress(m, ckey("esc"))
-	has("modle")
+	has("speed")
 	if m = cpress(m, ckey("esc")); m.overlay != overlayNone {
 		t.Fatal("esc on the list closes it")
 	}

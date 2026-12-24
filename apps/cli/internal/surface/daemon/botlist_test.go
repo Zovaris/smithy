@@ -22,7 +22,7 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	if err := sv.askDecision(Decision{ID: "ask-1", Question: "Which one?", Options: []string{"a", "b"}, Session: s}); err != nil {
 		t.Fatal(err)
 	}
-	writeBot(t, "broken", "---\nmodle: x\n---\nHi.")
+	writeBot(t, "broken", "---\nspeed: x\n---\nHi.")
 	srv := httptest.NewServer(sv.Handler())
 	t.Cleanup(srv.Close)
 	call := func(method, path, body string) (api.BotList, int, string) {
@@ -39,7 +39,7 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	if b := l.Bots[0]; b.State != StatusNeedsYou || len(b.Waiting) != 1 || len(b.Sessions) != 2 || b.Sessions[0].Instructions != "" || len(b.Routines) != 1 || len(b.Channels) != 1 || b.Channels[0].Name != "talk" || !b.Ours || b.Merges != "manual" {
 		t.Fatalf("%+v", b)
 	}
-	if b := l.Bots[1]; b.State != "off" || !strings.Contains(b.Error, "modle") {
+	if b := l.Bots[1]; b.State != "off" || !strings.Contains(b.Error, "speed") {
 		t.Fatalf("%+v", b)
 	}
 	if b := l.Bots[2]; b.State != "idle" || b.About == "" {
