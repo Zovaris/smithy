@@ -218,9 +218,10 @@ from your phone.
 | **Home (light)** | **Home (dark)** |
 | ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). The sidebar keeps Decisions,
-Sessions, Stats and Projects; Board, Plans, Usage, Bench, Automations and Memory sit under More.
-The home screen shows one of 20 public-domain paintings, light or dark with the theme.
+The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
+and the sessions that move stand in a row at the top; every page opens from the grid at its right or
+from the search (⌘K or Ctrl+K). Behind the home stands the light of the bot you write to, a
+public-domain painting, flowing lines or nothing (Settings → Appearance).
 `smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
 iOS.
 
@@ -238,6 +239,7 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Autonomous mode](docs/autonomous.md)
 - [Always-on in Docker, with Discord and Linear](docs/docker.md)
 - [Harnesses](docs/harnesses.md)
+- [Skills, tools and apps](docs/apps.md)
 - [Chat and TUI guide](docs/harness-guide.md)
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
@@ -256,5 +258,7 @@ Ideas borrowed from [firstmate](https://github.com/kunchenguid/firstmate),
 
 ## License
 
-[Apache-2.0](LICENSE). The smithy name, logo and app icon are not licensed: see
+[Apache-2.0](LICENSE). The web app's icons are [Lucide](https://lucide.dev) (ISC) and, for the logos of agents
+and apps, [Simple Icons](https://simpleicons.org) (CC0); the bots' faces started from
+[Winkfold](https://winkfold.akoder.xyz/) (MIT). The smithy name, logo and app icon are not licensed: see
 [TRADEMARKS.md](TRADEMARKS.md).

@@ -36,14 +36,6 @@ export function homeArtOf(s: Rows, local: Store | null = store()): HomeArt {
 // The value ui.home_art stores for a mode (fixed keeps its painting number).
 export const homeArtValue = (a: Pick<HomeArt, "mode" | "n">): string => (a.mode === "fixed" ? String(a.n) : a.mode);
 
-// pickArt draws a painting uniformly from the others than last (r in [0,1)), so a launch never
-// shows the previous launch's painting again.
-export function pickArt(last: number, r: number): number {
-  const valid = Number.isInteger(last) && last >= 0 && last < ART_COUNT;
-  const n = Math.min(Math.floor(r * (valid ? ART_COUNT - 1 : ART_COUNT)), (valid ? ART_COUNT - 1 : ART_COUNT) - 1);
-  return valid && n >= last ? n + 1 : n;
-}
-
 // artBytes is the home_art reply as bytes, whichever shape the shell's channel gave it.
 export const artBytes = (v: unknown): Uint8Array<ArrayBuffer> => new Uint8Array(v as ArrayBuffer | number[]);
 

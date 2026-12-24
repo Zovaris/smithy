@@ -1,108 +1,114 @@
-import { SectionHeader } from "@zovaris/sephiro/section-header";
-import "@zovaris/sephiro/css/section-header.css";
-import { Select } from "@zovaris/sephiro/select";
-import "@zovaris/sephiro/css/select.css";
 import { useEffect, useState } from "preact/hooks";
-import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/links";
-import { loadProjects, projectOf, type ProjectList } from "../lib/projects";
-import { href } from "../lib/router";
-import { watch } from "../lib/live";
+import { Badge, Box, I, Menu, Row } from "../kit/kit";
 import { safeHref } from "../lib/href";
+import { issueHint, loadWork, prHint, prTone, type Work as W } from "../lib/links";
+import { useLive, watch } from "../lib/live";
+import { href } from "../lib/router";
 
-// Work is a project's linked work across its sessions on the Agents page: open PRs and linked
-// issues, each with the sessions that link it. The daemon keeps links live; this reads them again
-// when the links topic says they changed.
-export function Work() {
-  const [pl, setPl] = useState<ProjectList | null>(null);
-  const [dir, setDir] = useState("");
+const TONE: Record<string, "ok" | "fail" | "ember"> = { done: "ok", fail: "fail", run: "ember" };
+
+/** useWork is a project's linked pull requests and issues ("" is every project); the daemon keeps them live. */
+export function useWork(dir: string): { w: W | null; err: string } {
   const [w, set] = useState<W | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    loadProjects().then(
-      (l) => (setPl(l), setDir((d) => d || l.default || "")),
-      () => setPl({ projects: [] }),
-    );
-  }, []);
-  useEffect(() => {
+    let on = true;
     const get = () =>
       loadWork(dir).then(
-        (x) => (set(x), setErr("")),
-        (e) => setErr(String((e as Error).message ?? e)),
+        (x) => on && (set(x), setErr("")),
+        (e) => on && setErr(String((e as Error).message ?? e)),
       );
     get();
-    return watch("links", get);
+    const off = watch("links", get);
+    return () => ((on = false), off());
   }, [dir]);
-  const sess = (ids: string[]) =>
-    ids.map((id) => (
-      <a class="mono" href={href({ name: "session", id })}>
-        {" "}
-        {id}
-      </a>
-    ));
+  return { w, err };
+}
+
+export function WorkRows({ w }: { w: W }) {
+  const { store } = useLive();
+  // One session is a button; several are a menu, so the title keeps its room.
+  const chats = (ids: string[]) => {
+    const to = (id: string) => href({ name: "session", id });
+    if (ids.length === 1)
+      return (
+        <a class="btn sm" href={to(ids[0])}>
+          <I n="chat" z={14} />
+          Session
+        </a>
+      );
+    return (
+      <>
+        <span class="t3">{ids.length} sessions</span>
+        <Menu
+          i="chat"
+          label="Open a session"
+          of={ids.map((id) => ["chat", store.sessions[id]?.title || id, () => (location.hash = to(id))])}
+        />
+      </>
+    );
+  };
   return (
-    <div id="work" aria-label="Work">
-      <SectionHeader
-        as="h3"
-        title="Work"
-        meta={
-          pl && pl.projects.length > 0
-            ? undefined
-            : w
-              ? w.prs.length + " open PRs · " + w.issues.length + " issues"
-              : undefined
-        }
-        actions={
-          pl && pl.projects.length > 0 ? (
-            <Select
-              size="sm"
-              ariaLabel="Project"
-              value={dir}
-              onValueChange={setDir}
-              options={[
-                { value: "", label: "All projects" },
-                ...pl.projects.map((p) => ({ value: p.dir, label: projectOf(pl, p.dir) })),
-              ]}
-            />
-          ) : undefined
-        }
-      />
-      <div class="card">
-        {err && <p class="hint err">{err}</p>}
-        {w && !w.prs.length && !w.issues.length && (
-          <p class="hint">
-            No open PR or linked issue yet. Sessions link the PRs they open and the issues named in their branch, PRs or
-            prompts, or with <code>/links TK-123</code>.
-          </p>
-        )}
-        {w?.prs.map((p) => (
-          <div class="row2">
-            <div class="top2">
-              <a class="tt1 mono" href={safeHref(p.url)} target="_blank" rel="noreferrer">
-                #{p.number}
-              </a>
-              <span class="t3">{p.title}</span>
-              <span class="sp" />
-              <span class={"st " + prTone(p)}>{p.checks || p.state.toLowerCase()}</span>
-            </div>
-            <span class="t3 small">
-              {prHint(p)} ·{sess(p.sessions)}
+    <>
+      {w.prs.map((p) => (
+        <Row
+          key={p.url}
+          lead={
+            <span class="ic">
+              <I n="pr" />
             </span>
-          </div>
-        ))}
-        {w?.issues.map((i) => (
-          <div class="row2">
-            <div class="top2">
-              <a class="tt1 mono" href={safeHref(i.url)} target="_blank" rel="noreferrer">
-                {i.id}
+          }
+          t={`#${p.number} ${p.title}`}
+          d={prHint(p)}
+          right={
+            <>
+              <Badge k={TONE[prTone(p)]}>{p.checks || p.state.toLowerCase()}</Badge>
+              {chats(p.sessions)}
+              <a class="ib s" href={safeHref(p.url)} target="_blank" rel="noreferrer" aria-label={"Open #" + p.number}>
+                <I n="out" z={16} />
               </a>
-              <span class="t3">{i.title}</span>
-            </div>
-            <span class="t3 small">
-              {issueHint(i)} ·{sess(i.sessions)}
+            </>
+          }
+        />
+      ))}
+      {w.issues.map((i) => (
+        <Row
+          key={i.url}
+          lead={
+            <span class="ic">
+              <I n="hash" />
             </span>
-          </div>
-        ))}
-      </div>
-    </div>
+          }
+          t={`${i.id} ${i.title}`}
+          d={issueHint(i)}
+          right={
+            <>
+              {chats(i.sessions)}
+              <a class="ib s" href={safeHref(i.url)} target="_blank" rel="noreferrer" aria-label={"Open " + i.id}>
+                <I n="out" z={16} />
+              </a>
+            </>
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+// Work is the linked work across the sessions of the page's project.
+export function Work({ dir }: { dir: string }) {
+  const { w, err } = useWork(dir);
+  const none = w && !w.prs.length && !w.issues.length;
+  return (
+    <Box t="Pull requests and issues" pad={!!(err || none)}>
+      {err && <p class="nil">{err}</p>}
+      {none && (
+        <p class="nil">
+          No open PR or linked issue yet. Sessions link the PRs they open and the issues they name, or with{" "}
+          <code>/links TK-123</code>.
+        </p>
+      )}
+      {w && <WorkRows w={w} />}
+    </Box>
   );
 }

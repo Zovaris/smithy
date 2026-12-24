@@ -135,22 +135,34 @@ func (sv *Server) putBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.Channel != "" || q.NewChannel != "" {
-		sv.putNewBot(w, r, name, q)
+		sv.putBotAt(w, r, name, q)
 		return
 	}
 	if err := bots.Save(name, q.Text); err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
+	if !bots.Ships(name) { // a later bot with this name does not get its apps
+		if err := closeApps(name); err != nil {
+			writeJSON(w, 500, map[string]string{"error": "the bot is deleted, but its apps are still open to that name: " + text.Clean(err.Error())})
+			return
+		}
+	}
 	writeJSON(w, 200, sv.botList(r, nil))
 }
 
-// putNewBot creates a bot with the channel it answers in.
-func (sv *Server) putNewBot(w http.ResponseWriter, r *http.Request, name string, q api.BotEdit) {
+// putBotAt writes a bot, new or not, and gives it the channel it answers in.
+func (sv *Server) putBotAt(w http.ResponseWriter, r *http.Request, name string, q api.BotEdit) {
 	m := api.NewBot{Name: name, Text: q.Text, Channel: q.Channel, New: q.NewChannel}
-	_, err := sv.newBot(m)
+	b, err := sv.newBot(m)
+	if q.Was != "" {
+		b, err = bots.Check(name, q.Text)
+	}
 	if err == nil {
 		m, err = botPlace(m, "", q.App)
+	}
+	if err == nil && q.Was != "" {
+		err = bots.Save(name, q.Text)
 	}
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
@@ -158,7 +170,12 @@ func (sv *Server) putNewBot(w http.ResponseWriter, r *http.Request, name string,
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 	defer cancel()
-	said := sv.createBot(ctx, m, "")
+	var said string
+	if q.Was == "" {
+		said = sv.createBot(ctx, m, "")
+	} else {
+		said = sv.giveChannel(ctx, "The bot "+name+" is saved", m, b.About, "")
+	}
 	l := sv.botList(r, nil)
 	l.Said = text.Clean(said)
 	writeJSON(w, 200, l)

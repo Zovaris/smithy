@@ -108,10 +108,14 @@ type Server struct {
 	// CF-Connecting-IP names the real client, for the pairing limits and last-seen addresses.
 	// The container port also serves these peers (fromDockerHost).
 	TrustedProxies []*net.IPNet
+	uses           toolUses // how often each tool and skill was used, from the log
+	apps           appSessions
 	routeFile      string // tests: the route table defaultGateways reads; empty: /proc/net/route
 	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
 	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
 	cf          cfState
+	// ComposioBase, when set, replaces Composio's API (tests).
+	ComposioBase string
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
 	Whois func(ctx context.Context, ip string) (string, error)
 	node  tailnetNode
@@ -475,6 +479,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/bus/routine", busTool(sv.Routine))
 	mux.HandleFunc("POST /v1/bus/wake", busTool(sv.Wake))
 	mux.HandleFunc("POST /v1/bus/bot", busTool(sv.Bot))
+	mux.HandleFunc("POST /v1/bus/apps", busTool(sv.UseApps))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("DELETE /v1/sessions/{id}/wakes/{wake}", sv.cancelWake)
@@ -489,10 +494,21 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/setup/skills/install", sv.installSkills)
 	mux.HandleFunc("POST /v1/setup/agents/install", sv.installAgent)
 	mux.HandleFunc("GET /v1/agents/{id}/models", sv.agentModels)
+	mux.HandleFunc("GET /v1/agents/{id}/version", sv.agentVersion)
 	mux.HandleFunc("GET /v1/bench", sv.benchRuns)
 	mux.HandleFunc("GET /v1/mcp/{name}/tools", sv.externalMCPTools)
 	mux.HandleFunc("GET /v1/mcp", sv.listMCPSettings)
 	mux.HandleFunc("PUT /v1/mcp", sv.changeMCP)
+	mux.HandleFunc("GET /v1/tools", sv.listTools)
+	mux.HandleFunc("GET /v1/skills", sv.listSkills)
+	mux.HandleFunc("GET /v1/skills/{name}", sv.readSkill)
+	mux.HandleFunc("PUT /v1/skills/{name}", sv.changeSkill)
+	mux.HandleFunc("GET /v1/apps", sv.listApps)
+	mux.HandleFunc("GET /v1/apps/find", sv.findApps)
+	mux.HandleFunc("PUT /v1/apps/{app}", sv.changeApp)
+	mux.HandleFunc("DELETE /v1/apps/{app}", sv.disconnectApp)
+	mux.HandleFunc("POST /v1/apps/{app}/connect", sv.connectApp)
+	mux.HandleFunc("GET /v1/apps/{app}/connect/{account}", sv.appConnected)
 	mux.HandleFunc("GET /v1/settings", sv.listSettings)
 	mux.HandleFunc("GET /v1/bots", sv.listBots)
 	mux.HandleFunc("PUT /v1/bots/{name}", sv.putBot)

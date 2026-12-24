@@ -31,7 +31,7 @@ describe("fonts", () => {
     const main = read("./main.tsx");
     expect(main).toContain('void import("./theme/fonts.css")');
     expect(main).not.toMatch(/^import "\.\/theme\/fonts\.css"/m);
-    for (const f of ["./app.css", "./theme/temper.css"]) expect(read(f)).not.toContain("@font-face");
+    for (const f of ["./kit/kit.css", "./theme/temper.css"]) expect(read(f)).not.toContain("@font-face");
     expect(read("../index.html")).not.toMatch(/woff2|fonts\./);
   });
 });

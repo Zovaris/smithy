@@ -56,12 +56,13 @@ type apiRunner struct {
 	msgs    []apiloop.Message
 	first   string // the session's first message, which ranks its memory block
 	tasks   apiloop.Tools
-	model   apiloop.Tools // the tool model, for a chat session only
-	role    *roleChain    // the chain a role session falls back along; nil for a named agent
-	cli     *cliRunner    // the CLI entry the chain moved to, which runs the turns from then on
-	side    bool          // a /btw side question
-	sideMax int           // the side reply's token limit; 0 is 1024
-	instr   string        // the chat channel's standing instructions
+	model   apiloop.Tools        // the tool model, for a chat session only
+	apps    func() apiloop.Tools // the user's connected apps, when this session may use one now
+	role    *roleChain           // the chain a role session falls back along; nil for a named agent
+	cli     *cliRunner           // the CLI entry the chain moved to, which runs the turns from then on
+	side    bool                 // a /btw side question
+	sideMax int                  // the side reply's token limit; 0 is 1024
+	instr   string               // the chat channel's standing instructions
 }
 
 // SetInstructions adds a chat channel's standing instructions to the system prompt.
@@ -194,6 +195,11 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	if r.model != nil && tl != nil && r.instr != "" {
 		tl = agents.Join(tl, r.model)
 	}
+	if r.apps != nil && tl != nil {
+		if apps := r.apps(); apps != nil {
+			tl = agents.Join(tl, apps)
+		}
+	}
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
 	if len(res.Messages) > 0 {
@@ -260,6 +266,7 @@ type cliRunner struct {
 	role                         *roleChain // the chain a role session falls back along; nil for a named agent
 	lastLog                      string     // the last turn's log, read for a usage limit
 	hook                         func() ([]string, func())
+	apps                         func() bool
 	instr                        string // the chat channel's standing instructions
 }
 
@@ -383,6 +390,9 @@ func (c *roleChain) walk(attempt func() (string, string, error), move func(roles
 // the smithy MCP server's send, inbox and start tools.
 func (r *cliRunner) SetBus(id, key string) { r.busID, r.busKey = id, key }
 
+// SetApps says, at each turn, whether the session may use one of the user's connected apps.
+func (r *cliRunner) SetApps(has func() bool) { r.apps = has }
+
 func (r *cliRunner) Close() {}
 
 const stopGrace = 5 * time.Second
@@ -459,6 +469,9 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	}
 	if r.busKey != "" {
 		env = append(env, "SMITHY_SESSION="+r.busID, "SMITHY_SESSION_KEY="+r.busKey)
+		if r.apps != nil && r.apps() {
+			env = append(env, agents.AppsEnv+"=1")
+		}
 		if r.instr != "" {
 			env = append(env, agents.ChatEnv+"=1")
 			if len(r.skills) > 0 {

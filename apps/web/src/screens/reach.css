@@ -1,0 +1,126 @@
+/* The three pages of what an agent can reach: skills, tools and apps. */
+.reach-tabs a {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--t-text-2);
+  white-space: nowrap;
+}
+.reach-tabs a[aria-current="page"] {
+  color: var(--t-text);
+}
+.box .sk {
+  border-radius: 0;
+}
+.box .sk + .row {
+  border-top: 1px solid var(--t-line);
+}
+.reach-two > * {
+  min-width: 0;
+}
+.reach-wait {
+  padding: 26px 10px;
+}
+.reach-text {
+  max-height: min(60vh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.reach-path {
+  overflow-wrap: anywhere;
+}
+.reach-fact {
+  flex: 1 1 100%;
+}
+.reach-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.reach-kind {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t-text-3);
+  margin: 14px 0 6px;
+}
+.reach-about {
+  text-align: start;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  padding: 4px 0;
+}
+.reach-about[aria-expanded="true"] {
+  display: block;
+}
+.reach-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+.reach-foot p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.tls .reach-fail {
+  color: var(--t-fail-text);
+}
+.tls code {
+  overflow-wrap: anywhere;
+}
+.reach-ask {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--t-text-2);
+}
+.reach-app {
+  color: inherit;
+}
+.reach-more {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
+}
+.reach-native a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  color: var(--t-text-2);
+}
+.reach-native a:hover {
+  color: var(--t-text);
+}
+@media (max-width: 720px) {
+  .reach-tabs {
+    width: 100%;
+  }
+  .reach-tabs a {
+    flex: 1;
+    height: 38px;
+    line-height: 38px;
+    text-align: center;
+  }
+  .reach-row,
+  .reach-native a {
+    min-height: 44px;
+  }
+  .reach-kind {
+    margin-top: 18px;
+  }
+}
+.reach-note {
+  margin: 0;
+  padding: 12px 10px 0;
+}

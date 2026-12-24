@@ -19,17 +19,17 @@ export function args(arg: string): { to: string; path: string } {
 // done is what the composer note says once the daemon answers.
 export const done = (h: Handoff): string =>
   h.migrated
-    ? "continued in session " + h.migrated + " on " + [h.agent, h.model].filter(Boolean).join(" ") + " from " + h.path
-    : "handoff written: " + h.path;
+    ? "Continued with " + [h.agent, h.model].filter(Boolean).join(" ") + ", from " + h.path.split("/").pop()
+    : "Written down in " + h.path;
 
 export async function run(id: string, arg: string, note: (n: string) => void): Promise<void> {
   const { to, path } = args(arg);
-  note(to ? "writing the handoff for " + to + "…" : "writing the handoff…");
+  note(to ? "Writing it down for " + to + "…" : "Writing it down…");
   try {
     const h = await postJSON<Handoff>("/v1/sessions/" + encodeURIComponent(id) + "/handoff", { to, path });
     if (h.migrated) go({ name: "session", id: h.migrated });
     note(done(h));
   } catch (e) {
-    note("could not write the handoff: " + String((e as Error).message ?? e));
+    note("Could not write it down: " + String((e as Error).message ?? e));
   }
 }

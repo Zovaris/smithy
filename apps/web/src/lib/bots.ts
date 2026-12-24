@@ -12,7 +12,25 @@ const subs = new Set<(s: Shared) => void>();
 let at0 = 0;
 const put = (s: Shared) => ((shared = s), subs.forEach((f) => f(s)));
 
-export const setBots = (list: BotList) => put({ list, error: "" });
+// The faces of the last list, so the first picture of a bot is its own and not the one its name alone gives.
+const FACES = "smithy.faces";
+export type Faced = Pick<BotInfo, "name" | "face">;
+export const facedBefore = (): Faced[] | null => {
+  try {
+    const l: unknown = JSON.parse(localStorage.getItem(FACES) ?? "null");
+    return Array.isArray(l) ? l.filter((x) => typeof x?.name === "string") : null;
+  } catch {
+    return null;
+  }
+};
+export const setBots = (list: BotList) => {
+  try {
+    localStorage.setItem(FACES, JSON.stringify(list.bots.map((b) => ({ name: b.name, face: b.face }))));
+  } catch {
+    // A private window: the faces wait for the list each time.
+  }
+  put({ list, error: "" });
+};
 export const reloadBots = () => (
   (at0 = Date.now()),
   get("/v1/bots").then(setBots, (e) => put({ ...shared, error: String((e as Error)?.message ?? e) }))
@@ -124,6 +142,9 @@ export const botPath = (name = "") => "/bots" + (name ? "/" + encodeURIComponent
 /** newTopic is the address that starts another conversation with a bot instead of opening the last one. */
 export const newTopic = (name: string) => botPath(name) + "/new";
 
+/** editBot is the page where a bot's file is written; without a name, a new one's. */
+export const editBot = (name = "") => "#/newbot" + (name ? "/" + encodeURIComponent(name) : "");
+
 /** botState is a bot's state word and the mark it takes. */
 export function botState(b: BotInfo): { s: "needs_you" | "working" | "failed" | "idle"; word: string } {
   if (b.state === "off") return { s: "failed", word: "off" };
@@ -131,36 +152,25 @@ export function botState(b: BotInfo): { s: "needs_you" | "working" | "failed" | 
   return b.state === "working" ? { s: "working", word: "working" } : { s: "idle", word: "idle" };
 }
 
-/** botFacts is where a bot answers besides here and what it does by itself, in a few words. */
-export function botFacts(b: BotInfo): string[] {
-  const on = b.routines.filter((r) => r.enabled).length;
-  return [
-    ...b.channels.filter((c) => !c.error).map((c) => "#" + c.name),
-    on ? `${on} ${on === 1 ? "routine" : "routines"}` : "",
-  ].filter(Boolean);
+/** botWakes is what makes a bot work by itself, in a few words: its one routine, or how many, else when it comes back. */
+export function botWakes(b: BotNow, now = new Date()): string {
+  const on = b.routines.filter((r) => r.enabled);
+  if (on.length) return on.length === 1 ? on[0].every || on[0].name : on.length + " routines";
+  const next = comesBack(b)[0];
+  return next ? "back " + wakeWhen(next, now) : "";
 }
 
 /** The names a bot file takes, as the daemon checks them. */
 export const BOT_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-/** NewBot is what the form asks for a new bot. at is "" for here only, "+" for a new channel, else a channel. */
-export type NewBot = {
-  name: string;
-  about: string;
-  told: string;
-  merges: "" | "auto" | "manual";
-  at: string;
-  app: string;
-  channel: string;
-};
-/** newBotEdit is what creates it: its file, and where it answers. */
-export function newBotEdit(f: NewBot): BotEdit {
-  const head = [f.about.trim() && "about: " + f.about.trim().replace(/\s+/g, " "), f.merges && "autonomy: " + f.merges];
-  const text = ["---", ...head.filter(Boolean), "---", f.told.trim(), ""].join("\n");
-  if (f.at === "+") return { text, was: "", new_channel: f.channel.trim(), app: f.app };
-  return f.at ? { text, was: "", channel: f.at } : { text, was: "" };
+/** Place is where a bot is to answer from now on: "" for nothing new, "+" for a new channel, else a channel there is. */
+export type Place = { at: string; app: string; channel: string };
+/** botEdit is what writes its file, was being the text it had, and gives it its channel. */
+export function botEdit(text: string, was: string, p: Place): BotEdit {
+  if (p.at === "+") return { text, was, new_channel: p.channel.trim(), app: p.app };
+  return p.at ? { text, was, channel: p.at } : { text, was };
 }
-/** places is where a new bot can answer: the channels where only the main bot does, and the apps with one. */
+/** places is where a bot can be sent to answer: the channels where only the main bot does, and the apps with one. */
 export function places(l: BotInfo[]): { free: string[]; apps: string[] } {
   const all = l.flatMap((b) => b.channels.filter((c) => !c.error).map((c) => ({ ...c, bot: b.name })));
   return {

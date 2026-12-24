@@ -1,365 +1,453 @@
-import { said } from "../../lib/bots";
+// One session's turns: your messages on the right, the agent's words, the tools it used folded in one
+// line, what was decided, and a line that says what goes on while a turn runs.
 import type { ComponentChildren } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { fallbacks } from "../../lib/fallback";
-import { notify } from "../../lib/notify";
-import { Icon } from "@zovaris/sephiro/icon";
-import { Notice } from "@zovaris/sephiro/notice";
-import "@zovaris/sephiro/css/icon.css";
-import "@zovaris/sephiro/css/notice.css";
-import { toolIcon } from "../../components/icons";
-import {
-  prose,
-  agentName,
-  sessionModel,
-  argLine,
-  initials,
-  type Dec,
-  type Item,
-  type Sess,
-  type Tool,
-} from "../../lib/store";
 import { Known, Md } from "../../components/md";
+import { label, split } from "../../components/ui";
+import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
+import { enter, still } from "../../kit/move";
+import { option } from "../../lib/askview";
+import { itself, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
-import { at, atBottom, useRows } from "../../lib/virtual";
+import { fallbacks } from "../../lib/fallback";
+import { hits } from "../../lib/find";
+import { imageRefs, splitAttached, toolImages } from "../../lib/images";
 import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
-import { Loading } from "../../components/loading";
-import { running, turnMeta, turnText } from "../../lib/turnmeta";
+import { verbOf } from "../../lib/loader";
+import { notify } from "../../lib/notify";
+import {
+  agentName,
+  argLine,
+  type Dec,
+  type Item,
+  prose,
+  type Sess,
+  sessionModel,
+  type Store,
+  type Tool,
+} from "../../lib/store";
+import { liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
+import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
-import { Working } from "./loader";
-import { imageRefs, splitAttached, toolImages } from "../../lib/images";
+import { Shots } from "./shot";
+import ShellBlock from "./shellblock";
+import "./conversation.css";
 
-// codeAt is the inline `path:line` code under the pointer, and what it names: a click opens the
-// file at that line in /files.
+const Refined = lazy(() => import("./refined"));
+
+const lastYou = (l: Item[]) => l.filter((x) => x.kind === "you").at(-1);
+
+// codeAt is the inline `path:line` under the pointer, jumpAt a plain-text one Md made a link.
 function codeAt(e: Event) {
   const c = (e.target as HTMLElement).closest?.("code");
   const m = c && !c.closest("pre") ? mention(" " + c.textContent) : null;
   return m && c ? { c, m } : null;
 }
-
-// jumpAt is the plain-text path:line link under the pointer (Md marks only the session's paths).
 function jumpAt(e: Event) {
   const j = (e.target as HTMLElement).closest?.<HTMLElement>(".md-jump");
   return j?.dataset.path ? { path: j.dataset.path, line: +(j.dataset.line ?? 0) || undefined } : null;
 }
 
-// A question waits in the ask panel on the composer; once answered it stays here as one line.
-const Decision = ({ d }: { d: Dec }) =>
+const Did = ({ d }: { d: Dec }) =>
   d.answer == null ? null : (
-    <p class="done-line">
-      <span class="ck">✓</span>
-      <span class="q">{d.question}</span>
-      <span class="t3">·</span>
-      <span>{d.answer}</span>
-    </p>
-  );
-const ShellBlock = lazy(() => import("./shellblock"));
-// Thumbnails load with the first message that has an image, off the first-load budget.
-const Thumbs = lazy(() => import("./images"));
-const Pics = ({ sid, images, quiet }: { sid: string; images: string[]; quiet?: boolean }) =>
-  images.length ? (
-    <Suspense fallback={null}>
-      <Thumbs sid={sid} images={images} quiet={quiet} />
-    </Suspense>
-  ) : null;
-const Mark = lazy(() => import("../../components/marks"));
-const ByItself = lazy(() => import("./byitself"));
-const BotFace = lazy(() => import("../../components/botface"));
-const Av = ({ s }: { s: Sess }) => (
-  <div class={"av" + (s.bot ? " bot" : "")} aria-hidden="true">
-    <Suspense fallback={s.bot ? null : initials(s.agent)}>
-      {s.bot ? <BotFace name={s.bot} size={26} /> : <Mark agent={s.agent} />}
-    </Suspense>
-  </div>
-);
-
-const cost = (s: Sess) => (s.usage?.cost_usd != null ? " · $" + s.usage.cost_usd.toFixed(2) : "");
-
-// Tools is a run of tool calls in the /mode detail: minimal folds the run into one line, expandable
-// shows a header per tool, verbose opens every one.
-function Tools({ tools, detail, sid = "", dir = "" }: { tools: Tool[]; detail: Detail; sid?: string; dir?: string }) {
-  const pics = sid ? [...new Set(tools.flatMap((t) => toolImages(t, dir)))] : [];
-  return (
-    <>
-      {pics.length > 0 && <Pics sid={sid} images={pics} quiet />}
-      <ToolList tools={tools} detail={detail} />
-    </>
-  );
-}
-
-function ToolList({ tools, detail }: { tools: Tool[]; detail: Detail }) {
-  if (detail === "minimal")
-    return (
-      <details class="tool">
-        <summary>
-          <Icon name="term" />
-          <span class="k">{tools.length} tools</span>
-          <span class="a">{tools.map((t) => t.name).join(", ")}</span>
-        </summary>
-        <ToolList tools={tools} detail="expandable" />
-      </details>
-    );
-  return (
-    <div class="tools">
-      {tools.map((t) => (
-        <details class={"tool" + (t.is_error ? " err" : "")} open={detail === "verbose"}>
-          <summary>
-            <Icon name={toolIcon(t.name)} />
-            <span class="k">{t.name}</span>
-            <span class="a">{argLine(t)}</span>
-            {t.is_error && <span class="st fail">failed</span>}
-            {t.took && <span>{t.took}</span>}
-          </summary>
-          {t.output ? <pre>{t.output}</pre> : <pre class="t3">no output</pre>}
-        </details>
-      ))}
+    <div class="did">
+      <I n="check" z={15} />
+      <span class="cv-q">{split(d.question).title.split("\n")[0]}</span>
+      <b>{option(label(d.answer)).label}</b>
     </div>
   );
+
+function ToolRow({ t, open }: { t: Tool; open: boolean }) {
+  return (
+    <details class="cv-t" open={open}>
+      <summary>
+        <b>{t.name}</b>
+        <code class="cut">{argLine(t)}</code>
+        <span class="sp" />
+        {t.is_error && <span class="bad">failed</span>}
+        {t.took && <span class="t3">{t.took}</span>}
+        <I n="chev" z={13} />
+      </summary>
+      <pre>{t.output || "It returned nothing"}</pre>
+    </details>
+  );
 }
 
-// textPart is one text part of an answer: its prose as Markdown, and the images it names.
-function textPart(text: string, sid: string, dir: string) {
-  const raw = prose(text),
-    t = raw.trim();
-  return t ? (
+// A run of tools is one line; it opens by itself while it runs, or always in the verbose detail.
+function Tools({
+  tools,
+  detail,
+  live,
+  sid,
+  dir,
+}: {
+  tools: Tool[];
+  detail: Detail;
+  live: boolean;
+  sid: string;
+  dir: string;
+}) {
+  const [set, setSet] = useState<boolean>();
+  const bad = tools.filter((t) => t.is_error).length;
+  const names = [...new Set(tools.map((t) => t.name))].join(", ");
+  const open = set ?? (detail === "verbose" || (detail === "expandable" && live));
+  return (
     <>
-      <Md text={t} sid={sid} />
-      <Pics sid={sid} images={imageRefs(raw, dir)} quiet />
+      <details class="tools" open={open}>
+        <summary onClick={(e) => (e.preventDefault(), setSet(!open))}>
+          <I n="chev" z={14} />
+          {tools.length === 1 ? "1 step" : `${tools.length} steps`}
+          <span class="t3 cut">{names}</span>
+          {!!bad && <span class="cv-bad">{bad} failed</span>}
+        </summary>
+        {open && tools.map((t) => <ToolRow key={t.id} t={t} open={detail === "verbose"} />)}
+      </details>
+      <Shots sid={sid} images={[...new Set(tools.flatMap((t) => toolImages(t, dir)))]} quiet />
     </>
-  ) : null;
+  );
 }
+
+const GOAL = /^\s*goal (.+)$/s;
+const goalText = (g: string) =>
+  g === "cleared" ? "The goal was removed" : g.startsWith("set: ") ? "Goal: " + g.slice(5) : `Goal ${g}`;
 
 type RowProps = {
   it: Item;
-  first: boolean;
-  bar: boolean;
+  last: boolean;
   took: string;
   tps: string;
   s: Sess;
   detail: Detail;
   decisions: Record<string, Dec>;
+  from: string;
 };
 
-// TurnRow is one item of the conversation. It is memoised on its own props, so a streamed token,
-// which changes only the last item, re-renders that row and none of the others in view.
-const TurnRow = memo(function TurnRow({ it, first, bar, took, tps, s, detail, decisions }: RowProps) {
-  if (it.kind === "you" && s.bot && it.by && /^(wake$|routine:|session:)/.test(it.by))
-    return (
-      <Suspense fallback={null}>
-        <ByItself by={it.by} text={it.text} />
-      </Suspense>
-    );
+// Memoised on its own props: a streamed token changes the last item only, and renders only that one.
+const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from }: RowProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Only what has just been said comes in moving: your message out of the composer, the rest from below.
+  useLayoutEffect(() => {
+    if (!last || Date.now() - Date.parse(it.at) > 4000) return;
+    enter(ref.current, it.kind === "you" ? -20 : 0, it.kind === "you" ? 60 : 8, 0, it.kind === "you" ? 420 : 260);
+  }, []);
   if (it.kind === "you") {
+    if (from)
+      return (
+        <details class="when cv-w">
+          <summary>
+            <I n="clock" z={15} />
+            {from}
+            {it.by === "wake" ? (/^- (.+)$/m.exec(it.text)?.[1] ?? "").replace(/^(?=.)/, ": ") : ""}
+            <I n="chev" z={13} />
+          </summary>
+          <pre>{it.text}</pre>
+        </details>
+      );
     const a = splitAttached(it.text);
-    return a.images.length ? (
-      <>
-        <div class="you">{a.text}</div>
-        <Pics sid={s.id} images={a.images} />
-      </>
-    ) : (
-      <div class="you">{it.text}</div>
+    return (
+      <div class="me" ref={ref}>
+        <Shots sid={s.id} images={a.images} />
+        {a.text}
+      </div>
     );
   }
   if (it.kind === "note")
     return (
-      <p class="note-line t3" role="note">
+      <div class="did" ref={ref} role="note">
+        <I n="info" z={15} />
         {it.text}
-      </p>
+      </div>
     );
-  if (it.kind === "shell")
-    return (
-      <Suspense fallback={null}>
-        <ShellBlock x={it.x} />
-      </Suspense>
-    );
+  if (it.kind === "shell") return <ShellBlock x={it.x} />;
+  const busy = last && s.status === "working";
+  const text = turnText(it);
   const seq = it.seq;
   return (
-    <div class="agent">
-      <Av s={s} />
-      <div class="body">
-        {first && (
-          <div class="who">
-            {s.bot || agentName(s.agent)}{" "}
-            <span class="mono">{(sessionModel(s.agent, s.model) || "default model") + cost(s)}</span>
+    <div class="cv-turn" ref={ref}>
+      {it.parts.map((p, i) => {
+        if (p.kind === "tools")
+          return (
+            <Tools tools={p.tools} detail={detail} live={busy && i === it.parts.length - 1} sid={s.id} dir={s.dir} />
+          );
+        if (p.kind !== "text") return decisions[p.id] ? <Did d={decisions[p.id]} /> : null;
+        const goal = GOAL.exec(p.text);
+        if (goal && p.text.startsWith("\n\ngoal "))
+          return (
+            <div class="did">
+              <I n="flag" z={15} />
+              {goalText(goal[1].trim())}
+            </div>
+          );
+        const raw = prose(s.bot ? said(p.text) : p.text);
+        return raw.trim() ? (
+          <div class={it.parts[i - 1]?.kind === "text" ? "say more" : "say"}>
+            <Md text={raw.trim()} sid={s.id} />
+            <Shots sid={s.id} images={imageRefs(raw, s.dir)} quiet />
           </div>
-        )}
-        {it.parts.map((p) =>
-          p.kind === "text" ? (
-            textPart(s.bot ? said(p.text) : p.text, s.id, s.dir)
-          ) : p.kind === "tools" ? (
-            <Tools tools={p.tools} detail={detail} sid={s.id} dir={s.dir} />
-          ) : decisions[p.id] ? (
-            <Decision d={decisions[p.id]} />
-          ) : null,
-        )}
-        {bar && (
-          <MsgBar
-            id={s.id + "@" + it.at}
-            text={turnText(it)}
-            who={(s.bot || agentName(s.agent)) + " · " + (sessionModel(s.agent, s.model) || "default model")}
-            took={took}
-            tps={tps}
-            at={it.at}
-            onFork={seq ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined}
-          />
-        )}
-      </div>
+        ) : null;
+      })}
+      {!busy && text && (
+        <MsgBar
+          id={s.id + "@" + it.at}
+          text={text}
+          who={sessionModel(s.agent, s.model) || agentName(s.agent)}
+          took={took}
+          tps={tps}
+          at={it.at}
+          onFork={seq ? () => void import("./fork").then((f) => f.fork(s.id, seq)) : undefined}
+        />
+      )}
     </div>
   );
 });
 
-// Conversation is one session's turns: your messages on the right, the agent's text, tool calls
-// (folded, open on click) and decisions inline, and a live "working" line while a turn runs.
-export function Conversation({
-  s,
-  items,
-  decisions,
-  extra,
-  detail = "expandable",
-}: {
+// What goes on now: the turn's word and its speed, or why nothing moves yet.
+function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sum = !!store.compacting?.[s.id];
+  const wait = s.status === "working" && /^queued:/.test(s.detail ?? "");
+  const turn = running(items, true);
+  const rate = sum || wait ? "" : liveRate(turn, now).replace(" tok/s", " tokens a second");
+  const verb = verbOf(s.id, lastYou(items)?.at ?? s.updated);
+  const text = sum
+    ? "Summing up the start of this chat to free space"
+    : wait
+      ? "Waiting for a free place. It starts when another session ends"
+      : verb.replace(/^./, (c) => c.toUpperCase());
+  return (
+    <div class="busyline" role="status" data-busy={sum ? "sum" : wait ? "wait" : "turn"}>
+      {s.bot ? (
+        <span data-fly="work">
+          <Who bot={s.bot} z={30} state="work" />
+        </span>
+      ) : (
+        <span data-fly="work">
+          <Harness a={s.agent} z={30} state="work" />
+        </span>
+      )}
+      <span class="shim">{text}</span>
+      {rate && <span class="t3">{rate}</span>}
+    </div>
+  );
+}
+
+type P = {
   s: Sess;
+  store: Store;
   items: Item[];
-  decisions: Record<string, Dec>;
-  extra?: ComponentChildren;
   detail?: Detail;
-}) {
+  // hello is what an empty chat shows.
+  hello: ComponentChildren;
+  retry: (text: string) => void;
+  find?: { q: string; n: number; found: (n: number) => void };
+};
+
+export function Conversation({ s, store, items, detail = "expandable", hello, retry, find }: P) {
   const [since] = useState(Date.now);
   const synced = !!useLive().synced;
+  const decisions = useMemo(() => Object.fromEntries(store.decisions.map((d) => [d.id, d])), [store.decisions]);
   const shown = useRef(0);
   useEffect(() => {
     const f = fallbacks(items, since);
     f.slice(shown.current).forEach((t) => void notify(t));
     shown.current = f.length;
   }, [items]);
+
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  useLayoutEffect(() => {
+  const [away, setAway] = useState(false);
+  const top = useRef(0);
+  const down = () => {
     const b = box.current;
-    if (b && stick.current) b.scrollTop = b.scrollHeight;
-  });
-  // Content that grows without a render here (a question card or code block loading, a measured
-  // row) keeps the bottom in view too.
+    if (!b) return;
+    b.scrollTop = b.scrollHeight;
+    top.current = b.scrollTop;
+  };
+  useLayoutEffect(() => void (stick.current && down()));
+  // What grows without a render here (a card or an image loading, a measured row) keeps the end in view,
+  // and so does the composer when it takes room.
   useEffect(() => {
-    const b = box.current,
-      c = b?.firstElementChild;
-    if (!b || !c) return;
-    const o = new ResizeObserver(() => {
-      if (stick.current) b.scrollTop = b.scrollHeight;
-    });
-    o.observe(c);
+    const b = box.current!;
+    const o = new ResizeObserver(() => stick.current && down());
+    o.observe(b);
+    o.observe(b.firstElementChild!);
     return () => o.disconnect();
   }, []);
-  const onScroll = () => {
-    stick.current = atBottom(box.current!);
-  };
-  // A long session renders the turns in view; each turn's measured height replaces the estimate,
-  // and a reply that grows while it streams re-measures, so the bottom stays in place.
+
+  // A long chat renders the turns in view; a turn's measured height replaces the guess.
   const list = useRef<HTMLDivElement>(null);
   const rows = useRows({
     count: items.length,
     scroller: box,
     list,
-    estimate: (i) => (items[i]?.kind === "agent" ? 96 : 48),
-    gap: 24,
+    estimate: (i) => (items[i]?.kind === "agent" ? 120 : 60),
     end: true,
   });
-  const first = items.findIndex((i) => i.kind === "agent");
   const paths = useMemo(() => sessionPaths(items), [items]);
-  // known keeps its identity while the set of paths is unchanged, so a streamed token does not
-  // re-render the rows in view for it.
-  const pathKey = [...paths].sort().join("\n");
-  const known = useMemo(() => (p: string) => knownPath(paths, p), [pathKey]);
-  // row is one item's TurnRow; the footer's meta is read here, where the whole list is.
+  // It keeps its identity while the paths are the same, so a token renders none of the rows for it.
+  const known = useMemo(() => (p: string) => knownPath(paths, p), [[...paths].sort().join("\n")]);
+
+  const got = useMemo(() => (find ? hits(items, find.q) : []), [items, find?.q]);
+  const target = got.length ? got[(((find?.n ?? 0) % got.length) + got.length) % got.length] : -1;
+  useEffect(() => find?.found(got.length), [got.length]);
+  useEffect(() => {
+    if (target < 0) return;
+    stick.current = false;
+    if (rows.on) rows.v.scrollToIndex(target, { align: "center" });
+    const t = setTimeout(() => {
+      const e = box.current?.querySelector<HTMLElement>(`[data-index="${target}"]`);
+      e?.scrollIntoView({ block: "center", behavior: rows.on || still() ? "auto" : "smooth" });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [target, find?.q]);
+
   const row = (it: Item, k: number) => {
-    const bar = !(k === items.length - 1 && s.status === "working");
-    const m =
-      it.kind === "agent" && bar ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
+    const last = k === items.length - 1;
+    const m = it.kind === "agent" ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
+    const by = it.kind === "you" && /^(wake$|routine:|session:)/.test(it.by ?? "") ? it.by : undefined;
     return (
-      <TurnRow
+      <Turn
         it={it}
-        first={k === first}
-        bar={bar}
+        last={last}
         took={m.took}
         tps={m.tps}
         s={s}
         detail={detail}
         decisions={decisions}
+        from={by ? itself(by, store.sessions) : ""}
       />
     );
   };
+  const cls = (k: number) => (k === target ? "cv-r hit" : "cv-r");
+  const failed = s.status === "failed" && !!s.detail;
+  const mine = lastYou(items);
   return (
-    <div
-      class="scroll convo-scroll"
-      ref={box}
-      onScroll={onScroll}
-      onMouseOver={(e) => {
-        const h = codeAt(e);
-        if (h && !h.c.dataset.jump) {
+    <div class="cv">
+      <div
+        class="scroll talk"
+        data-scroll={"t" + s.id}
+        ref={box}
+        onScroll={(e) => {
+          // Only going up lets go of the end: a question that opens below moves it too, and is not you.
+          const y = e.currentTarget.scrollTop;
+          if (atBottom(e.currentTarget)) stick.current = true;
+          else if (y < top.current) stick.current = false;
+          top.current = y;
+          setAway(
+            !stick.current &&
+              e.currentTarget.scrollHeight - e.currentTarget.scrollTop > e.currentTarget.clientHeight + 260,
+          );
+        }}
+        onMouseOver={(e) => {
+          const h = codeAt(e);
+          if (!h || h.c.dataset.jump) return;
           h.c.dataset.jump = "1";
-          h.c.title = "Open in Files";
-          h.c.style.cursor = "pointer";
-          h.c.style.textDecoration = "underline dotted";
-        }
-      }}
-      onClick={(e) => {
-        const h = codeAt(e),
-          j = jumpAt(e);
-        if (h) openFiles(s.id, h.m.path, h.m.line);
-        else if (j) openFiles(s.id, j.path, j.line);
-      }}
-      onKeyDown={(e) => {
-        const j = e.key === "Enter" ? jumpAt(e) : null;
-        if (j) openFiles(s.id, j.path, j.line);
-      }}
-      role="log"
-      aria-label="Conversation"
-      aria-live="polite"
-      tabIndex={0}
-    >
-      <Known.Provider value={known}>
-        <div class="conv">
-          {!items.length &&
-            (synced ? (
-              <p class="t3">The session is ready. Send the first message below.</p>
-            ) : (
-              <Loading page={false} label="Reading the conversation" />
-            ))}
-          {rows.on ? (
-            <div ref={list} style={`position:relative;height:${rows.size}px`}>
-              {rows.items.map((r) => (
-                <div
-                  key={r.key}
-                  data-index={r.index}
-                  ref={rows.v.measureElement}
-                  style={at(r, rows.v.options.scrollMargin)}
-                >
-                  {row(items[r.index], r.index)}
-                </div>
-              ))}
-            </div>
-          ) : (
-            items.map(row)
-          )}
-          {extra}
-          {s.status === "working" && (
-            <div class="agent">
-              <Av s={s} />
-              <div class="body">
-                <span class="thinking">
-                  <Working
-                    id={s.id}
-                    start={[...items].reverse().find((x) => x.kind === "you")?.at ?? s.updated}
-                    turn={running(items, true)}
-                  />
-                </span>
+          h.c.title = "Open the file";
+        }}
+        onClick={(e) => {
+          const h = codeAt(e),
+            j = jumpAt(e);
+          if (h) openFiles(s.id, h.m.path, h.m.line);
+          else if (j) openFiles(s.id, j.path, j.line);
+        }}
+        onKeyDown={(e) => {
+          const j = e.key === "Enter" ? jumpAt(e) : null;
+          if (j) openFiles(s.id, j.path, j.line);
+        }}
+        role="log"
+        aria-label="Conversation"
+        aria-live="polite"
+        tabIndex={0}
+      >
+        <Known.Provider value={known}>
+          <div class="col" data-in="1">
+            {!items.length && (synced ? hello : <Loading />)}
+            {rows.on ? (
+              <div ref={list} style={`position:relative;height:${rows.size}px;flex:none`}>
+                {rows.items.map((r) => (
+                  <div
+                    key={r.key}
+                    class={cls(r.index)}
+                    data-index={r.index}
+                    ref={rows.v.measureElement}
+                    style={at(r, rows.v.options.scrollMargin)}
+                  >
+                    {row(items[r.index], r.index)}
+                  </div>
+                ))}
               </div>
-            </div>
-          )}
-          {s.status === "failed" && s.detail && <Notice variant="danger">The turn failed: {s.detail}</Notice>}
-        </div>
-      </Known.Provider>
+            ) : (
+              items.map((it, k) => (
+                <div key={k} class={cls(k)} data-index={k}>
+                  {row(it, k)}
+                </div>
+              ))
+            )}
+            {!!items.length && (
+              <Suspense fallback={null}>
+                <Refined s={s} items={items} />
+              </Suspense>
+            )}
+            {(s.status === "working" || store.compacting?.[s.id]) && <Busy s={s} store={store} items={items} />}
+            {failed && (
+              <div class="did bad" role="alert">
+                <I n="warn" z={15} />
+                <span class="cv-q">The turn failed: {s.detail}</span>
+                {mine?.kind === "you" && (
+                  <Btn s i="turn" on={() => retry(mine.text)}>
+                    Try again
+                  </Btn>
+                )}
+              </div>
+            )}
+          </div>
+        </Known.Provider>
+      </div>
+      {away && (
+        <button
+          type="button"
+          class="cv-down"
+          aria-label="Go to the newest message"
+          title="Go to the newest message"
+          onClick={() => {
+            stick.current = true;
+            box.current?.scrollTo({ top: box.current.scrollHeight, behavior: rows.on || still() ? "auto" : "smooth" });
+          }}
+        >
+          <I n="dn" z={17} />
+        </button>
+      )}
     </div>
   );
 }
+
+const Loading = () => (
+  <div class="cv-load" role="status" aria-label="Reading the conversation">
+    <i />
+    <i />
+    <i />
+  </div>
+);
+
+/** Gone is a link to a session that is not here. */
+export const Gone = ({ loaded }: { loaded: boolean }) =>
+  loaded ? (
+    <div class="cv-gone">
+      <Empty i="chat" t="This session is not here" d="It was removed, or it is on another machine.">
+        <a class="btn p" href="#/new">
+          <I n="plus" z={16} />
+          New session
+        </a>
+      </Empty>
+    </div>
+  ) : (
+    <div class="col">
+      <Loading />
+    </div>
+  );

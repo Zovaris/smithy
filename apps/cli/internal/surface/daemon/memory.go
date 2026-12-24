@@ -146,8 +146,9 @@ func (sv *Server) forgetMemory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"forgotten": id})
 }
 
-// decideMemory is POST /v1/memory/{id}/{approve|reject|pin|unpin}: the user's answer to a
-// proposal, or a pin that puts the memory first in every block.
+// decideMemory is POST /v1/memory/{id}/{approve|reject|pin|unpin|restore|unreject}: the user's
+// answer to a proposal, a pin that puts the memory first in every block, or the undo of a forget
+// or a reject.
 func (sv *Server) decideMemory(w http.ResponseWriter, r *http.Request) {
 	id, ok := memoryID(w, r)
 	if !ok {
@@ -178,8 +179,18 @@ func (sv *Server) decideMemory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"rejected": id})
+	case "restore", "unreject":
+		to := memory.Active
+		if r.PathValue("op") == "unreject" {
+			to = memory.Proposed
+		}
+		if err := m.Restore(id, to); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"restored": id})
 	default:
-		writeJSON(w, 404, map[string]string{"error": "approve, reject, pin or unpin"})
+		writeJSON(w, 404, map[string]string{"error": "approve, reject, pin, unpin, restore or unreject"})
 	}
 }
 

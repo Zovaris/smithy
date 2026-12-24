@@ -1,0 +1,105 @@
+.tk,
+.tk-one {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.tk-up {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 44%;
+}
+.tk-up a {
+  color: var(--t-text-2);
+  max-width: 180px;
+}
+.tk-up a:hover {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tk-up a::after {
+  content: "/";
+  display: inline-block;
+  padding: 0 0 0 9px;
+  color: var(--t-text-3);
+}
+.tk-arch {
+  flex: none;
+}
+.tk-ls {
+  max-height: min(420px, 60dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tk-goal {
+  padding: 2px 10px 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tk-find .srch {
+  flex: 1;
+  height: 34px;
+  margin: 0;
+}
+.tk-find .srch span {
+  font-size: 13px;
+  color: var(--t-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tk-grip {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+  margin-left: -6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.tk-grip::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--t-ember);
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.tk-grip:is(:hover, :focus-visible, :active)::after {
+  opacity: 0.8;
+}
+.tk-grip:focus-visible {
+  outline: none;
+}
+.tk-drop {
+  position: absolute;
+  z-index: 7;
+  top: 8px;
+  bottom: 8px;
+  margin: 0 8px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--t-ember) 12%, var(--glass));
+  box-shadow: inset 0 0 0 2px var(--t-ember);
+}
+@media (max-width: 720px) {
+  .tk-up {
+    max-width: 70%;
+  }
+  .tk-find {
+    padding-left: 0;
+  }
+}

@@ -1,223 +1,234 @@
 ---
-version: alpha
+version: beta
 name: smithy-web
-description: Slab on the web. Browser view of the same workspace as the TUI, on Sephiro's Temper theme.
-# Token names match docs/design/tui.md. Values: steel, from apps/web/src/theme/temper.css (--t-* layer).
+description: The web and desktop app of smithy. Bots and code sessions in one row, one conversation in the middle.
+# Colours: steel, from apps/web/src/theme/temper.css (--t-* layer). Names match docs/design/tui.md where both have one.
 colors:
   light:
-    surface: "#f7f7f6"   # --t-bg
-    raised:  "#efefee"   # --t-side, --t-card #ffffff
-    focus:   "#f0f0ef"   # --t-raised
-    border:  "rgb(23 23 23 / 0.09)"
-    strong:  "#18181a"
-    text:    "#52525a"
-    muted:   "#66666e"
+    ground:  "#f7f7f6"   # --t-bg
+    card:    "#ffffff"   # --t-card
+    raised:  "#f0f0ef"   # --t-raised
+    line:    "rgb(23 23 23 / 0.09)"
+    text:    "#18181a"
+    text-2:  "#52525a"
+    text-3:  "#66666e"
     accent:  "#c2410c"
-    ok:      "#15803d"
-    warn:    "#a16207"
-    err:     "#dc2626"
+    ok:      "#13773a"
+    wait:    "#94590a"
+    fail:    "#c81e1e"
   dark:
-    surface: "#141415"
-    raised:  "#0f0f10"   # card #19191b
-    focus:   "#232325"
-    border:  "rgb(237 237 237 / 0.08)"
-    strong:  "#ededed"
-    text:    "#a1a1a6"
-    muted:   "#8e8e94"
+    ground:  "#141415"
+    card:    "#19191b"
+    raised:  "#232325"
+    line:    "rgb(237 237 237 / 0.08)"
+    text:    "#ededed"
+    text-2:  "#a1a1a6"
+    text-3:  "#8e8e94"
     accent:  "#f2762e"
     ok:      "#4cc38a"
-    warn:    "#e3b341"
-    err:     "#e5484d"
+    wait:    "#e3b341"
+    fail:    "#ee6366"
+  mix: {hover: "6% of text", chosen: "9% of text"}
+  series: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"]   # dark; fixed order
 typography:
-  sans: {fontFamily: "Geist, ui-sans-serif, -apple-system, system-ui", fontSize: 14px, lineHeight: 1.5}
-  mono: {fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo", fontSize: 13px, lineHeight: 1.5}
-rounded: {xs: 0, sm: 0, md: 0, lg: 0, full: 0}
-spacing: {gutter: 16px, indent: 24px, block-gap: 16px, chip-gap: 8px, sidebar: 320px}
-motion: {spring: "bounce 0, ~180ms", reduced: "prefers-reduced-motion or ui.reduce_motion: none"}
-components:
-  tab:            {bg: "{colors.raised}", fg: "{colors.muted}"}
-  tab-hover:      {fg: "{colors.strong}"}
-  tab-active:     {bg: "{colors.accent}", fg: "{colors.surface}", weight: 600}
-  tab-focus:      {outline: "2px {colors.accent}"}
-  tab-disabled:   {fg: "{colors.muted}", opacity: 0.5}
-  input:          {bg: "{colors.focus}", rail: "3px {colors.accent}"}
-  input-disabled: {rail: "{colors.border}"}
-  row-focus:      {bg: "{colors.focus}", rail: "3px {colors.accent}"}
+  sans: {fontFamily: "Geist, system-ui", fontSize: 15px, lineHeight: 1.6}
+  mono: {fontFamily: "Geist Mono, ui-monospace", fontSize: 13px}
+  sizes: {page: 28px, dialog: 17px, group: 15px, body: 15px, control: 14px, second-line: 13px, smallest: 12px}
+rounded: {badge: 7px, button: 10px, row: 12px, capsule: 14px, card: 20px, dialog: 22px, face-tile: "30%"}
+sizes: {page: 960px, chat: 720px, capsule: 40px, capsule-item: 32px, button: 34px, row: 44px, touch: 44px}
+motion: {out: "cubic-bezier(.2,.8,.2,1)", spring: "damping 0.86, as linear()", reduced: "no movement, same states"}
 ---
 
-# smithy web design: Slab
+# smithy web design
 
-## Overview
+This is the design of the new web and desktop app. It lands with the app it describes; until then
+the released app still looks like the previous version of this file (in git history).
 
-The web app (`apps/web/`, Preact; built into `apps/cli/internal/surface/web/dist/app`) shows the same sessions, asks, links
-and settings as the TUI and follows the same rules as [tui.md](tui.md): flat, square, hierarchy from
-tiers, the theme accent for focus/you/active, signals only for state, one status vocabulary.
-Components come from Sephiro (`@zovaris/sephiro`); fixes go to Sephiro by PR, not into `apps/web/`.
+## The idea
 
-## Colors
+A workshop with people in it. Bots and code sessions stand in one row at the top, whoever you talk to
+is in the middle, and everything else comes to you when you ask for it. The interface is quiet so that
+three things stand out: who is there (faces), who needs you (yellow), who works (orange).
 
-Root attributes, one switch each:
-- `data-sephiro-theme="temper"`.
-- `data-accent="<theme>"` = `ui.theme` (frost, plum, moss, dune, dusk, rose, flexoki, tinta; steel sets none), read and
-  saved through the daemon (`/v1/settings/ui.theme`, `apps/web/src/lib/theme.ts`), so web and TUI match.
-- `data-mode="light|dark"`, else `prefers-color-scheme`.
+Rules that decide the rest:
 
-`temper.css` maps `--t-*` (smithy roles) onto `--sph-*` (Sephiro tokens). Components read only
-`--sph-*`. Each non-steel palette is its own `theme/accents/<name>.css`, loaded when picked. Theme blocks copy hex from `apps/cli/internal/surface/tui/kit/theme.go`; change both in one PR.
-
-| tui.md token | `--t-*` | `--sph-*` |
-|---|---|---|
-| surface | `--t-bg` | `--sph-bg` |
-| raised | `--t-side`, `--t-card` | `--sph-surface` |
-| focus | `--t-raised` | `--sph-raised` |
-| overlay | (raised + mix) | `--sph-surface-elevated` |
-| border | `--t-line` | `--sph-border` |
-| strong / text / muted | `--t-text` / `--t-text-2` / `--t-text-3` | `--sph-text` / `--sph-text-muted` |
-| accent | `--t-ember` | `--sph-accent`, `--sph-focus` |
-| ok / warn / err | `--t-ok` / `--t-wait` / `--t-fail` | `--sph-success` / `--sph-warning` / `--sph-danger` |
-| info | missing: add `--t-info` | missing |
-
-Known gaps: steel's web base is a graphite neutral, not TUI steel; no info token yet. Text on an
-accent fill uses `--sph-on-accent`. Text tiers clear 4.5:1 and the accent and signals 3:1 on every surface tier, in every theme and mode; `apps/web/src/contrast.test.ts` holds them there.
-
-## Typography
-
-Geist and Geist Mono. Transcript, tool rows, shell and chips in mono; settings and dialogs in sans.
-Weight 600 for titles, user text and the active tab. Sentence case, no uppercase or tracking.
+1. **The conversation is the centre.** No sidebar takes its place. Panels open beside it, never over it,
+   and only when there is room.
+2. **Same thing, same shape.** A list looks like a list on every page. If a page needs something new, it
+   goes to Components first and every page can use it.
+3. **Nothing is only on hover.** What a pointer shows, a tap or the keyboard shows too.
+4. **No harness is special.** Its name, mark, models and limits come from data. No screen asks "is this Claude".
+5. **Say what is true.** No invented numbers, no "thinking about your idea". If something is not known, leave it out.
 
 ## Layout
 
-Same structure as the TUI. Sidebar (320px) from 1024px wide; below it the sidebar moves behind a
-header button. 16px gutter on phones, no horizontal scroll, `100dvh` for full height.
+| Piece | Rule |
+|---|---|
+| Top bar | Two capsules of the same height (40px, items of 32px) at the ends and the row of faces in the middle. Capsules, faces and the window buttons share one centre line. On the desktop app the left capsule starts after the window buttons |
+| Left capsule | Logo (home) and the project or machine, with a dot: green connected, red not |
+| Right capsule | Subscription limits as rings, what waits for you, search, everything else |
+| Row of faces | Bots, a line, then code sessions. Those who need you first, then who works, then the last used. As many as fit; the rest are under "+N". It never scrolls sideways on a computer |
+| Page | One width, 960px, and the title always at the same height and left edge. Home and chat are 720px. Settings moves right to leave room for its list |
+| Beside the chat | A narrow rail of icons with names on the right; one opens the panel. Under 1000px it is a sheet from the bottom |
 
-Desktop:
-```
-+------------------------------------------------------------------+------------------+
-| [◆ smithy] v0.26 · skills                    tend ▪  ⠹ working   | fix the flaky    |
-| [main] [⠹ fix-ci] [? review] [+]                                 |                  |
-|                                                                  | Context          |
-| ▌ fix the flaky test in tests/run.sh                      14:01  | ██████▒▒▒▒  46%  |
-|   builder  sonnet · high                                         | Spend            |
-|    ▪ Read  tests/run.sh                              ✓ 53 lines  | today     $0.84  |
-|   [$] bash tests/run.sh                          exit 0 · 1.8s   | Links            |
-|                                                                  | ▪ #276 fix ...   |
-| ▌ Questions: Keep the retry or remove it?  (1 / 2 / your own)    |   ci ⠹ 4/6       |
-| ▌ ›                                                              | Queue 1 rerun    |
-|   [builder] [sonnet] [effort high] [2 queued]          12.4k tok |                  |
-+------------------------------------------------------------------+------------------+
-```
-Phone: header, tab chips scroll sideways, transcript, ask panel and input docked to the bottom.
+Going home to a chat, the composer travels to its new place and keeps the text and the caret. Going
+back half way turns it around. A page never waits for an animation: the new one is there and the old
+one fades over it in 110ms.
 
-Panel toggles are a mirrored pair at the outer ends of the header: the left one (far left, `⌥[`)
-shows or hides the sidebar from 1024px, the right one (far right, the same icon flipped, `⌥]`)
-docks or folds the side panel from 1280px; both are in the ⌘K palette under Layout and kept per
-browser (`smithy.side`, `smithy.rail`). Under 1280px the side panel opens as a sheet from the header.
+## Boxes and rows
 
-Side panel in a session, top down: `Sessions` (the parent `↑`, this session on a rail, each
-sub-session `└`; hidden without family), `Context` (one accent bar of the window, `used of window`
-with the share, cache, spent; `details` opens `/context`), `Branch` (uncommitted `+a −r · N files`,
-the branch's PR with its check mark, `your open PRs` up to three then `+N more`; only failing checks
-take colour; a PR row opens the PR), then the diff, decisions, links (minus the branch PR), agents,
-tend and cost. Composer, panel and `/context` read one context source: the last measured turn (or a
-later estimate after a compaction) from the stream, the window from `GET /v1/sessions/{id}/context`.
-The composer shows `12% ctx · cache 85%` right of the chips in muted mono; unknown parts are left
-out. `/context` is a dialog: `used of window` and the share, a one-hue bar of the window where only
-the largest category is accent (the others two muted shades, free space the focus tier), then
-Model, Cache hit and one row per category with tokens and % of the window; empty rows hide.
-Left sidebar, compact (the default): a 48px icon rail with the brand mark and the pages (Decisions …
-Schedules; each a 36px icon with a tooltip `Board (⌥4)`, an aria-label and the Decisions count as a
-corner badge), beside a panel with New session and the sessions, one line each (title, status mark,
-age), grouped Running then Recent when something runs; only the list scrolls, the footer (live,
-sidebar mode, `⌘K`, theme) stays pinned. Full: brand, New session, the pages with labels, then the
-same list with two-line rows. The mode is in Settings → Appearance and the ⌘K palette (Layout), kept per browser
-(`smithy.sidebar`).
-The left list hides archived sessions; `Archived N` switches to them; each row's archive icon
-button (22px, tooltip `Archive`, aria-label `Archive <title>`, raised background on hover) shows on
-hover or keyboard focus, in compact rows in place of the age, always on touch; archiving shows an
-`Archived` toast with Undo for 5s. Toasts are Sephiro's ToastViewport, bottom-right, stacked (three
-visible), 112px up so they never cover the composer or its send button. The new-session page lists five recent sessions by
-last activity, this project's first, others with their project name.
+Every list is a **Box**: a title (15px, 600) above a card (20px corners, one hairline around), with a
+short fact or one action at the right of the title.
 
-Pages that are a list (Bots, Decisions, Sessions, Projects, Plans, Automations, Memory) are `.page.narrow`: one 820px
-column in the middle, and the page head lines up with it, so a row's name and its value stay close. Stats, Usage and
-the Board use the full width.
+- A row is a picture, a name with one line under it, and its values at the right. Rows are divided by a
+  hairline, never by a gap or a second card.
+- Values sit in columns with a fixed width, so numbers, states and ages line up from row to row. The
+  menu is always last and ends on the same line in every row.
+- In a panel the same thing is a **Group**: smaller title in grey, card without a hairline.
+- Up to three totals go in tiles over the list. More than three is a page of its own (Stats).
+- Activity is **small squares**: hours in Stats, the last 14 runs in Automations, tasks in Bench, the
+  steps of a task on the Board. Grey is normal, red is a failure, empty is nothing.
+- A page with nothing says what will be there and offers the first step.
 
-Content width: one token, `--w-content` (1280px), for the conversation, composer, new session and
-every page (Decisions, Agents, Board, Bench, Settings, Workflows, Schedules), centred with 16px
-gutters. In the chat, prose and your own messages stop at 76ch so lines stay readable; code blocks,
-tool rows and diffs use the full width. The Board's columns (Sephiro TaskBoard, at least 240px
-each) scroll sideways when they do not fit.
+## Decisions
 
-## Elevation & Depth
+The most important piece: a bot or a session cannot go on without you.
 
-Tiers, not shadows. Dialogs: raised body, full-width accent title bar, a 4px offset shade in the
-darkest ramp step right and below, and a dimmed backdrop. `--sph-shadow-popover` stays for popovers
-only. No `backdrop-filter`.
+- It says **who** asks (face, with the kind of question on its corner), **what**, the **facts** you need
+  to decide, and the answers. The main answer is first in a card and last in a row, always filled.
+- An answer is a verb with its icon: Merge, Commit, Not yet. For options with text, each is a card with
+  6px between them, the recommended one says so, and one button sends the choice.
+- In a chat it is docked on the composer. On the home and in Decisions it is a row, answered there. In
+  full screen it is large.
+- "Later" keeps it. A question you skip can always be brought back. Text you type never answers by accident.
 
-## Shapes
+## Notices
 
-All radii 0. The rail is a 3px accent inline-start bar on the user message, the input and the focused
-row; it marks a state (you, focus), so it is not decoration.
+Our own, no library. They come from the tile of whoever sends them, at the top, over the content.
 
-## Motion
+- They pile: the newest in front, two more show their edge behind (11px lower and 5% smaller each).
+- Pointing at the pile, a tap or the keyboard opens it as a list and stops every clock.
+- A flick up or to a side sends one away. When one leaves, the next moves up at the same time.
+- 5 seconds each; one that is in progress stays, and turns into its result in place.
+- What can be undone is done at once, with Undo in the notice. Only what cannot be undone asks first.
 
-Dialog open/close and value changes use a spring with no bounce, ~180ms, opacity and transform only;
-never `transition: all`. Spinner is the braille set at 80ms (CSS `content` frames, 1em, line-height 1). `prefers-reduced-motion` or
-`ui.reduce_motion`: no motion, a still spinner frame plus the word "working". Motion never delays input.
+## Not connected
 
-Loading: every view that is still reading shows one loader: a 16px square in the working colour,
-centered, blinking like a working mark, only after 300ms so a fast load shows nothing (under reduced
-motion it stays still). It sits in the main column, so it arrives with the view transition. An error replaces it with text.
+The colour leaves: background, faces and forge go grey, the dot turns red, and it says so inside the
+composer, with a sleeping smithy, the seconds until it tries again and "Try now". You can keep writing;
+only sending waits. When it is back the colour returns and a notice says it.
 
-Navigation reads wouter's hash location (`useHashLocation`; routes `#/new`, `#/s/<id>`, `#/<page>`).
-Only page-to-page navigation (Board → Bench, New session → Settings) runs inside
-`document.startViewTransition`, and only the main column (`view-transition-name: main`) takes part:
-it fades out in 90ms and in over 140ms after a 60ms delay, ease-out, no movement. Opening or
-switching a session never uses a view transition: it is instant, and only the message list fades in
-over 100ms. The root (sidebar, rail, header) does not animate and the sidebar is
-`view-transition-name: none`, so its highlight switches at once. No support or reduced motion: the
-view swaps at once. Back/forward too.
+## Movement
 
-## Voice & Content
+| What | How |
+|---|---|
+| A choice (tabs, segments, lists of sections, the row of faces) | One mark behind the chosen item that slides to the next. It never blinks off and on |
+| The pointer over a list or a group of buttons | One mark for the group, that follows the pointer from item to item |
+| Menus | Grow from the button that opens them (340ms in, 120ms out). Arrows turn |
+| Windows, search, review | Leave the way they came, faster than they came (130 to 180ms) |
+| Sections that open | With their height |
+| A row that goes or arrives | Folds or opens its room, and the ones below follow |
+| Tabs with content | The content comes from the side of the new tab |
 
-English, terse, same strings as the TUI: `done:`, `exit 0 · 1.8s`, `ci ✓ · 1 review`,
-`→ Asked 1 question`, "earlier runs, agent not recorded". No em dashes in UI copy.
+- Only `transform` and `opacity`, except a height that folds. Always from where it is now, so a second
+  click turns it around.
+- A list that is filtered or typed into does not animate. Neither does anything done with the keyboard
+  many times in a row.
+- With reduced motion (system or `ui.reduce_motion`) nothing moves and every state still shows.
+- CSS and the Web Animations API are enough. Do not add an animation library.
 
-## Components
+## Faces
 
-Status vocabulary as in tui.md: square mark, `ci ✓` / `ci ✗` / `ci ⠹ 4/6`, warn `?` chip, spinner. No
-circles. Every mark has text or an `aria-label`; live updates use a polite live region.
+A bot is a drawn face: 30 shapes, 30 pairs of colours, 15 hairs, 15 eyes, 15 mouths and 5 extras. Its
+name chooses one that no other bot has, and you can change it. The 8 older `face:` names stay valid.
 
-| Surface | Sephiro | States |
-|---|---|---|
-| Settings (`/config`) | `SettingsList`, `Select`, `Toggle`, `SegmentedControl`, `Slider` | one 720px column in the middle of the sheet; the head reads `Settings / <section>`; a group opens with a 12px label and a hairline; a row is its name over one line of help on the left and its control on the right edge (56px at least); edited `•` accent with Reset in a fixed slot left of the control; themes are 32px chips (page, text, accent swatch); the switch is square; Visibility is a row of dots |
-| Home (new session) | `Menu`, `Popover`, `IconButton` | one 820px column in the middle of the view: a card with "To" (a coding session, the last three bots used, the others in a menu) over the composer and its quiet pickers; under it Waiting on you (three rows, answered there when the choice is between two short options) and Recent (five rows, with the face or mark of who works); Start from a skill only before the first session. A browser has no background; in the desktop app a painting is named in the bottom-left corner (artist, title, year) beside a button that shows another, and the lists get a ground of their own |
-| Bots | `Drawer`, `Input` | the sidebar lists five, over the sessions: the ones that need you, then the ones that work, then the last used; the rest are on `#/bots`, with a search from nine on. A bot opens in your conversation with it; the side panel starts with a tab of its name (routines, other conversations, where it answers, how it works). With no conversation yet, or for a new topic, the page is its face, the composer and those same sections |
-| Palette | `CommandPalette` | open, item focus = focus bg + rail |
-| Usage, doctor, ask | `Dialog` | open, closing; check rows ok / warn / failed |
-| Batch, queue | `TaskBoard` | running spinner, waiting `?`, done, failed |
-| Period and view switch | `SegmentedControl` | active = accent fill, on-accent text |
-| Lifetime usage (Usage page) | `Stat`, `MetricTable`; the heatmap is local (`features/lifetime`), a chunk loaded when the page opens | tiles 6/3/2 to a row by container width; heatmap one tab stop, arrows move day (up/down) and week (left/right), hover or focus selects, the day line under the grid is a polite live region and each cell's `title`/`aria-label`; levels are quarters of active days in `--t-ember` mixed into `--t-card` at 32/55/78/100 %, empty 9 % text; weeks shown = what fits (8-53); the 7-day table drops Input and Cache read under 30 weeks of width |
-| Tabs, chips, rail, panels, charts | local `apps/web/src/components` (`rail`, `panel`, `decision`, `charts`, `links`) | default, hover, focus-visible (2px accent ring), active, disabled, running, failed |
+- A face moves for a reason: it blinks now and then, looks at you when you point at it, breathes while it
+  works, closes its eyes when it is off. Not all at once, and never flickering.
+- A session has the mark of its harness on a tile, never a face. That is how you tell them apart.
+- No animals, no hearts, no emojis.
 
-Every interactive element is a `<button>` or `<a>`, with hover, focus-visible, active and disabled.
-Data views have loading, empty and error states.
+## Backgrounds
 
-## Do's and Don'ts
+Home has one of four: Glow (from the colours of the bot you talk to), Painting, Lines, or none. The
+centre stays clean so text reads. In a chat, the forge burns at both sides only while someone works, never behind the text; it can be put
+out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second,
+stop when the window is hidden, and stay still with reduced motion.
+
+The ground colour comes from the theme token in both modes. Check each background in light too.
+
+## Colour
+
+- Colours only from tokens. `temper.css` keeps the same values as `theme.go`; change both in one PR. The
+  themes of `ui.theme` (frost, plum, moss, dune, dusk, rose, flexoki, tinta) change the accent layer.
+- Yellow is "needs you", orange is "working", red is "failed", green is "done" or "on". They are not
+  used for anything else, and each has a word or an icon with it.
+- The filled button is the text colour on the ground colour, one per group. Orange is for sending.
+- Charts use the series in its fixed order. An agent keeps its colour on every page.
+- Text clears 4.5:1 and signals 3:1 on every surface, in every theme and mode (`contrast.test.ts`).
+
+## Icons
+
+- [Lucide](https://lucide.dev) (ISC) for every icon: 24px grid, 1.75 stroke, round ends. Do not draw one.
+  If it is missing there, choose another idea. Only the ones in use go in the build.
+- Other products (Gmail, Linear, GitHub) use their mark from [Simple Icons](https://simpleicons.org)
+  (CC0), in one colour on their tile. No mark there (Slack): a neutral Lucide icon.
+- Harnesses: see Agent marks.
+- An icon alone sits at the exact centre of its button; with words, both share the centre line and the
+  room is the same at both ends. This is measured, not judged by eye (see Verification).
+- An icon alone has a label and a title. Buttons that answer or start something have icon and word.
+
+## Words
+
+English, plain and short, sentence case. The useful fact first. No exclamation marks, no em dashes, no
+emojis, nothing about the machine's feelings. A button is a verb. An error says what happened and what
+to do. The person's own text and the bot's answers keep their language.
+
+## Phone
+
+- The capsules lose their surface, and Home, Code, Decisions and Bots are tabs at the bottom.
+- 44px for anything you touch, 16px in any field, `100dvh`, and room for the notch.
+- Columns that do not fit leave, in this order: activity squares, lines changed, pull request. Name, state and
+  menu always stay on one line. No page scrolls sideways.
+- The panel, the review and the menus come from the bottom.
+
+## Pages
+
+| Page | What it is for |
+|---|---|
+| Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
+| Decisions, Sessions, Bots, Projects | One list each, with search |
+| Board | What is being worked on now, large and first. Next, in order, and done under it |
+| Plans | The tickets of a plan and which can start |
+| Automations | Today as a line of time, then routines with their last runs, then what bots wait for |
+| Memory | What was learned and waits for your yes, then what is kept, by project |
+| Agents, Skills, Tools, Apps | What smithy can use, who uses it, how much, and a switch |
+| Stats, Usage | What was done, and what is left of each subscription |
+| Bench | The same 20 tasks with your skills and without them, to know if they are worth their tokens |
+| Settings | One list of sections; a row is a name, one line of help and its control |
+| Components | Every piece on one page. Start here to build a screen |
+
+## Do and don't
 
 | Do | Don't |
 |---|---|
-| Colours only from `--sph-*`; add a token first | Hex literals in components |
-| Keep `temper.css` equal to `theme.go` | Drift a palette on one surface |
-| Depth from tiers, focus from accent | Radius, decorative shadows, gradients |
-| Square marks and text badges | Circle status dots |
-| Fix Sephiro upstream | Fork a Sephiro component in `apps/web/` |
-| Motion behind the reduced-motion check | Motion that blocks input |
+| Use a Box for a list | Invent a card for one page |
+| Move one mark | Fade two backgrounds |
+| Put the fact in the row | Hide it in a tooltip |
+| One filled button per group | Two that compete |
+| Leave 6px or more between options | Let options touch |
+| Name a class for its component | Reuse a class name for a thumbnail and the real thing |
 
 ## Verification
 
-`bun` checks in `apps/web/`, then Playwright screenshots at 390px and 1280px, in steel and one other theme,
-light and dark. If this doc and the screenshots disagree, update the doc.
+`bun` checks in `apps/web/`, then a browser at 390, 1024, 1280, 1440 and 1920px, light and dark:
+
+- every icon within 0.75px of the centre of its button, on every page;
+- no text covered or cut, no sideways scroll, titles at the same height;
+- each face stays the same drawing while it works;
+- turning back half way through a change lands in the right place, with the draft kept;
+- the first load stays inside its budget: backgrounds, faces' editor and pages load when needed.
+
+If this file and the screenshots disagree, fix one of them in the same PR.
 
 ## Logo
 

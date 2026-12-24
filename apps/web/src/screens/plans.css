@@ -1,256 +1,75 @@
-.pl .tone-ok {
-  color: var(--t-ok-text);
-}
-.pl .tone-warn {
-  color: var(--t-wait-text);
-}
-.pl .tone-err {
-  color: var(--t-fail-text);
-}
-.pl .tone-muted {
-  color: var(--t-text-2);
-}
-.pl-crumbs {
+/* The kit draws .plans for buttons; a plan here is a link, so it can be opened in a new tab. */
+.pl-list > a {
+  background: var(--t-card);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  padding: 18px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--t-text-2);
-  margin-bottom: 8px;
-}
-.pl-crumbs a {
-  color: var(--t-text-2);
-  text-decoration: underline;
-  text-decoration-color: var(--t-line-strong);
-  text-underline-offset: 3px;
-}
-.pl-crumbs a:hover {
-  color: var(--t-text);
-}
-.pl-sep {
-  margin-right: 6px;
-  color: var(--t-text-3);
-}
-.pl a {
-  text-underline-offset: 2px;
-}
-.pl-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px -8px;
-}
-.pl-top .pl-crumbs {
-  margin: 0;
-}
-.pl-back {
-  color: var(--t-text-2);
-}
-/* The list: one ledger row per plan, the columns shared with the label row above them. */
-.pl-row {
-  display: grid;
-  grid-template-columns: minmax(160px, 1.2fr) minmax(0, 1fr) 150px minmax(0, 1.2fr) 72px;
-  gap: 0 16px;
-}
-.pl-row > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lg-r.pl-row {
-  display: grid;
-}
-.pl-c4 {
-  display: flex;
-  gap: 12px;
-}
-.pl-c5 {
-  text-align: right;
-}
-.pl-st {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.pl-prog {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-  color: var(--t-text-2);
-}
-/* A plan: the name and its progress in the head, tasks beside the spec. */
-.pl-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.pl-head .pl-sep {
-  margin: 0 2px 0 0;
-  font-size: 14px;
-}
-.pl-head b {
-  margin-right: 4px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--t-text);
-}
-.pl-spec {
-  display: inline-flex;
-  align-items: center;
-  height: var(--control-h);
-  padding: 0 8px;
-  border-radius: var(--radius);
-  color: var(--t-text-2);
-  text-decoration: none;
-}
-.pl-spec:hover {
-  background: var(--t-hover);
-  color: var(--t-text);
-}
-.page.pl-plan {
-  padding-block: 0;
-}
-.pl-split {
-  display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-  flex: 1;
-  margin-inline: -24px;
-}
-.pl-split > * {
-  min-width: 0;
-  padding: 16px 24px 48px;
-}
-.pl-split > * + * {
-  border-left: 1px solid var(--t-line);
-  padding-left: 40px;
-}
-.pl-trow .t {
-  line-height: 1.45;
-}
-.pl-trow .t a {
+  flex-direction: column;
+  gap: 14px;
   color: var(--t-text);
   text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background-color 0.14s;
 }
-.pl-trow .t a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.pl-list > a:hover {
+  background: var(--t-raised);
 }
-.pl-trow .c {
-  font-size: 12px;
-  color: var(--t-text-2);
+.pl-list .tx b {
+  font-weight: 600;
+  font-size: 16px;
 }
-.pl-trow .lg-chip {
-  position: relative;
-  z-index: 1;
+.segs .pl-stop {
+  background: var(--t-fail-text);
 }
-.pl-trow .lg-chip a {
-  color: inherit;
-  text-decoration: none;
+.pl-steps {
+  padding: 0 10px;
 }
-.pl-trow:hover {
-  background: var(--t-hover);
-}
-.pl-gap {
-  margin-top: 22px;
-}
-.pl-none {
-  margin: 8px 0;
-  font-size: 12px;
-  color: var(--t-text-2);
+.pl-bar {
+  margin-top: 20px;
 }
 .pl-doc {
-  max-width: 68ch;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+/* Md's headings are sized for a chat; a document reads larger. */
+.pl-doc .md .md-h1 {
+  font-size: 17px;
+}
+.pl-doc .md .md-h2 {
+  font-size: 16px;
+}
+.pl-doc .md .md-h3,
+.pl-doc .md .md-h4 {
   font-size: 14px;
-  line-height: 1.65;
-}
-.pl-file-page .pl-doc {
-  padding-top: 8px;
-}
-.pl-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .pl-fields {
   margin: 0;
   display: grid;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 14px;
 }
-.pl-fields div {
+.pl-fields > div {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: minmax(90px, 160px) minmax(0, 1fr);
   gap: 12px;
-  align-items: center;
-  min-height: var(--control-h);
-  border-bottom: 1px solid var(--t-line);
 }
 .pl-fields dt {
-  color: var(--t-text-2);
+  color: var(--t-text-3);
 }
 .pl-fields dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.notitle .pl-row {
-  grid-template-columns: minmax(200px, 1.6fr) 150px minmax(0, 1.2fr) 72px;
+.pl-fields .pl-ok {
+  color: var(--t-ok-text);
 }
-.notitle .pl-c2 {
-  display: none;
+.pl-fields .pl-warn {
+  color: var(--t-ember-ink, var(--t-ember));
 }
-@media (max-width: 719px) {
-  .pl-row,
-  .notitle .pl-row {
-    grid-template-columns: minmax(0, 1fr) 120px;
-  }
-  .pl-row > :is(.pl-c2, .pl-c4, .pl-c5) {
-    display: none;
-  }
-  .pl-split {
-    grid-template-columns: minmax(0, 1fr);
-    margin-inline: -16px;
-  }
-  .pl-split > * {
-    padding-inline: 16px;
-  }
-  .pl-split > * + * {
-    border-left: 0;
-    border-top: 1px solid var(--t-line);
-  }
-  .pl-fields div {
-    grid-template-columns: 96px 1fr;
-  }
+.pl-fields .pl-err {
+  color: var(--t-fail-text);
 }
-.lg-h.pl-row {
-  padding-inline: 8px;
-  margin: -8px -8px 0;
-}
-.pl-name .pl-c1 {
-  font-weight: 500;
-}
-/* The plans list uses the Sessions list's rows: 52px, 13px names in 500, 12px detail. */
-.pl-list .lg-r.pl-row {
-  min-height: 52px;
-  padding-inline: 16px;
-  margin-inline: -16px;
-  font-size: 13px;
-}
-.pl-list .lg-r.pl-row + .lg-r.pl-row::before {
-  left: 16px;
-  right: 16px;
-}
-.pl-list .lg-r.pl-row .c {
-  font-size: 12px;
-}
-.pl-list .lg-h.pl-row {
-  padding-inline: 0;
-  margin-inline: 0;
-}
-.page.pl-plan {
-  min-height: 100%;
-}
-.pl-plan .pl-split {
-  align-self: stretch;
+.pl-fields .pl-muted {
+  color: var(--t-text-3);
 }

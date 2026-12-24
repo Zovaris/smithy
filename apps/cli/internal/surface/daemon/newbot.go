@@ -185,7 +185,12 @@ func (sv *Server) createBot(ctx context.Context, m api.NewBot, by string) string
 	if m.Channel == "" && m.New == "" {
 		return said + ". It has no channel: talk with it under Bots in the web app, or give it one in Settings."
 	}
-	where, note, err := sv.placeBot(ctx, m, b.About, by)
+	return sv.giveChannel(ctx, said, m, b.About, by)
+}
+
+// giveChannel gives the bot of m its channel and says after said how that went.
+func (sv *Server) giveChannel(ctx context.Context, said string, m api.NewBot, about, by string) string {
+	where, note, err := sv.placeBot(ctx, m, about, by)
 	if err != nil {
 		return said + ", but without a channel: " + line1(err.Error(), 400) + ". Once that is fixed, give it one in Settings."
 	}

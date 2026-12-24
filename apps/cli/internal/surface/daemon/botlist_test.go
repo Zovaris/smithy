@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 )
 
 func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
@@ -76,6 +77,13 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	}
 	if l, code, _ := call("PUT", "/v1/bots/placed", where(api.BotEdit{Channel: "talk"})); code != 200 || !strings.HasPrefix(l.Said, "The bot placed is ready and answers in talk on Discord.") || channelNamed(t, "talk").As != "placed" {
 		t.Errorf("%d %q", code, l.Said)
+	}
+	if err := connect.Give(channelNamed(t, "talk").Key(), ""); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(api.BotEdit{Text: "Hello.", Was: "Hi.\n", Channel: "talk"})
+	if l, code, _ := call("PUT", "/v1/bots/placed", string(b)); code != 200 || !strings.HasPrefix(l.Said, "The bot placed is saved and answers in talk on Discord.") || channelNamed(t, "talk").As != "placed" {
+		t.Errorf("a channel for a bot there is: %d %q", code, l.Said)
 	}
 	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 {
 		t.Errorf("delete: %d", code)

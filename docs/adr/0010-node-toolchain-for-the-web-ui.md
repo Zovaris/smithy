@@ -43,3 +43,10 @@ The Bots page draws each bot's face with `@winkfold/avatars` (MIT, exact version
 own), in its bloom style. The face is made in the browser with the package's string renderer; its hosted API
 is not used, so no name leaves the machine. It loads after the first paint, with the sidebar's list of bots, in a chunk of its own, and the first
 load does not grow by it.
+
+## Amendment (2026-12-24): one kit, and faces of our own
+
+The web app draws every control itself, from `apps/web/src/kit`, and no longer depends on `@zovaris/sephiro`.
+The faces are drawn there too: some parts come from Bloom of `@winkfold/avatars` (MIT, credited in the README),
+the rest are smithy's, so the package is not a dependency either. Icons come from Lucide and Simple Icons, copied
+at build time by a script. The design is in [web.md](../design/web.md).

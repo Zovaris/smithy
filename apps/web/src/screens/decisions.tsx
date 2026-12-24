@@ -1,69 +1,144 @@
-import { PageHead } from "../components/pagehead";
-import { SectionHeader } from "@zovaris/sephiro/section-header";
-import "@zovaris/sephiro/css/section-header.css";
-import { useLive } from "../lib/live";
-import { open } from "../lib/store";
-import AskPanel from "../components/askpanel";
+// Everything that waits on you, by project, answered in place; then the keys something asks for, and what
+// was answered lately (#/decisions).
+import { useState } from "preact/hooks";
 import { Loading } from "../components/loading";
-import { Scope, useScope } from "../components/scope";
 import { label, split } from "../components/ui";
+import AskPanel from "../features/chat/ask";
+import { DecisionRow, kindIcon, short } from "../kit/decision";
+import { Box, Btn, Empty, Fold, I, Page, Row, Seg } from "../kit/kit";
+import { option } from "../lib/askview";
+import { useLive } from "../lib/live";
+import { byProject, current, decisionHere, scopeAll, setScopeAll } from "../lib/scope";
+import { ageShort } from "../lib/sesslist";
+import { ago, type Dec, open, type Sess } from "../lib/store";
 import "./decisions.css";
-import { current, decisionHere } from "../lib/scope";
 
-// Decisions lists every question waiting on you across sessions, then the ones answered lately.
+const LATELY = 10;
+const secret = (d: Dec) => d.id.startsWith("secret:");
+
 export default function Decisions() {
-  const l = useLive();
-  const [all, setAll] = useScope();
+  const { store, synced } = useLive();
+  const [all, set] = useState(scopeAll);
+  const setAll = (v: boolean) => (setScopeAll(v), set(v));
   const cur = current();
-  const every = open(l.store);
-  const waiting = all || !cur ? every : every.filter((d) => decisionHere(cur, l.store.sessions, d.session));
-  const others = every.filter((d) => !waiting.includes(d));
-  const done = l.store.decisions
+  const every = open(store).sort((a, b) => b.asked.localeCompare(a.asked));
+  const here = every.filter((d) => decisionHere(cur, store.sessions, d.session));
+  const shown = all || !cur ? every : here;
+  const keys = shown.filter(secret);
+  const groups = byProject(
+    shown.filter((d) => !secret(d)),
+    store.sessions,
+    cur,
+  );
+  const done = store.decisions
     .filter((d) => d.answer != null)
-    .slice(-10)
+    .slice(-LATELY)
     .reverse();
+  const away = every.length - shown.length;
   return (
-    <section class="page narrow dec-page" aria-label="Decisions">
-      <PageHead
-        title="Decisions"
-        sub={
-          <>
-            {waiting.length
-              ? `${waiting.length} waiting on you. Any client can answer; the first answer counts.`
-              : "Nothing waits on you" + (others.length ? " in this project." : ".")}
-          </>
-        }
-      >
-        <Scope all={all} onChange={setAll} />
-      </PageHead>
-      {!l.synced && !waiting.length && <Loading page={false} label="Reading the decisions" />}
-      {waiting.map((d) => (
-        <AskPanel d={d} solo />
-      ))}
-      {!!others.length && (
-        <section class="dec-more" aria-label="In other projects">
-          <SectionHeader as="h3" title="In other projects" />
-          {others.map((d) => (
-            <AskPanel d={d} solo />
+    <Page
+      t="Decisions"
+      tools={
+        cur && (
+          <Seg
+            v={all ? "All projects" : "This project"}
+            of={["This project", "All projects"]}
+            set={(v) => setAll(v === "All projects")}
+          />
+        )
+      }
+    >
+      {!synced && !shown.length ? (
+        <Loading page={false} label="Reading the decisions" />
+      ) : (
+        !shown.length && (
+          <Empty
+            n="smithy"
+            t={away ? "Nothing waits on you in this project" : "Nothing waits on you"}
+            d="When a bot or a session needs you, the question shows here and in your chat app."
+          >
+            {away > 0 && (
+              <Btn i="inbox" on={() => setAll(true)}>
+                See {away} in other projects
+              </Btn>
+            )}
+          </Empty>
+        )
+      )}
+      {groups.map(([p, l]) => (
+        <Box
+          key={p}
+          t={p || (groups.length > 1 ? "Bots and tasks" : "Waiting on you")}
+          r={<span class="t3">{l.length}</span>}
+        >
+          {l.map((d) => (
+            <Ask key={d.id} d={d} sessions={store.sessions} />
           ))}
-        </section>
+        </Box>
+      ))}
+      {keys.length > 0 && (
+        <Box t="Stored keys" r={<span class="t3">Something wants to use one</span>}>
+          {keys.map((d) => (
+            <div key={d.id} class="decs-key">
+              <DecisionRow d={d} sessions={store.sessions} />
+              <p class="decs-how">
+                A browser can only deny it. To approve, answer in smithy on the machine that asks or in a chat app
+                connected there, or run <code>smithy proxy approve {d.id.slice(7)}</code>.
+              </p>
+            </div>
+          ))}
+        </Box>
       )}
-      {!!done.length && (
-        <div>
-          <SectionHeader as="h3" title="Answered" />
-          <ul class="dec-done">
-            {done.map((d) => (
-              <li>
-                <span class="q">{split(d.question).title}</span>
-                <span class="a">{label(d.answer!)}</span>
-                <span class="m">
-                  {[l.store.sessions[d.session]?.title, d.by && "by " + d.by].filter(Boolean).join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {shown.length > 0 && away > 0 && (
+        <p class="decs-away">
+          <Btn k="g" i="inbox" on={() => setAll(true)}>
+            {away} more in other projects
+          </Btn>
+        </p>
       )}
-    </section>
+      {done.length > 0 && (
+        <Box t="Answered">
+          {done.map((d) => (
+            <Done key={d.id} d={d} s={store.sessions[d.session]} />
+          ))}
+        </Box>
+      )}
+    </Page>
+  );
+}
+
+// Ask is one question: on its line when its answers are short, else opened under it.
+function Ask({ d, sessions }: { d: Dec; sessions: Record<string, Sess> }) {
+  const [show, setShow] = useState(false);
+  if (short(d)) return <DecisionRow d={d} sessions={sessions} />;
+  return (
+    <div class="decs-ask">
+      <DecisionRow d={d} sessions={sessions} open={show} onOpen={() => setShow(!show)} />
+      <Fold open={show}>
+        <AskPanel d={d} solo later={() => setShow(false)} />
+      </Fold>
+    </div>
+  );
+}
+
+function Done({ d, s }: { d: Dec; s?: Sess }) {
+  const by = d.by && !/^(web|local)$/.test(d.by) ? " by " + d.by : "";
+  const said = option(label(d.answer!)).label;
+  return (
+    <Row
+      lead={
+        <span class="ic s">
+          <I n={kindIcon(d)} z={16} />
+        </span>
+      }
+      t={split(d.question).title.split("\n")[0]}
+      d={[s?.bot || s?.title, (said ? `${said}, answered` : "Skipped") + by].filter(Boolean).join(" · ")}
+      href={s && "#/s/" + encodeURIComponent(s.id)}
+      right={
+        <span class="t3" title={ago(d.asked)}>
+          {ageShort(d.asked)}
+        </span>
+      }
+    />
   );
 }

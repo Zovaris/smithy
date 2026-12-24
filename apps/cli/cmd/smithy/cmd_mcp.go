@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"sync"
 	"time"
@@ -87,9 +88,12 @@ func registerMcp() {
 			return a, nil
 		}}
 	}
-	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly --external=", func(args []string) int {
+	register("mcp", harnessSummary["mcp"], mcpUsage, "--readonly --external= --apps", func(args []string) int {
 		if len(args) == 2 && args[0] == "--external" {
 			return runExternalMCP(args[1])
+		}
+		if len(args) == 1 && args[0] == "--apps" {
+			return runApps()
 		}
 		ro := len(args) == 1 && args[0] == "--readonly"
 		if len(args) > 0 && !ro {
@@ -180,6 +184,24 @@ func registerMcp() {
 	})
 }
 
+// runApps serves the user's connected apps to one session. The daemon holds their key and decides.
+func runApps() int {
+	key := os.Getenv("SMITHY_SESSION_KEY")
+	s := &mcp.Server{Name: agents.AppsServer, Version: version, Tools: mcp.AppsTools(func() (mcp.Apps, error) {
+		a, err := daemon.LocalAsker()
+		if err != nil {
+			return nil, err
+		}
+		a.C.HTTP = &http.Client{Timeout: agents.AppsWait}
+		return &api.BusClient{C: a.C, Key: key}, nil
+	})}
+	if err := s.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "smithy mcp:", err)
+		return 1
+	}
+	return 0
+}
+
 type busAdapter struct{ b *api.BusClient }
 
 func (a busAdapter) Send(ctx context.Context, to, text string) (any, error) {
@@ -212,12 +234,8 @@ func memoryBlock(cwd, first string) string {
 	return b
 }
 
-// apiMemory is the memory tools for an API run in cwd; nil when memory_search is off or the
-// store can't open. One store stays open for the process (a run, or the daemon's sessions).
+// apiMemory is the memory tools for an API run in cwd; nil when the store can't open. One store stays open for the process (a run, or the daemon's sessions).
 func apiMemory(cwd string, readonly bool) apiloop.Tools {
-	if !config.MCPToolAllowed("memory_search") {
-		return nil
-	}
 	apiStore.once.Do(func() { apiStore.st, apiStore.err = store.Open(store.DefaultPath()) })
 	if apiStore.err != nil {
 		return nil

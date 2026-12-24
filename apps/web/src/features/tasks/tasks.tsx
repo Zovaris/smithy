@@ -1,21 +1,44 @@
-// Tasks is the sidebar's background tasks: commands the daemon keeps running past the chat
-// (`!&cmd`, a `!cmd` past shell.background_after, a long agent command). The live channel's
-// "jobs" topic keeps the list and a toast says when one ends; opening one streams its output
-// ("job/<id>"); stop kills it. Nothing shows while there are no tasks.
-import { Button } from "@zovaris/sephiro/button";
-import "@zovaris/sephiro/css/button.css";
+// What keeps running past the chat: a command sent to the background, or one an agent left going. The
+// list comes over the live channel; opening one shows its output as it arrives.
 import { useEffect, useState } from "preact/hooks";
-import type { Job, ShellLine } from "../../lib/api.gen";
+import { Btn, Fold, Grp, I } from "../../kit/kit";
 import { stopJob } from "../../lib/actions";
+import type { Job, ShellLine } from "../../lib/api.gen";
 import { withSock } from "../../lib/live";
 import { fails, notify } from "../../lib/notify";
 import { took } from "../chat/shellblock";
 import { ended, foldJobs, foldOutput, status } from "./jobs";
 import "./tasks.css";
 
-// out keeps each opened task's lines across remounts, as the socket resumes its topic.
-const out = new Map<string, ShellLine[]>();
+// One list for the whole page, so what ends is told once.
+let jobs: Job[] = [];
+let off: (() => void) | undefined;
+const subs = new Set<(l: Job[]) => void>();
+function listen() {
+  const since = Date.now();
+  off ??= withSock((s) =>
+    s.on("jobs", (m) => {
+      const r = foldJobs(jobs, m);
+      jobs = r.list;
+      subs.forEach((f) => f(jobs));
+      const say = r.ended && (m.ts ?? 0) >= since && ended(r.ended);
+      if (say) notify(say);
+    }),
+  );
+}
+export function useJobs(): Job[] {
+  const [l, set] = useState(jobs);
+  useEffect(() => {
+    subs.add(set);
+    listen();
+    set(jobs);
+    return () => void subs.delete(set);
+  }, []);
+  return l;
+}
 
+// The output stays when the list closes: the channel goes on from where it was.
+const out = new Map<string, ShellLine[]>();
 function Output({ j }: { j: Job }) {
   const [lines, setLines] = useState(out.get(j.id) ?? []);
   useEffect(() => {
@@ -23,78 +46,65 @@ function Output({ j }: { j: Job }) {
     return withSock((s) => s.on("job/" + j.id, (m) => keep(foldOutput(out.get(j.id) ?? [], m))));
   }, [j.id]);
   return (
-    <pre class="out" aria-live="polite">
-      {(lines.length ? lines.slice(-200) : [{ text: "(no output yet)" }]).map((l, i) => (
-        <span key={i} class={l.err ? "e" : undefined}>
-          {l.text + "\n"}
-        </span>
-      ))}
+    <pre class="jb-out" aria-live="polite">
+      {lines.length
+        ? lines.slice(-200).map((l) => <span class={l.err ? "e" : ""}>{l.text + "\n"}</span>)
+        : "Nothing yet."}
     </pre>
   );
 }
 
-export default function Tasks() {
-  const [jobs, setJobs] = useState<Job[]>([]);
+export default function Tasks({ session }: { session?: string }) {
+  const l = useJobs().filter((j) => !session || !j.session || j.session === session);
   const [open, setOpen] = useState("");
   const [, tick] = useState(0);
+  const live = l.some((j) => j.state === "running");
   useEffect(() => {
-    const since = Date.now();
-    let cur: Job[] = [];
-    return withSock((s) =>
-      s.on("jobs", (m) => {
-        const r = foldJobs(cur, m);
-        cur = r.list;
-        setJobs(cur);
-        if (r.ended && (m.ts ?? 0) >= since) notify(ended(r.ended));
-      }),
-    );
-  }, []);
-  const running = jobs.some((j) => j.state === "running");
-  useEffect(() => {
-    if (!running) return;
+    if (!live) return;
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
-  }, [running]);
-  if (!jobs.length) return null;
+  }, [live]);
+  if (!l.length)
+    return session ? (
+      <Grp t="In the background">
+        <p class="nil">Nothing. Start a message with !& to run a command here while you go on.</p>
+      </Grp>
+    ) : null;
   return (
-    <div class="grp tasks" id="tasks" tabIndex={-1}>
-      <h4>
-        Background tasks
-        <span class="sp" />
-        <span class="mono">{jobs.filter((j) => j.state === "running").length || jobs.length}</span>
-      </h4>
-      {jobs.slice(0, 8).map((j) => (
-        <div class={"task " + j.state} key={j.id}>
-          <button
-            type="button"
-            class="row"
-            aria-expanded={open === j.id}
-            onClick={() => setOpen(open === j.id ? "" : j.id)}
-            title={j.cmd}
-          >
-            <span class="c">{j.cmd}</span>
-            <span class="m">
-              {j.id}
-              {j.agent ? " · agent" : ""} · {status(j)} ·{" "}
-              {took(j.state === "running" ? Date.now() - j.started : j.took_ms)}
+    <Grp t="In the background">
+      {l.slice(0, 8).map((j) => (
+        <div class="jb-row" key={j.id}>
+          <div class="row go">
+            <span class="ic s">
+              <I n="terminal" z={16} />
             </span>
-          </button>
-          {open === j.id && (
-            <div class="body">
-              <Output j={j} />
-              {j.state === "running" && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => stopJob(j.id).catch(fails("Could not stop the task"))}
-                >
+            <button
+              type="button"
+              class="tx"
+              aria-expanded={open === j.id}
+              title={j.cmd}
+              onClick={() => setOpen(open === j.id ? "" : j.id)}
+            >
+              <b class="cut">{j.cmd}</b>
+              <span class="d cut">
+                {j.state === "running" ? "Running for " : status(j).replace(/^./, (c) => c.toUpperCase()) + ", "}
+                {took(j.state === "running" ? Date.now() - j.started : j.took_ms)}
+                {j.agent ? ", by the agent" : ""}
+              </span>
+            </button>
+            {j.state === "running" && (
+              <span class="rt">
+                <Btn s i="stop" on={() => void stopJob(j.id).catch(fails("Could not stop it"))}>
                   Stop
-                </Button>
-              )}
-            </div>
-          )}
+                </Btn>
+              </span>
+            )}
+          </div>
+          <Fold open={open === j.id}>
+            <Output j={j} />
+          </Fold>
         </div>
       ))}
-    </div>
+    </Grp>
   );
 }

@@ -1,18 +1,16 @@
-import { BLOOM_AVATARS } from "@winkfold/avatars/core";
 import { describe, expect, it } from "vitest";
-import { facesOf } from "../components/face";
 import type { BotInfo } from "./api.gen";
 import {
   BOT_NAME,
   botAt,
   botChat,
-  botFacts,
+  botEdit,
   botNow,
   botPath,
   botState,
+  botWakes,
   comesBack,
   itself,
-  newBotEdit,
   newTopic,
   places,
   said,
@@ -21,9 +19,6 @@ import {
   wakeWhen,
 } from "./bots";
 import type { Dec, Sess } from "./store";
-
-const fs = "node:fs";
-const { readFileSync } = (await import(fs)) as { readFileSync: (u: URL, e: "utf8") => string };
 
 const bot = (p: Partial<BotInfo>) =>
   ({ name: "ideas", state: "idle", channels: [], routines: [], ...p }) as unknown as BotInfo;
@@ -36,16 +31,9 @@ describe("bots", () => {
     expect(botAt(botPath("ideas"))).toBe("ideas");
     expect(botAt(newTopic("ideas"))).toBe("ideas");
   });
-  it("says its state and where it answers", () => {
+  it("says its state", () => {
     expect(botState(bot({ state: "off" })).word).toBe("off");
     expect(botState(bot({ state: "needs_you" }))).toEqual({ s: "needs_you", word: "needs you" });
-    expect(botFacts(bot({}))).toEqual([]);
-    const routines = [{ enabled: true }, { enabled: false }] as BotInfo["routines"];
-    const channels = [
-      { name: "talk", app: "discord" },
-      { name: "old", app: "slack", error: "off" },
-    ];
-    expect(botFacts(bot({ routines, channels }))).toEqual(["#talk", "1 routine"]);
   });
   it("takes the names the daemon takes", () => {
     expect(["ops", "a_b-1"].every((n) => BOT_NAME.test(n))).toBe(true);
@@ -138,23 +126,32 @@ describe("a bot as it stands", () => {
     expect(said("`NO_REPLY`")).toBe("Nothing to tell.");
     expect(said("NO_REPLY is a word")).toBe("NO_REPLY is a word");
   });
-  it("writes the file of a new bot and says where it answers", () => {
-    const f = {
-      name: "x",
-      about: " Reviews\nchanges ",
-      told: "Read it.\n",
-      merges: "" as const,
-      at: "",
-      app: "discord",
-      channel: "",
-    };
-    expect(newBotEdit(f)).toEqual({ text: "---\nabout: Reviews changes\n---\nRead it.\n", was: "" });
-    expect(newBotEdit({ ...f, merges: "auto", at: "talk" })).toEqual({
-      text: "---\nabout: Reviews changes\nautonomy: auto\n---\nRead it.\n",
+  it("says what wakes it: its routine, how many, or when it comes back", () => {
+    const b = (enabled: boolean[]) =>
+      botNow(
+        bot({
+          routines: enabled.map((on) => ({
+            enabled: on,
+            name: "digest",
+            every: "every day at 9:00",
+          })) as BotInfo["routines"],
+        }),
+        store([]),
+      );
+    expect(botWakes(b([]))).toBe("");
+    expect(botWakes(b([true, false]))).toBe("every day at 9:00");
+    expect(botWakes(b([true, true]))).toBe("2 routines");
+    const now = new Date(2026, 11, 23, 10, 0);
+    const wakes = [{ id: "1", at: new Date(2026, 11, 23, 17, 0).toISOString(), note: "Soon" }];
+    expect(botWakes(botNow(bot({}), store([talk("a", "ideas", "1", { wakes })])), now)).toMatch(/^back today /);
+  });
+  it("writes its file and says where it answers", () => {
+    const at = { at: "", app: "discord", channel: "" };
+    expect(botEdit("Hi.", "", at)).toEqual({ text: "Hi.", was: "" });
+    expect(botEdit("Hi.", "Ho.", { ...at, at: "talk" })).toEqual({ text: "Hi.", was: "Ho.", channel: "talk" });
+    expect(botEdit("Hi.", "", { ...at, at: "+", channel: " reviews " })).toEqual({
+      text: "Hi.",
       was: "",
-      channel: "talk",
-    });
-    expect(newBotEdit({ ...f, at: "+", channel: " reviews " })).toMatchObject({
       new_channel: "reviews",
       app: "discord",
     });
@@ -179,23 +176,5 @@ describe("a bot as it stands", () => {
     ).toBeUndefined();
     expect(talkPlace(talk("a", "ideas", "1", { channel: "discord/5" }), one)).toBe("#talk");
     expect(talkPlace(talk("a", "ideas", "1", { channel: "slack/5" }), one)).toBe("slack");
-  });
-});
-
-describe("faces", () => {
-  it("are the ones a bot's file may name", () => {
-    const go = readFileSync(new URL("../../../cli/internal/agent/bots/bots.go", import.meta.url), "utf8");
-    const named = /Faces = strings\.Fields\("([^"]+)"\)/.exec(go)?.[1].split(" ");
-    expect(BLOOM_AVATARS.map((a) => a.slug).sort()).toEqual(named);
-  });
-  it("differ between bots while there are any left, and keep the one a file names", () => {
-    const eight = facesOf(
-      ["smithy", "ops", "ideas", "docs", "tests", "release", "design", "support"].map((name) => ({ name })),
-    );
-    expect(new Set(eight.values()).size).toBe(8);
-    const two = facesOf([{ name: "smithy" }, { name: "ideas", face: "wink" }]);
-    expect(two.get("ideas")).toBe("wink");
-    expect(two.get("smithy")).not.toBe("wink");
-    expect(facesOf([...eight.keys(), "more"].map((name) => ({ name }))).get("more")).toBeTruthy();
   });
 });

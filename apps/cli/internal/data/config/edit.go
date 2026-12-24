@@ -35,12 +35,12 @@ var enums = map[string][]string{
 	"ui.home_art":                  {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }
 
-var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
+var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.sounds": true, "ui.sounds_needs": true, "ui.sounds_done": true, "ui.sounds_failed": true, "ui.sounds_bot": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
 	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "session.max": true, "auto.every": true, "auto.session_hours": true,
-	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.transparency_level": true}
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.sounds_volume": true, "ui.transparency_level": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
 var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
@@ -49,7 +49,7 @@ var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_
 // atLeastOne are whole numbers the code rejects below 1.
 var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "schedule.grace": true}
 
-var lists = map[string]bool{"route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
+var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
 
 var (
@@ -276,7 +276,7 @@ func typed(key, value string) (string, error) {
 				return "", fmt.Errorf("%s must be 0 (no daily limit) or a whole number from 50 to 200, got %q", key, value)
 			}
 		}
-		if key == "ui.home_art_vis" {
+		if key == "ui.home_art_vis" || key == "ui.sounds_volume" {
 			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 100 {
 				return "", fmt.Errorf("%s must be a whole number from 0 to 100, got %q", key, value)
 			}

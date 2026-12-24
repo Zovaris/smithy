@@ -14,6 +14,13 @@ export type Page =
   | "bots"
   | "automations"
   | "memory"
+  | "agents"
+  | "skills"
+  | "tools"
+  | "apps"
+  | "components"
+  | "newbot"
+  | "import"
   | "projects";
 export type View = { name: "session"; id: string } | { name: "new" } | { name: Page };
 
@@ -69,6 +76,13 @@ export const MORE: NavItem[] = NAV.filter((i) => !ROWS.includes(i.id) && i.id !=
 export const PAGES: { id: Page; label: string }[] = [
   ...NAV.map((i) => ({ id: (i.view as { name: Page }).name, label: i.label })),
   { id: "projects", label: "Projects" },
+  { id: "agents", label: "Agents" },
+  { id: "skills", label: "Skills" },
+  { id: "tools", label: "Tools" },
+  { id: "apps", label: "Apps" },
+  { id: "components", label: "Components" },
+  { id: "newbot", label: "New bot" },
+  { id: "import", label: "Import" },
 ];
 
 // navActive says whether a nav item is the one the view belongs to: Sessions holds its list, a
@@ -81,7 +95,6 @@ export function navActive(i: NavItem, v: View): boolean {
 // Old #/workflows, #/cron and #/schedules open Automations; its page reads the tab (lib/canonical).
 const ALIAS: Record<string, Page> = {
   settings: "setup",
-  agents: "usage",
   workflows: "automations",
   cron: "automations",
   schedules: "automations",
@@ -104,43 +117,9 @@ export function route(hash: string): View {
 export const path = (v: View) => (v.name === "session" ? "/s/" + encodeURIComponent(v.id) : "/" + v.name);
 export const href = (v: View) => "#" + path(v);
 
-type VT = { startViewTransition?: (cb: () => Promise<void>) => { finished?: Promise<unknown> } | void };
+export const go = (v: View) => navigate(path(v));
 
-// Runs a navigation inside a view transition when the browser has one and motion is allowed;
-// the callback waits a task so Preact has rendered the new view before the snapshot.
-// With ready, it goes on waiting (a quarter second at most: the page is frozen meanwhile) until ready() is truthy: a view whose
-// data arrives a moment later is in the snapshot too.
-export function transition(
-  run: () => void,
-  doc: Document & VT = document as Document & VT,
-  ready?: () => unknown,
-): { finished?: Promise<unknown> } | void {
-  if (
-    !doc.startViewTransition ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    doc.documentElement?.hasAttribute("data-still")
-  )
-    return run();
-  return doc.startViewTransition(async () => {
-    run();
-    for (let i = 0; i < 16; i++) {
-      await new Promise((r) => setTimeout(r, i && 16));
-      if (!ready || ready()) break;
-    }
-  });
-}
-
-// Only page-to-page navigation animates; opening or switching a session is instant.
-export const animates = (from: View, to: View) =>
-  from.name !== "session" && to.name !== "session" && from.name !== to.name;
-
-export const go = (v: View) => {
-  const run = () => navigate(path(v));
-  return animates(route(location.hash), v) ? transition(run) : run();
-};
-
-// follow is an <a href={href(v)}> click: a plain click navigates in place (with go's transition
-// rule); a modified or middle click keeps the browser's own behaviour (new tab, window).
+// follow is an <a href={href(v)}> click: a plain click navigates in place; a modified or middle click keeps the browser's own behaviour (new tab, window).
 export function follow(e: MouseEvent, v: View) {
   if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();

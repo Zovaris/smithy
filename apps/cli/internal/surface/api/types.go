@@ -828,7 +828,7 @@ type BotChannel struct {
 }
 
 // BotEdit is PUT /v1/bots/{name}. Was is the text the edit started from, "" for a new bot: a file that
-// changed since is not written over. A new bot can come with where it answers, as in BotReq.
+// changed since is not written over. Channel or NewChannel, as in BotReq, also gives it where it answers.
 type BotEdit struct {
 	Text       string `json:"text"`
 	Was        string `json:"was"`

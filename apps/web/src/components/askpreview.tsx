@@ -16,7 +16,7 @@ function Img({ sid, dir, src, alt }: { sid: string; dir: string; src: string; al
 }
 
 export default function Preview({ text, sid, dir }: { text: string; sid: string; dir: string }) {
-  if (!text.trim()) return <p class="none">No preview for this option.</p>;
+  if (!text.trim()) return <p class="noimg">No preview for this option.</p>;
   return (
     <div class="pv">
       {pieces(text).map((p) =>
@@ -27,7 +27,7 @@ export default function Preview({ text, sid, dir }: { text: string; sid: string;
         ) : (
           <pre class="hl">
             {highlight(p.code, p.lang).map((l) => (
-              <div>{l.length ? l.map((t) => (t.k ? <span class={t.k}>{t.t}</span> : t.t)) : " "}</div>
+              <div>{l.length ? l.map((t) => (t.k ? <span class={"q-" + t.k}>{t.t}</span> : t.t)) : " "}</div>
             ))}
           </pre>
         ),

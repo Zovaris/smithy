@@ -1,36 +1,51 @@
-// Light or dark: the system's until the toggle picks one, then that choice (kept per browser).
+// Light or dark: the system's until you pick one, then that choice (kept per browser). The root always
+// says which in data-mode, so the styles have one thing to ask.
 const KEY = "smithy.mode";
 
 export type Mode = "light" | "dark";
+const isMode = (m: unknown): m is Mode => m === "light" || m === "dark";
 
 export const system = (): Mode =>
   typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
+/** chosen is what you picked, "system" when you picked neither. */
+export function chosen(): Mode | "system" {
+  try {
+    const m = localStorage.getItem(KEY);
+    return isMode(m) ? m : "system";
+  } catch {
+    return "system";
+  }
+}
+
 export function current(): Mode {
   const m = document.documentElement.dataset.mode;
-  return m === "light" || m === "dark" ? m : system();
+  return isMode(m) ? m : system();
 }
 
 export function initTheme(): void {
-  let m: string | null = null;
-  try {
-    m = localStorage.getItem(KEY);
-  } catch {
-    /* storage blocked: follow the system */
-  }
   const q = new URLSearchParams(location.search).get("mode");
-  if (q === "light" || q === "dark") m = q;
-  if (m === "light" || m === "dark") document.documentElement.dataset.mode = m;
+  const c = chosen();
+  document.documentElement.dataset.mode = isMode(q) ? q : c === "system" ? system() : c;
+  if (typeof matchMedia === "function")
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (chosen() === "system" && !isMode(q)) document.documentElement.dataset.mode = system();
+    });
+}
+
+export function setMode(m: Mode | "system"): void {
+  document.documentElement.dataset.mode = m === "system" ? system() : m;
+  try {
+    if (m === "system") localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, m);
+  } catch {
+    /* the choice lasts for this page only */
+  }
 }
 
 export function toggleTheme(): Mode {
   const next: Mode = current() === "dark" ? "light" : "dark";
-  document.documentElement.dataset.mode = next;
-  try {
-    localStorage.setItem(KEY, next);
-  } catch {
-    /* the choice lasts for this page only */
-  }
+  setMode(next);
   return next;
 }
 

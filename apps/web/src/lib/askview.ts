@@ -25,6 +25,17 @@ export const denyOnly = (d: Dec): Dec => (d.id.startsWith("secret:") ? { ...d, o
 export const joinAnswers = (qs: { question: string }[], as: string[]) =>
   qs.map((q, i) => `${q.question} → ${as[i]?.trim() || "skipped"}`).join("\n");
 
+// isAsk is an agent's question (it takes a free answer); a warden decision, a guard or a
+// permission is a decision, and so are a call with a stored key and what a bot asks to confirm.
+export const isAsk = (d: { id: string }) => !confirms(d) && !/^(decide|guard|perm|secret):/.test(d.id);
+
+// confirms is what a bot asks a person to change: the mode, the model, a merge or a routine. It takes a button only.
+export const confirms = (d: { id: string }) => /^(mode|model|pr|routine):/.test(d.id);
+
+// takesText is whether what you type in the composer can be the answer: not for a stored key, nor for
+// what only a button may confirm.
+export const takesText = (d: { id: string }) => !confirms(d) && !d.id.startsWith("secret:");
+
 export type Opt = { label: string; desc: string; recommended: boolean };
 
 const REC = /\s*\((recommended)\)\s*$/i;

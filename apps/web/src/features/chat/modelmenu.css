@@ -1,93 +1,49 @@
-/* The model picker's popover body: search and refresh, grouped rows, effort at the bottom. */
-.mm {
+.mdl-h {
   display: flex;
-  flex-direction: column;
   gap: 4px;
-  width: min(340px, 86vw);
+  padding: 2px 2px 6px;
 }
-.mm-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.mm-q {
+.mdl-h .srch {
   flex: 1;
   min-width: 0;
-  height: var(--control-h);
-  padding: 0 8px;
-  border: 0;
-  border-bottom: 1px solid var(--t-line);
-  background: none;
-  color: var(--t-text);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-}
-.mm .busy svg {
-  animation: ph-spin 0.8s linear infinite;
-}
-@keyframes ph-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.mm-list {
-  max-height: 296px;
-  overflow-y: auto;
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
-.mm-list li[role="option"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: var(--radius);
+.mdl-l {
+  max-height: min(300px, 40dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.mdl-l .opt {
+  width: 100%;
+}
+.mdl-l .opt.on {
+  background: var(--hover);
+}
+.mdl-l .opt b {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.mdl-e {
+  padding: 8px 10px;
   font-size: 13px;
-  cursor: pointer;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
 }
-.mm-list li.on {
-  background: color-mix(in srgb, var(--t-text) 7%, transparent);
+.mdl-f {
+  padding: 0 10px 8px;
 }
-.mm-list .n {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.mdl-f h3 {
+  padding: 10px 0 6px !important;
+}
+.mdl-c {
   min-width: 0;
 }
-.mm-list .t3 {
-  font-size: 12px;
+.mdl-c .cut {
+  max-width: 150px;
 }
-.mm-list svg.i {
-  width: 14px;
-  height: 14px;
-  color: var(--t-text-2);
-}
-.mm-grp {
-  padding: 8px 8px 2px;
-  font-size: 11px;
-  color: var(--t-text-3);
-}
-.mm-none {
-  padding: 8px;
-  font-size: 13px;
-}
-.mm-err {
-  padding: 0 8px;
-  font-size: 12px;
-  color: var(--t-fail-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-eff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 8px 0;
-  border-top: 1px solid var(--t-line);
-  font-size: 12px;
+@media (max-width: 720px) {
+  .mdl-c .cut {
+    max-width: 92px;
+  }
 }

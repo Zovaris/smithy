@@ -23,6 +23,9 @@ const KindInput = "user_input"
 
 const notesSource = "notes:connect"
 
+// noteLine is the most runes that every chat app shows of one line of a note.
+const noteLine = 500
+
 func session(id string) string {
 	kind, rest, _ := strings.Cut(id, ":")
 	if kind == "perm" {
@@ -68,6 +71,10 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		if d.Makes != nil && strings.HasSuffix(n.Text, "…") { // all of it can be read before the yes
 			n.File = &connect.Attachment{Name: d.Makes.Name + ".md", Text: d.Makes.Text}
+		}
+		// What a chat's line would cut is in a file, so nobody says yes to what they could not read.
+		if n.File == nil && strings.HasPrefix(d.ID, "perm:") && len([]rune(d.Question)) > noteLine {
+			n.File = &connect.Attachment{Name: "question.md", Text: d.Question}
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"

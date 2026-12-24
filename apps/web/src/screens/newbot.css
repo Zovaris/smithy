@@ -1,0 +1,90 @@
+/* The page where a bot is made or edited. Fields are the kit's (.nb, .fld). */
+.nb.newbot {
+  max-width: 560px;
+}
+.newbot-face {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: -8px;
+}
+.newbot-maker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.newbot .newbot-parts {
+  width: 100%;
+  max-height: 316px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+.newbot-parts [aria-checked="true"] {
+  background: var(--sel);
+  color: var(--t-text);
+}
+.newbot-hint {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--t-text-2);
+  text-wrap: pretty;
+}
+.newbot-end {
+  text-align: center;
+  margin-top: -8px;
+}
+.newbot-hint a,
+.newbot small a {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.newbot-file {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px !important;
+  line-height: 1.6;
+}
+.newbot-of {
+  display: flex;
+  flex-direction: column;
+  font-weight: 400;
+}
+.newbot-skills {
+  max-height: 340px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.newbot-of .tx b {
+  font-size: 14px;
+}
+.newbot-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 400;
+}
+.newbot-top {
+  display: flex;
+  align-items: center;
+}
+.newbot-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.newbot-new input {
+  flex: 1 1 200px;
+}
+.newbot-bad {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--t-fail) 12%, transparent);
+  color: var(--t-fail-text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

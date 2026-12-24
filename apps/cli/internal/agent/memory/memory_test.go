@@ -310,3 +310,23 @@ func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
 		t.Fatalf("after the migration: %v %v, want memory %d", got, err, m.ID)
 	}
 }
+
+func TestRestoreUndoesAForget(t *testing.T) {
+	s, _ := open(t)
+	m, _, err := s.Add(Memory{Scope: User, Body: "Uses pnpm"}, Source{User: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restore(m.ID, Active); err == nil {
+		t.Fatal("restored a memory nobody forgot")
+	}
+	if err := s.Forget(m.ID, Source{User: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restore(m.ID, Active); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Get(m.ID); got.Status != Active {
+		t.Fatalf("status %q after restore", got.Status)
+	}
+}

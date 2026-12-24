@@ -1,88 +1,147 @@
-.fg .tone-ok {
-  color: var(--t-ok-text);
+.stats-tabs {
+  padding-bottom: 16px;
 }
-.fg .tone-warn {
-  color: var(--t-wait-text);
-}
-.fg .tone-err {
-  color: var(--t-fail-text);
-}
-.fg .tone-accent {
-  color: var(--t-ember-ink);
-}
-.fg .tone-muted {
-  color: var(--t-text-2);
-}
-.fg .fg-open {
-  padding: 0 6px;
-  margin-left: -6px;
-  font-size: inherit;
-}
-.fg-detail {
-  display: grid;
-  gap: 4px;
-  margin: 0;
+.stats-sub {
   font-size: 13px;
-}
-.fg-detail div {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 12px;
-}
-.fg-detail dt {
   color: var(--t-text-2);
+  padding: 0 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
 }
-.fg-detail dd {
-  margin: 0;
+.stats-sub span,
+.stats-nil,
+.stats-unit {
+  color: var(--t-text-3);
+}
+.stats-nil,
+.stats-unit {
+  font-size: 13px;
+  padding: 8px;
+}
+.stats-none {
+  text-align: center;
+  color: var(--t-text-2);
+  font-size: 14px;
+  padding: 48px 10px;
+}
+.stats-err {
+  color: var(--t-fail-text);
+  font-size: 13px;
+  padding: 0 10px 14px;
+}
+.stats-wall {
+  border-radius: 6px;
+}
+.stats-wall .wall span {
+  cursor: pointer;
+}
+.stats-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 8px;
+  font-size: 14px;
+}
+.box > div > .stats-kv + .stats-kv,
+.box > div > .meter + .stats-kv {
+  border-top: 1px solid var(--t-line);
+}
+.box > div > .meter:first-child {
+  border-top: 0;
+}
+.stats-kv b {
+  font-weight: 500;
+  text-align: end;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-/* Stats is one sheet of ledgers: the counts in a hairline row under the tabs, the launches as
-   a dot chart, then flat sections (a label over a hairline, then rows). Tables are the shared
-   dense ones (components/table.css). */
-.page.fg {
-  gap: 8px;
-}
-.fg .lg-kpis {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
-}
-.fg-chart {
-  margin-top: 12px;
-}
-.fg-parts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-.fg-parts.lg-cols {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 0 40px;
-}
-.fg-part {
   min-width: 0;
 }
-.fg-part > .lg-h {
-  margin-bottom: 0;
+.stats-kv small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--t-text-3);
 }
-.fg-st {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.stats-kvs {
+  columns: 2 340px;
+  column-gap: 16px;
 }
-.fg .sph-table th::first-letter {
-  text-transform: uppercase;
+.stats-kvs .box {
+  break-inside: avoid;
 }
-.fg .sph-table td,
-.fg .sph-table th {
+.stats-ok {
+  color: var(--t-ok-text);
+}
+.stats-warn {
+  color: var(--t-wait-text);
+}
+.stats-kv .stats-err,
+.stats-table .stats-err {
+  color: var(--t-fail-text);
+  padding: 0;
+  font-size: inherit;
+}
+.stats-accent {
+  color: color-mix(in srgb, var(--t-ember) 80%, var(--t-text));
+}
+.stats-table td:first-child {
   white-space: nowrap;
 }
-.fg .sph-table td:nth-child(2) {
-  white-space: normal;
-  min-width: 16ch;
+.stats-table td {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.fg .sph-table {
-  font-size: 13px;
+.stats-table i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+  vertical-align: 1px;
 }
-.fg .sph-table td:first-child {
-  font: 12px var(--sph-font-mono);
+.stats-open {
+  min-height: 32px;
+  font-weight: 500;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--t-line-strong);
+  text-underline-offset: 3px;
+}
+.stats-open:hover {
+  text-decoration-color: currentColor;
+}
+.stats-link {
+  margin: 0;
+}
+.stats-more {
+  display: flex;
+  justify-content: center;
+}
+.stats-detail {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  margin: 0;
+}
+.stats-detail > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+.stats-detail dt {
+  color: var(--t-text-3);
+}
+.stats-detail dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .stats-now {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
