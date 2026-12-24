@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,9 +74,6 @@ func remoteBackend(s RemoteServer) connect.Backend {
 		Input: func(session, msg, by string) error {
 			return wrap(call("/v1/chat/input", map[string]string{"session": session, "text": msg}))
 		},
-		Intake: func(q connect.Request) error {
-			return wrap(call("/v1/chat/intake", chatIdea{ID: q.ID, Idea: q.Text, Source: q.Source, By: q.By, Name: q.Name, URL: q.URL, From: q.From}))
-		},
 		Start: func(q connect.Request) (string, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), remoteCall)
 			defer cancel()
@@ -105,38 +101,6 @@ func (sv *Server) chatInput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 202, map[string]string{"session": req.Session})
-}
-
-// chatIdea is the body of POST /v1/chat/intake, a connect.Request on the wire. Only idea is
-// needed, or from: the session or idea in whose thread it was written.
-type chatIdea struct {
-	ID      string `json:"id,omitempty"`
-	Idea    string `json:"idea"`
-	Source  string `json:"source,omitempty"`
-	By      string `json:"by,omitempty"`
-	Name    string `json:"name,omitempty"`
-	URL     string `json:"url,omitempty"`
-	Project string `json:"project,omitempty"`
-	From    string `json:"from,omitempty"`
-}
-
-// chatIntake is POST /v1/chat/intake (chatIdea): an idea a hub daemon relays from chat, or one from
-// any other source.
-func (sv *Server) chatIntake(w http.ResponseWriter, r *http.Request) {
-	if code, msg := sameOrigin(r); code != 0 {
-		writeJSON(w, code, map[string]string{"error": msg})
-		return
-	}
-	var req chatIdea
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&req); err != nil || req.Idea == "" && req.From == "" {
-		writeJSON(w, 400, map[string]string{"error": "body must be {\"idea\":…}"})
-		return
-	}
-	if err := sv.Intake(connect.Request{ID: req.ID, Text: req.Idea, Source: req.Source, By: cmp.Or(req.By, r.Header.Get("X-Smithy-Who")), Name: req.Name, URL: req.URL, Project: req.Project, From: req.From}); err != nil {
-		writeJSON(w, 409, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, 202, map[string]string{"status": "queued"})
 }
 
 func remoteNotesSource(name string) string { return notesSource + ":" + name }

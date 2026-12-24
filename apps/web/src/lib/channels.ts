@@ -5,7 +5,6 @@ export const APP: Record<string, string> = { telegram: "Telegram", slack: "Slack
 const MODE: Record<string, string> = {
   notify: "Alerts only",
   chat: "Chat: a message starts a session",
-  ideas: "Ideas: a message becomes a plan",
 };
 const TRIGGER: Record<string, string> = { all: "every message", tag: "only #smithy, smithy: or a mention" };
 
@@ -23,7 +22,7 @@ export function channelFacts(c: Channel): string[] {
   ].filter(Boolean);
 }
 
-/** The state word of a channel: a chat or ideas channel nobody may write in does nothing. */
+/** The state word of a channel: a chat channel nobody may write in does nothing. */
 export const channelState = (c: Channel): { s: "ready" | "needs_you" | "idle"; word: string } =>
   c.error
     ? { s: "needs_you", word: "off" }
@@ -116,7 +115,7 @@ export function change(l: ChannelList, f: ChannelForm, p: Partial<ChannelForm>):
   const n = { ...f, ...p };
   if (p.app && p.app !== f.app) n.bot = botsOf(l, p.app)[0];
   if (n.app !== f.app || n.bot !== f.bot) n.token = n.socket = "";
-  if (p.mode && p.mode !== f.mode) n.trigger = p.mode === "ideas" ? "tag" : "all";
+  if (p.mode && p.mode !== f.mode) n.trigger = "all";
   return n;
 }
 

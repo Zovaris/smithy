@@ -70,8 +70,6 @@ type Server struct {
 	ServeState func() any
 	// Route, when set, sends a won answer back to its asker (RouteBack); an error leaves it for Resume.
 	Route func(Decision, Outcome) error
-	// Plan, when set, replaces AgentPlan for chat intake (tests).
-	Plan func(ctx context.Context, dir string, q PlanAsk) (PlanReply, error)
 	// BenchDir is where bench runs are read from; empty: bench.Dir().
 	BenchDir string
 	// BenchRun, when set, replaces running `smithy <args>` for a web-started bench run (tests).
@@ -131,44 +129,33 @@ type Server struct {
 	// StoragePRs maps a repo's branches to their newest PR for Settings > Storage; nil: gh.
 	StoragePRs func(repo string) (map[string]api.StoragePR, error)
 
-	mu        sync.Mutex
-	folders   map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
-	decisions map[string]*Decision
-	routed    map[string]bool
-	ideas     map[string]*idea
-	ideaWork  map[string]bool   // the idea states a worker runs on
-	ideaNow   string            // the idea the planner has
-	talkMu    sync.Mutex        // one message in an idea's thread at a time; taken before mu
-	toldFacts map[string]string // how the idea stood when each session in its thread was last told; under talkMu
-	ideaWaits []time.Duration   // replaces ideaWaits (tests)
-	// toolInstalled replaces installed (tests).
-	toolInstalled func(name string) bool
-	// toolsInstallable and installTool replace miseWorks and installTool (tests).
-	toolsInstallable func() bool
-	installTool      func(ctx context.Context, tool string) error
-	installing       atomic.Bool
-	bench            benchRun
-	lastSeq          int64
-	scanned          int64
-	own              map[int64]bool
-	wake             chan struct{}
-	sessions         map[string]*live
-	sorted           []*Session // sortedLocked's order, kept across calls
-	busKeys          map[string]string
-	lastAgent        string
-	lastModel        string
-	starting         int
-	waitStarts       int
-	waitq            []*live
-	clients          atomic.Int64 // open event streams
-	live             liveHub
-	auth             authState
-	hooks            hookState
-	routes           routeCounts
-	jobs             jobs
-	taskRuns         taskRuns
-	seen             atomic.Int64 // unix nanos of the last API request or stream end
-	workEnd          atomic.Int64 // unix nanos running work last ended, for the exit rule
+	mu         sync.Mutex
+	folders    map[string]bool // folders local TUIs registered (POST /v1/folders), under mu
+	decisions  map[string]*Decision
+	routed     map[string]bool
+	installing atomic.Bool
+	bench      benchRun
+	lastSeq    int64
+	scanned    int64
+	own        map[int64]bool
+	wake       chan struct{}
+	sessions   map[string]*live
+	sorted     []*Session // sortedLocked's order, kept across calls
+	busKeys    map[string]string
+	lastAgent  string
+	lastModel  string
+	starting   int
+	waitStarts int
+	waitq      []*live
+	clients    atomic.Int64 // open event streams
+	live       liveHub
+	auth       authState
+	hooks      hookState
+	routes     routeCounts
+	jobs       jobs
+	taskRuns   taskRuns
+	seen       atomic.Int64 // unix nanos of the last API request or stream end
+	workEnd    atomic.Int64 // unix nanos running work last ended, for the exit rule
 	// Life is when this daemon exits on its own (WatchLife); the zero value never does.
 	Life   Lifecycle
 	limits limitState
@@ -190,7 +177,7 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 		return nil, errors.New("daemon: empty token")
 	}
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
-		decisions: map[string]*Decision{}, routed: map[string]bool{}, ideas: map[string]*idea{}, ideaWork: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
+		decisions: map[string]*Decision{}, routed: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
 	if err := st.Each(0, func(e store.Event) error {
 		sv.apply(e)
@@ -223,11 +210,9 @@ func (sv *Server) apply(e store.Event) {
 				d.Outcome = &o
 			}
 		}
-	case KindIdea, KindIntake:
-		sv.applyIdea(e)
 	case KindSessionLimits:
 		sv.applyLimits(e.Data, e.Time)
-	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionBuilds, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
+	case KindSessionStarted, KindSessionStatus, KindSessionMessage, KindSessionUsage, KindSessionModel, KindSessionTool, KindSessionMail, KindSessionGoal, KindSessionArchive, KindSessionCut, KindSessionLink, KindSessionLinks, KindSessionUnlink, KindSessionCompaction, KindSessionContext:
 		sv.applySession(e)
 	case KindRouted:
 		var r struct{ ID string }
@@ -337,9 +322,6 @@ func FreeAnswer(id string) bool { return strings.HasPrefix(id, "ask:") }
 func (sv *Server) Answer(id, answer, by string) (Outcome, error) {
 	if strings.HasPrefix(id, events.SecretPrefix) {
 		return sv.answerSecret(id, answer, by)
-	}
-	if o, ok, err := sv.planReply(id, answer, by); ok {
-		return o, err
 	}
 	sv.mu.Lock()
 	o, err := sv.answerLocked(id, answer, by)
@@ -454,7 +436,6 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /v1/live/ticket", sv.liveTicket)
 	mux.HandleFunc("POST /v1/decisions", sv.decide)
 	mux.HandleFunc("POST /v1/chat/input", sv.chatInput)
-	mux.HandleFunc("POST /v1/chat/intake", sv.chatIntake)
 	mux.HandleFunc("GET /v1/decisions/{id...}", sv.decision)
 	mux.HandleFunc("POST /v1/asks", sv.ask)
 	mux.HandleFunc("GET /v1/guard", sv.guardView)
@@ -487,8 +468,9 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/bus/inbox", sv.busInbox)
 	mux.HandleFunc("POST /v1/bus/start", sv.busStart)
 	mux.HandleFunc("POST /v1/bus/task", sv.busTaskRun)
-	mux.HandleFunc("POST /v1/bus/model", sv.busModel)
-	mux.HandleFunc("POST /v1/bus/merge", sv.busMerge)
+	mux.HandleFunc("POST /v1/bus/model", busTool(sv.NameModel))
+	mux.HandleFunc("POST /v1/bus/merge", busTool(sv.MergePR))
+	mux.HandleFunc("POST /v1/bus/issue", busTool(sv.MakeIssue))
 	mux.HandleFunc("GET /v1/bus/task/{id}", sv.busTaskOutput)
 	mux.HandleFunc("PUT /v1/sessions/{id}/goal", sv.setSessionGoal)
 	mux.HandleFunc("PUT /v1/sessions/{id}/archive", sv.archiveSession)

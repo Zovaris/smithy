@@ -61,19 +61,6 @@ func TestNotificationChannelMessageStartsNothing(t *testing.T) {
 	h.Handle(context.Background(), c, Inbound{Text: "hello", By: "u"})
 }
 
-func TestIdeaInChatGoesToIntake(t *testing.T) {
-	t.Parallel()
-	c := &chatFake{fake: fake{name: "a"}}
-	h := hub(t, c)
-	var idea string
-	h.Intake = func(q Request) error { idea = q.Text; return nil }
-	h.Start = func(q Request) (string, error) { t.Fatal("started"); return "", nil }
-	h.Handle(context.Background(), c, Inbound{Chat: true, Ref: "m1", Text: "idea: dark mode", By: "u"})
-	if idea != "dark mode" {
-		t.Fatalf("idea %q", idea)
-	}
-}
-
 func TestChatAnswerOnlyGoesToChatSessions(t *testing.T) {
 	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}

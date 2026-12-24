@@ -56,7 +56,7 @@ func botServer(t *testing.T) (*Server, string) {
 	sv.Runners = func(string, string, string, string) (Runner, error) {
 		return &fakeRunner{fn: func(ctx context.Context, msg string, h []Exchange, e Emit) (string, error) { return "ok", nil }}, nil
 	}
-	sv.Route = sv.RouteIntake(nil)
+	sv.Route = sv.RouteChat(nil)
 	return sv, t.TempDir()
 }
 
@@ -240,5 +240,32 @@ func TestGhMergeInABotSessionPointsToTheTool(t *testing.T) {
 	}
 	if got := gatedPath(sdir, "/nowhere"); got != "/nowhere" {
 		t.Error(got)
+	}
+}
+
+// The question is asked in the thread the person talks in, not in the alerts channel of the same bot.
+func TestTheMergeIsAskedInItsThread(t *testing.T) {
+	withLinear(t, nil)
+	sv, c := talkServer(t)
+	fakeGitHub(t)
+	answering(sv, "ok")
+	c.say("1", "", "hi")
+	c.see("t1", "ok")
+	key := sv.BusKey(sv.Sessions()[0].ID)
+	if said, err := sv.MergePR(t.Context(), key, api.MergeReq{PR: aPull, Checked: "42 tests pass"}); err != nil || !strings.Contains(said, "button") {
+		t.Fatalf("%q %v", said, err)
+	}
+	p := c.see("t1", "42 tests pass")
+	if p.n.Title != "Merge Add a page?" || len(p.btns) != 2 {
+		t.Fatalf("%+v", p)
+	}
+	if err := sv.askDecision(Decision{ID: "ask:0011223344556677", Question: "Which color?", Options: []string{"red", "blue"}, Session: sv.Sessions()[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	c.see("t1", "Which color?")
+	for _, x := range c.room.posts {
+		if strings.HasPrefix(x.place, "100") {
+			t.Errorf("told in the alerts too: %+v", x)
+		}
 	}
 }

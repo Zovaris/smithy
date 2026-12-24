@@ -35,11 +35,6 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
    Add `--needs-person` when no model can solve it (a denied command, a missing tool, key or
    package): then it is not tried again until a person approves it.
 
-Tasks with a `Base:` header are part of a chat idea. Branch from that base and open each pull
-request to it; `smithy batch init` sets merge `auto`, so warden merges each one there when it is
-green. Never merge or open a pull request from that base to the default branch: the loop opens it
-once all its tasks are in.
-
 ## Rules
 - Unattended runs need workers that outlive this session: run tend where warden launches them
   as background processes or separate sessions (a CLI agent through `smithy agent`, or app
@@ -52,8 +47,7 @@ once all its tasks are in.
   optional sandbox is on; say so and suggest a least-privilege key.
 - Touch only issues `smithy auto` hands you: never issues outside the configured teams and
   filters, never other repos.
-- Never merge into production, whatever `auto.merge` says: it is the user's (use-smithy **Merges**), or the
-  loop's own for chat ideas with `auto.merge main`.
+- Never merge into production, whatever `auto.merge` says: it is the user's (use-smithy **Merges**).
 - Stop when the user asks (`smithy auto off`): leave running batches to warden, report.
 
 ## End

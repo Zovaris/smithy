@@ -38,9 +38,9 @@ An issue is queued when it passes the source's filters and **any** of these is t
 smithy config set auto.statuses "Approved,Ready for Dev"
 ```
 
-One exception: an issue made from a chat idea with **Manual** carries the `intake` label and waits for a
+One exception: an issue [a bot made](#a-bot-in-a-chat) carries the `intake` label and waits for a
 person, even with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label
-approves it, and the `intake` label can stay ([ideas](#ideas-from-chat)).
+approves it, and the `intake` label can stay.
 
 While its pull request waits, a Linear issue sits in the team's started status with "review" in its name
 (In Review), or stays in progress when there is none. It is completed when the pull request is merged. One
@@ -67,8 +67,7 @@ started status it was moved to, so moving a done or blocked card back to Approve
 ## A spec first
 
 An extra for issues people write by hand, off by default: approving an issue builds it directly. With
-`auto.spec_statuses` set there are two decisions, "worth doing" and "this is how". Issues from a
-[chat idea](#ideas-from-chat) have a spec already and skip this.
+`auto.spec_statuses` set there are two decisions, "worth doing" and "this is how".
 
 ```
 smithy config set auto.statuses Approved
@@ -187,8 +186,6 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   and `rev`), `POST|DELETE /v1/connect/channels` (`{"rev","at","key","channel"}`; 409 when the
   settings changed since `rev`), `PUT|DELETE /v1/connect/bots/{app}/{bot}` (`{"token","socket"}`,
   never returned) and `POST /v1/connect/test`. A refused change names its `field`.
-- Ideas: `POST /v1/chat/intake` (`{"idea"}`, optional `id`, `source`, `by`, `url`, `project`) queues an
-  idea to plan, as a message in an ideas channel does ([below](#ideas-from-chat)).
 - Tend: `GET /v1/tend` lists the warden batch PRs the daemon tends (cards in `pr_open` or
   `ready`) and the PRs chat sessions opened (a `gh pr create` or `smithy pr create` the session
   ran printed the PR, and it belongs to the session folder's `origin`; `session` names it) with
@@ -304,18 +301,17 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   answer comes back in the thread, split into chunks for long answers. Only users in
   `connect.<name>.users` start or steer anything; a message from anyone else is ignored.
 - More channels: `connect.channels` lists as many as you want, on several Discord servers and with
-  several bots per app too, each with a mode (`notify`, `chat` or `ideas`), a trigger, a project, its
+  several bots per app too, each with a mode (`notify` or `chat`), a trigger, a project, its
   own users and a prompt. [Format and example](settings.md#chat-channels).
 - `/channels` in the TUI and Settings → Notify on the web add, edit, test and remove channels and
   bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
-- Ideas: a message in an ideas channel, or `idea: <what you want>` in a main chat, is planned and,
-  after your yes, becomes issues ([below](#ideas-from-chat)).
+- What a bot does in a chat, its modes, models and issues: [below](#a-bot-in-a-chat).
 - One bot for many servers: the daemon with the bot also follows every saved server
   (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
   from its own cursor. With more than one server, titles start with `[server]`. In the main chat
-  `/servers` lists them and `/server <name>` picks where your new chats and `idea:`s go (`/server
+  `/servers` lists them and `/server <name>` picks where your new chats go (`/server
   local` goes back); replies and buttons always reach the server they came from. A failed action on a server
   says so in chat (details in the daemon log). Run the bot on one daemon only: a token has one receiver.
 - Weekly report: `smithy report week` prints what shipped, what failed, time and cost per harness
@@ -325,125 +321,44 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
   browser.
 
-### Ideas from chat
+### A bot in a chat
 
-In a [`chat` channel](settings.md#chat-channels) a message talks and `#smithy` builds. Write
-`#smithy <what you want>` in the channel, or `#smithy` in the thread of a conversation, with or without
-text: the conversation so far goes to the planner. An `ideas` channel only takes ideas. (`idea: <what you
-want>` does the same as the tag in a channel, also in a Telegram alerts channel from the
-[older settings](settings.md#channels-from-older-settings).) It works the same on Discord, Slack and
-Telegram, and everything about the idea happens in one thread (a Telegram topic; a Telegram group without
-topics uses the chat itself):
+In a [`chat` channel](settings.md#chat-channels) every message opens a thread, and the thread is one
+conversation with a bot: it keeps what was said, also after a restart. The bot `smithy` talks, looks things
+up, builds what you ask for on a branch of its own, shows it and merges it. A bot is
+[a file](settings.md#bots), so what it does is yours to change. It works the same on Discord, Slack and
+Telegram (a Telegram group without topics uses the chat itself), and on every agent CLI smithy drives.
 
-```mermaid
-flowchart TD
-    M[A message in the channel] --> T([Talk in its thread])
-    M -- "#smithy" --> P[Plan]
-    T -- "#smithy" --> P
-    P -- "a question: answered, same plan" --> P
-    P -- "a change: new plan" --> P
-    P -- Cancel --> C[Nothing is created]
-    P -- Manual --> I[Issues wait for you]
-    P -- Approve --> B[Build]
-    I -- "you approve one" --> B
-    B --> X[Blocked]
-    X -- "talk and fix it, Try again" --> B
-    X -- Stop --> S[Stays blocked]
-    B --> R[Shown: what it does now]
-    R -- "a change: planned like an idea" --> P
-    R -- "Merge, or by itself in auto mode" --> D[Merged]
-    D -- "a change" --> P
-    C & S & D -. "#smithy: what comes next" .-> P
-    P & I & B & X & R & C & S & D -. "write in the thread" .-> T
-```
+A reaction on each message says where it is: ⚪ waiting, 🔵 being worked on, ✅ answered, 🔴 failed. On
+Telegram, which lets bots use few emoji: 👀, ✍, 👍 and 👎.
 
-1. A read-only agent studies the channel's project (its docs, manifests, tests and the code the idea
-   touches) and plans the idea. Where an answer changes the plan it asks up to three short questions, once;
-   answer them in one reply. One of them is the stack, when neither the idea nor the repo says it. Replies in
-   the thread need no tag.
-2. The plan arrives: a summary, the decisions (the stack first), the tasks, how many pull requests they
-   make, and any tool it needs that this machine lacks. The whole plan, with the spec of every task, is
-   `plan.md` on Discord and Telegram, messages in the thread on Slack, and in the TUI (ctrl+o) and the web
-   app.
-3. **Approve** creates the issues and builds them, with nothing more to approve. **Manual** creates the same
-   issues and each waits for you. **Cancel** creates nothing. Any other reply goes to the planner:
-   a question gets an answer and the plan waits on with its buttons; a change brings a new plan with its
-   own buttons, and the old ones stop working, up to five times. `yes`, `no` and `manual` can be
-   typed. Only the channel's `users` can answer there; the same question waits in the TUI and the web app.
-4. When a pull request is ready, an agent runs what was built and shows it in the thread. It picks what
-   proves it best: screenshots, real requests with their answers, a command's output. It also says what
-   does not work or could not be checked, and asks when it is deployed somewhere and you may want to see it
-   there. Then **Merge**, or say what to change. A change is planned and built the same way, on the same pull
-   request while that is open, and is shown again, until you like it.
-5. The thread gets one line for what else matters, such as the issues with their links. A blocked task says why and has two buttons. **Try again** starts it afresh with the text its
-   issue has now, as moving the issue to a status of `auto.statuses` does, and **Stop** leaves it. When it
-   needs packages the plan did not list, they are named and **Allow and try again** allows exactly those.
-6. The thread stays open. While it is built a message in it is answered by a
-   session in the idea's project that knows the plan, the issues, the pull requests and what blocked a
-   task, with the permissions of any chat session: what needs a yes comes as buttons in the thread. It
-   has no tool to approve a plan or to start a blocked task: those take a person's button. `#smithy <what
-   next>` there plans a follow-up that knows the earlier plan.
+**Auto and manual mode.** Say in the chat which one you want ("work in auto mode") and confirm it with the
+button. In auto mode (`auto.merge main`) the bot merges its own pull requests; in manual mode (`manual`, the
+default) each merge is a button in the thread. A bot file can fix one of them with `autonomy`. In both,
+smithy checks the pull request itself and refuses it while a check fails or still runs, when it comes from a
+fork, and when it changed after you were asked.
 
-**Auto and manual mode.** Say in the chat which one you want ("work in auto mode"), and confirm it with the
-button. In auto mode (`auto.merge main`) smithy merges a pull request of an idea by itself, once it was shown
-and its checks pass, and builds a change you ask for without another yes, unless it adds packages or tools.
-In manual mode (`auto.merge manual`, the default) you press **Merge** and **Approve**. In both, nothing is
-merged that was not shown as it is: a new commit is shown again first, and what could not be shown waits for
-you.
-
-**Which model does the work.** Say it in the chat, in your own words: "go on with Opus 5.6", "build this one
-with GPT Luna 5.0 through OpenRouter", "use OpenCode with DeepSeek Flash 4.1 on max from now on". smithy looks for it
-among the models that the agents ready on this machine report. When none or several fit, it names the closest ones and
-asks; it never picks one for you. An effort above `medium`, smithy's cap, runs as `medium`, and the thread says so.
+**Which model does the work.** Say it in your own words: "go on with Opus 5.6", "use OpenCode with DeepSeek
+Flash 4.1 from now on". smithy looks for it among the models that the agents ready on this machine report.
+When none or several fit, it names the closest ones and asks; it never picks one for you. An effort above
+`medium`, smithy's cap, runs as `medium`, and the bot says so.
 
 | You mean | What happens |
 | --- | --- |
 | This conversation | From the next answer on it runs on that model, with everything said so far, also when another agent takes over. The thread gets a line about it. No button. |
-| This idea | The plan says "Builds with: …", so **Approve** covers it. Name it in the conversation, in the text after `#smithy` or in a reply to the plan. After Approve it takes a button, and counts for the tasks that have not started and for **Try again**. A change to what was built uses the same model. |
-| Everything from now on | It takes a button. New conversations start with it (`roles.main`) and builds use it ([`auto.model`](settings.md)). An effort you name becomes `agent.effort`. |
+| Everything from now on | It takes a button. New conversations start with it (`roles.main`) and builds of issues use it ([`auto.model`](settings.md)). An effort you name becomes `agent.effort`. |
 
-A model you chose for a build wins over the roster, the `model:` labels and the retry on a stronger model, and it has no
-fallback to another model. It is kept in smithy's own state. A model
-named in an issue or a file never counts, and workers cannot choose one. The planner, the orchestrator, the reviews and
-the agents that fix CI are not part of the build: they stay on `auto.agent` and your roster.
+**For later.** Ask the bot to write something down instead of building it now, and it creates an issue: in
+Linear when smithy has a Linear key and `linear.team` is set, else on the built-in board. The settings are
+read in the channel's project folder, so each project can have its own team; with several teams the first is
+used, and with several names in `linear.project` the first one that team has. When Linear fails, nothing is
+added to the board instead. The issue lands in the team's Triage, or in its first backlog status when triage
+is off, with the `intake` label. It waits there for a person: move it to a status of `auto.statuses`, or add
+the `auto.label` label (on the board, in place of `intake`). Text that looks like it carries a secret is
+refused.
 
-A chat session also says how it is: its context when it passes 50% and 80%, when earlier messages were
+**What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.
-
-**Where they go.** To Linear when smithy has a Linear key and `linear.team` is set, else to the
-built-in board. The settings are read as in the channel's project folder, so each project can have its
-own team. With several teams in `linear.team` the first is used, and with several names in
-`linear.project` the first one that team has. That is the only place its issues go: when Linear fails,
-nothing is added to the board instead.
-
-- Approve puts them in the first status of `auto.statuses`, or gives them the `auto.label` label when no
-  status is set. When something keeps `smithy auto` from building them, such as `smithy auto off`, the thread
-  says what.
-- Manual puts them in the team's Triage, or in its first backlog status when triage is off, with the
-  `intake` label. Approve one by moving it to a status of `auto.statuses` or by adding the `auto.label`
-  label; on the board, replace the `intake` label with `auto.label`.
-
-**Order and pull requests.** A small idea is normally one task and one pull request; the planner splits a
-larger one into pull requests that can each be reviewed and merged alone.
-
-- A task waits until the tasks it depends on are merged, and Linear shows that as "blocked by". Add or remove
-  such a relation there and smithy follows it.
-- Tasks that share a pull request are built one after the other. Each is merged into a branch `idea/<name>`
-  once it is green, and when all are in, smithy opens one pull request from it to the default branch. That
-  one is merged as [above](#ideas-from-chat): by you, or by smithy in auto mode.
-- A pull request that depends on another starts when that one is merged.
-- With Manual every task gets its own pull request to the default branch, in the same order.
-- The plan lists the packages the build adds, and Approve allows exactly those: a worker adds them with
-  `smithy deps add`, which uses the project's package manager and runs no install scripts. Any other package
-  is refused, and the task is blocked with its name.
-- CI must run on pull requests to `idea/**` branches, or `ci.none` be `true` in a repo without CI; else a task
-  never turns green and the thread says it was not merged.
-
-**When something fails.** Ideas are planned one at a time, in order, and up to 20 wait; the queue
-survives a restart. An idea that is refused or cannot be planned says why in its thread. When creating
-fails, smithy tries three times, then lists what exists and what does not and asks whether to try
-again. Each issue has its id before it is sent, so no retry or restart creates it twice. A message that
-looks like it carries a secret is refused and not stored.
 
 ## Built-in tracker
 
@@ -467,7 +382,7 @@ edits are read with an `updatedAt` cursor (no webhooks), and state changes and n
 pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
 goes the other way: moving a blocked, in review, done or canceled task's issue back to an
 `auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back until you
-remove it or move it to a status of `auto.statuses` or `auto.spec_statuses` ([ideas](#ideas-from-chat)).
+remove it or move it to a status of `auto.statuses` or `auto.spec_statuses`.
 With the sync on, leave `linear` out of `auto.sources`: each source would build the same issue.
 
 ### Tools for the agents (smithy mcp)
@@ -513,7 +428,7 @@ smithy notify test
 
 For the Telegram connector the chat must be a supergroup with topics on and the
 bot an admin with the Manage Topics right; a bot that is not an admin needs privacy mode off
-(BotFather `/setprivacy`) to hear topic replies and `idea:` messages.
+(BotFather `/setprivacy`) to hear topic replies.
 
 ## Security
 
@@ -525,9 +440,9 @@ machine, with a fine-grained, repo-scoped GitHub token and a test or least-privi
 
   | Harness | Allow-list |
   |---|---|
-  | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) installs from a lockfile (`npm ci`) and `smithy deps add` for the packages an approved plan names; config edits, credential and network commands, and secret files denied |
+  | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) and installs from a lockfile (`npm ci`); config edits, credential and network commands, and secret files denied |
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
-  | OpenCode | smithy's allow-list as permission rules (`OPENCODE_CONFIG_CONTENT`, and `OPENCODE_PERMISSION` for OpenCode 1): bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
+  | OpenCode | smithy's allow-list as permission rules (`OPENCODE_CONFIG_CONTENT`, and `OPENCODE_PERMISSION` for OpenCode 1): bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the spec step) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |
   | Others (agy, copilot, grok, pi, cursor, dsh, qwen, freehand) | their own headless mode, no smithy allow-list |
 

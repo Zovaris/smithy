@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -399,16 +400,7 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 
 // SetTasks gives an API session task_run and task_output.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
-	var chat []mcp.Tool
-	if config.MCPToolAllowed("model") {
-		chat = append(chat, mcp.ModelTool(func() (mcp.Modeler, error) { return localTasker{sv, key}, nil }))
-	}
-	if config.MCPToolAllowed("merge") {
-		chat = append(chat, mcp.MergeTool(func() (mcp.Merger, error) { return localTasker{sv, key}, nil }))
-	}
-	if len(chat) > 0 {
-		r.model = mcp.APITools(chat)
-	}
+	r.model = mcp.APITools(slices.DeleteFunc(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }), func(t mcp.Tool) bool { return !config.MCPToolAllowed(t.Name) }))
 	if !config.MCPToolAllowed("task_run") {
 		return
 	}

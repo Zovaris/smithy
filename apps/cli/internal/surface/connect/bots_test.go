@@ -251,8 +251,7 @@ func runHub(t *testing.T) (*Hub, *log) {
 	did := &log{}
 	n := 0
 	h := &Hub{Conns: cs, File: File(), Log: func(l string) { t.Log(l) },
-		Input:  func(s, text, by string) error { did.add("input " + s + "=" + text); return nil },
-		Intake: func(q Request) error { did.add("idea " + q.Text); return nil },
+		Input: func(s, text, by string) error { did.add("input " + s + "=" + text); return nil },
 		Start: func(q Request) (string, error) {
 			n++
 			did.add("start " + q.Prompt + ": " + q.Text)

@@ -1018,19 +1018,26 @@ func (b *BusClient) Start(ctx context.Context, req BusStartReq) (Session, error)
 	return s, err
 }
 
-// Model is POST /v1/bus/model: the model a person named in this session's chat. The answer is what to tell
-// them.
-func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
+// tool runs a chat session's tool. The answer is what to tell the person there.
+func (b *BusClient) tool(ctx context.Context, name string, req any) (string, error) {
 	var out struct{ Text string }
-	err := b.call(ctx, "POST", "/v1/bus/model", req, &out)
+	err := b.call(ctx, "POST", "/v1/bus/"+name, req, &out)
 	return out.Text, err
+}
+
+// Model is POST /v1/bus/model: the model a person named in this session's chat.
+func (b *BusClient) Model(ctx context.Context, req ModelReq) (string, error) {
+	return b.tool(ctx, "model", req)
 }
 
 // Merge is POST /v1/bus/merge: merges a pull request, or asks the person of this session's chat.
 func (b *BusClient) Merge(ctx context.Context, req MergeReq) (string, error) {
-	var out struct{ Text string }
-	err := b.call(ctx, "POST", "/v1/bus/merge", req, &out)
-	return out.Text, err
+	return b.tool(ctx, "merge", req)
+}
+
+// Issue is POST /v1/bus/issue: files an issue in the project's tracker.
+func (b *BusClient) Issue(ctx context.Context, req IssueReq) (string, error) {
+	return b.tool(ctx, "issue", req)
 }
 
 // TaskRun is POST /v1/bus/task: a background task for this session.

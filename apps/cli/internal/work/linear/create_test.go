@@ -1,7 +1,6 @@
 package linear
 
 import (
-	"errors"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -26,7 +25,7 @@ func fakeTeam(t *testing.T, settings map[string]string) *testkit.Linear {
 	return f
 }
 
-func TestIntakePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing.T) {
+func TestCreatePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		triage   bool
@@ -42,17 +41,14 @@ func TestIntakePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing
 		t.Run(c.name, func(t *testing.T) {
 			f := fakeTeam(t, nil)
 			f.Triage = c.triage
-			in, err := OpenIntake("TK", Place{Avoid: c.statuses})
+			id, url, err := Create(NewIssue{Team: "TK", Title: "T", Body: "B", Avoid: c.statuses})
 			if c.want == "" {
 				if err == nil || !strings.Contains(err.Error(), "auto.statuses") {
 					t.Fatalf("error %v", err)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if id, url, err := in.Create(NewIssue{ID: "u1", Title: "T", Body: "B"}); err != nil || id != "TK-1" || !strings.Contains(url, "/TK-1/") {
+			if err != nil || id != "TK-1" || !strings.Contains(url, "/TK-1/") {
 				t.Fatalf("%q %q %v", id, url, err)
 			}
 			if got := f.Issues()[0]; got.State != c.want || !slices.Equal(got.Labels, []string{"intake"}) || got.Title != "T" || got.Body != "B" {
@@ -62,37 +58,28 @@ func TestIntakePlacesIssuesInTriageElseBacklogNeverInAnApprovedStatus(t *testing
 	}
 }
 
-func TestIntakeUsesTheTeamsLabelAndTheConfiguredProject(t *testing.T) {
+func TestCreateUsesTheTeamsLabelAndTheConfiguredProject(t *testing.T) {
 	f := fakeTeam(t, nil)
 	f.Labels, f.Projects = []string{"Intake"}, []string{"Shop"}
-	in, err := OpenIntake("TK", Place{Projects: []string{"Elsewhere", "Shop"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := in.Create(NewIssue{ID: "u1", Title: "T"}); err != nil {
+	if _, _, err := Create(NewIssue{Team: "TK", Title: "T", Projects: []string{"Elsewhere", "Shop"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.Issues()[0]; got.Project != "Shop" || !slices.Equal(got.Labels, []string{"Intake"}) || len(f.Labels) != 1 {
 		t.Fatalf("created %+v, labels %v", got, f.Labels)
 	}
-	if _, err := OpenIntake("NO", Place{}); err == nil {
+	if _, _, err := Create(NewIssue{Team: "NO", Title: "T"}); err == nil {
 		t.Fatal("an unknown team was accepted")
 	}
 }
 
-func TestCreateIsIdempotent(t *testing.T) {
+func TestALostAnswerIsNoFailure(t *testing.T) {
 	f := fakeTeam(t, nil)
-	in, err := OpenIntake("TK", Place{})
-	if err != nil {
-		t.Fatal(err)
+	f.Labels = []string{"intake"}
+	f.Fault = func(n int) string { return map[int]string{1: "lost", 2: "error"}[n] }
+	if id, _, err := Create(NewIssue{Team: "TK", Title: "T"}); err != nil || id != "TK-1" {
+		t.Fatalf("%q %v", id, err)
 	}
-	f.Fault = func(n int) string { return map[int]string{1: "lost", 3: "error"}[n] }
-	for i := range 2 { // the first answer is lost; the second try is a repeat
-		if id, _, err := in.Create(NewIssue{ID: "u1", Title: "T"}); err != nil || id != "TK-1" {
-			t.Fatalf("try %d: %q %v", i+1, id, err)
-		}
-	}
-	if _, _, err := in.Create(NewIssue{ID: "u2", Title: "U"}); err == nil || !strings.Contains(err.Error(), "cannot create") {
+	if _, _, err := Create(NewIssue{Team: "TK", Title: "U"}); err == nil || !strings.Contains(err.Error(), "cannot create") {
 		t.Fatalf("a refused issue: %v", err)
 	}
 	if n := len(f.Issues()); n != 1 {
@@ -100,7 +87,7 @@ func TestCreateIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestIntakeTeamIsTheProjectsFirst(t *testing.T) {
+func TestTheTeamIsTheProjectsFirst(t *testing.T) {
 	setup(t, map[string]string{"linear.team": "eng, OPS"})
 	repo := t.TempDir()
 	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
@@ -113,12 +100,12 @@ func TestIntakeTeamIsTheProjectsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	for dir, want := range map[string]string{"": "ENG", t.TempDir(): "ENG", repo: "SHOP"} {
-		if got, err := IntakeTeam(dir); err != nil || got != want {
+		if got, err := Team(dir); err != nil || got != want {
 			t.Fatalf("%q: %q %v, want %s", dir, got, err, want)
 		}
 	}
 	t.Setenv("LINEAR_API_KEY", "")
-	if got, err := IntakeTeam(""); err != nil || got != "" {
+	if got, err := Team(""); err != nil || got != "" {
 		t.Fatalf("without a key %q %v", got, err)
 	}
 }
@@ -127,12 +114,8 @@ func TestIntakeTeamIsTheProjectsFirst(t *testing.T) {
 func TestCreatedIssuesDoNotQualifyUntilApproved(t *testing.T) {
 	f := fakeTeam(t, map[string]string{"linear.team": "TK", "linear.states": "triage,backlog,unstarted"})
 	s := auto.Settings{Mode: "all", Label: "auto", Statuses: []string{"Approved"}}
-	in, err := OpenIntake("TK", Place{Avoid: s.Statuses})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"u1", "u2", "u3"} {
-		if _, _, err := in.Create(NewIssue{ID: id, Title: id}); err != nil {
+	for range 3 {
+		if _, _, err := Create(NewIssue{Team: "TK", Title: "T", Avoid: s.Statuses}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -180,11 +163,7 @@ func TestReadyWaitsInReviewAndMergedIsDone(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := fakeTeam(t, map[string]string{"linear.team": "TK"})
 			f.States = slices.Concat(c.states, []string{"Triage/triage", "Done/completed"})
-			in, err := OpenIntake("TK", Place{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, _, err := in.Create(NewIssue{ID: "u1", Title: "T"}); err != nil {
+			if _, _, err := Create(NewIssue{Team: "TK", Title: "T"}); err != nil {
 				t.Fatal(err)
 			}
 			src, err := Open(auto.Settings{Statuses: []string{"Reviewed"}, SpecStatuses: []string{"Accepted"}, SpecReview: "Spec in review"})
@@ -209,42 +188,5 @@ func TestReadyWaitsInReviewAndMergedIsDone(t *testing.T) {
 				t.Fatalf("comments %q", got.Comments)
 			}
 		})
-	}
-}
-
-func TestApprovedIssuesAndTheirOrder(t *testing.T) {
-	f := fakeTeam(t, map[string]string{"linear.team": "TK"})
-	f.States = append(f.States, "Approved/unstarted")
-	in, err := OpenIntake("TK", Place{Approved: "approved"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"u1", "u2"} {
-		if _, _, err := in.Create(NewIssue{ID: id, Title: id}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for range 2 { // a second try adds nothing
-		if err := in.Block(map[string][]string{"u2": {"u1"}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	is := f.Issues()
-	if is[0].State != "Approved" || len(is[0].Labels) != 0 || !slices.Equal(is[1].BlockedBy, []string{"u1"}) {
-		t.Fatalf("issues %+v", is)
-	}
-	src, _ := Open(auto.Settings{})
-	ls, err := src.Links("linear", []string{"u1", "u2"})
-	if err != nil || len(ls["u1"].After) != 0 || len(ls["u2"].After) != 1 || ls["u2"].After[0] != (auto.Blocker{Key: "u1", ID: "TK-1"}) {
-		t.Fatalf("links %+v %v", ls, err)
-	}
-	if _, err := OpenIntake("TK", Place{Approved: "Gone"}); err == nil || !errors.Is(err, auto.ErrNoStatus) {
-		t.Fatalf("a status the team lacks: %v", err)
-	}
-	if in, err = OpenIntake("TK", Place{Label: "auto"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := in.Create(NewIssue{ID: "u3", Title: "x"}); err != nil || f.Issues()[2].State != "Todo" || !slices.Equal(f.Issues()[2].Labels, []string{"auto"}) {
-		t.Fatalf("by label: %v %+v", err, f.Issues())
 	}
 }

@@ -1,7 +1,7 @@
 ### Highlights
 
 - smithy marks each chat message with a reaction, so you know which one it is answering: ⚪ waiting, 🔵 being worked on, ✅ answered, 🔴 failed. Telegram only lets bots use some emoji, so there they are 👀, ✍, 👍 and 👎. No model is involved.
-- Ask for something in a chat and smithy builds it there, on a branch with a pull request, instead of telling you to write `#smithy`.
+- Ask for something in a chat and smithy builds it there, on a branch with a pull request.
 
 ### Fixed
 

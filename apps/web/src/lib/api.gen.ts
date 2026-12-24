@@ -144,7 +144,6 @@ export type Decision = {
   questions?: Question[];
   multi?: boolean;
   other?: boolean;
-  detail?: string;
   asked: string;
   session?: string;
   until?: string;
@@ -484,7 +483,6 @@ export type Session = {
   prs?: string[];
   links?: string[];
   parent?: string;
-  thread?: string;
   fork_of?: string;
   fork_at?: number;
   cut_from?: string;

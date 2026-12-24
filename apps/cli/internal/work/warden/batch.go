@@ -40,8 +40,7 @@ const batchUsage = `usage: smithy batch <command>
       from auto.merge (default manual), each item's model tier from its Model: header (route: left to
       smithy route) and roster role from its Role: header (default build; the worker's model is
       the roster model for that role, from smithy route), speed route takes the mode's, and production is the base when it is the
-      repo's default branch, else false. Tasks with a Base: header (a chat idea's branch, idea/...)
-      go to that branch with merge auto: smithy opens its pull request to the default branch at the end.
+      repo's default branch, else false.
   set <batch> key=value...
       sets batch.json fields: merge auto|manual, production <branch>|false, cleanup auto|ask,
       mode "smelt fast|smelt normal|smelt full|plain", base_sha <base>:<sha> (one base per pair).
@@ -203,7 +202,7 @@ func batchInit(args []string) error {
 	merge := o["--merge"]
 	if merge == "" && isAuto {
 		if merge = config.Get("auto.merge", "manual"); merge == auto.MergeMain {
-			merge = "auto" // the loop merges into the default branch, never a worker
+			merge = "auto" // main lets a bot merge into the default branch, never a worker
 		}
 	}
 	if merge == "" {
@@ -243,13 +242,6 @@ func batchInit(args []string) error {
 	base := o["--base"]
 	if base == "" {
 		base = defaultBase(repo)
-	}
-	// The tasks of a chat idea's pull request name the branch that collects them. Each is merged there
-	// when green; the branch itself ends in one pull request that is the user's to merge.
-	if first, _ := os.ReadFile(ts[0].File); isAuto && o["--base"] == "" {
-		if b := header(string(first), "Base"); strings.HasPrefix(b, auto.IdeaBranch) {
-			base, merge = b, "auto"
-		}
 	}
 	slug := filepath.Base(td)
 	nn := map[int]string{}

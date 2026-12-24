@@ -24,8 +24,6 @@ type askCard struct {
 	other   string
 	step    int       // the question a stepped ask is on
 	answers []string  // a stepped ask's answers so far ("" skipped)
-	whole   bool      // shows the decision's detail (the whole plan of an idea) instead of the question
-	at      int       // the first line of it on screen
 	popped  time.Time // when a question arriving opened the card on its own; zero once seen or opened by you
 }
 
@@ -81,34 +79,7 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	onOther := m.card.sel == n
 	k := msg.String()
-	if m.card.whole {
-		page := m.wholeRoom()
-		end := max(len(m.wholeLines(d))-page, 0)
-		switch k {
-		case "esc", "ctrl+o":
-			m.card.whole = false
-		case "up":
-			m.card.at--
-		case "down":
-			m.card.at++
-		case "pgup":
-			m.card.at -= page
-		case "pgdown", "space":
-			m.card.at += page
-		case "home":
-			m.card.at = 0
-		case "end":
-			m.card.at = end
-		}
-		m.card.at = min(max(m.card.at, 0), end)
-		return m, nil
-	}
 	switch k {
-	case "ctrl+o":
-		if d.Detail != "" {
-			m.card.whole, m.card.at, m.chill = true, 0, nil
-		}
-		return m, nil
 	case "esc":
 		if len(m.pending[0].Questions) > 1 {
 			return m, m.stepAnswer("")
@@ -187,10 +158,10 @@ func (m chatView) askKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// isAsk reports an agent's question (it takes a free answer); a warden decision, a guard or a
-// permission is a decision.
+// isAsk reports an agent's question (it takes a free answer); a warden decision, a guard, a
+// permission or what a bot asks to confirm is a decision.
 func isAsk(d api.Decision) bool {
-	for _, p := range []string{"decide:", "guard:", "perm:", "intake:", events.SecretPrefix} {
+	for _, p := range append([]string{"decide:", "guard:", "perm:", events.SecretPrefix}, confirms...) {
 		if strings.HasPrefix(d.ID, p) {
 			return false
 		}
@@ -199,24 +170,13 @@ func isAsk(d api.Decision) bool {
 }
 
 // onlyOptions reports a decision that takes one of its options and nothing else: a proxy ask, and what
-// a chat idea asks unless the answer can be a change to its plan.
+// a bot asks a person to confirm.
 func onlyOptions(d api.Decision) bool {
-	return strings.HasPrefix(d.ID, "intake:") && !d.Other || isSecret(d.ID)
+	return isSecret(d.ID) || slices.ContainsFunc(confirms, func(p string) bool { return strings.HasPrefix(d.ID, p) })
 }
 
-// wholeLines is a decision's detail as styled text at the panel's width.
-func (m chatView) wholeLines(d api.Decision) []string {
-	ls := strings.Split(d.Detail, "\n")
-	for i := range ls {
-		ls[i] = kit.Clean(ls[i])
-	}
-	return m.previewLines(strings.TrimRight(strings.Join(ls, "\n"), "\n"), max(m.tw()-2*m.pad()-8, 10))
-}
-
-// wholeRoom is how many of those lines fit: the panel then covers the transcript.
-func (m chatView) wholeRoom() int {
-	return max(m.height-len(m.composer(m.tw()))-headRows-9, 3)
-}
+// confirms are the ids of what a bot asks to change: the mode, the model and a merge.
+var confirms = []string{"mode:", "model:", "pr:"}
 
 // askFrom names the session a decision came from when it is not the open one: "from" its title,
 // project and short id. A warden or workflow question, or one from the open session (outside
@@ -337,16 +297,6 @@ func (m chatView) askRows() ([]string, []int) {
 		rows = append(rows, row(bg, " "+t.Fg(t.Muted).Render(kit.Short(from, bw-24))+"  "+t.Fg(t.Dim).Render("ctrl+g opens it")))
 	}
 	rows = append(rows, row(bg, ""))
-	if m.card.whole {
-		ls, n := m.wholeLines(d), m.wholeRoom()
-		from := min(m.card.at, max(len(ls)-n, 0))
-		to := min(from+n, len(ls))
-		for _, l := range ls[from:to] {
-			rows = append(rows, row(bg, " "+l))
-		}
-		foot := fmt.Sprintf("%d-%d of %d lines ", from+1, to, len(ls)) + t.G.Dot + " ↑↓ pgup pgdn scroll " + t.G.Dot + " esc back to the question"
-		return append(rows, row(bg, ""), row(bg, " "+t.Fg(t.Dim).Render(foot)), row(bg, "")), slices.Repeat([]int{-1}, len(rows)+3)
-	}
 	for _, l := range strings.Split(ansi.Wrap(d.Question, max(bw-8, 10), ""), "\n") {
 		rows = append(rows, row(bg, " "+t.Fg(t.Strong).Bold(true).Render(l)))
 	}
@@ -381,9 +331,6 @@ func (m chatView) askRows() ([]string, []int) {
 		opt(i, label, desc)
 	}
 	other := "Type your own answer"
-	if d.Detail != "" {
-		other = "Type a change to it"
-	}
 	if m.card.other != "" {
 		other = m.card.other + "▏"
 	}
@@ -400,9 +347,6 @@ func (m chatView) askRows() ([]string, []int) {
 	hint := t.Fg(t.Dim).Render(nums + "↑↓ select " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
 	if d.Multi {
 		hint = t.Fg(t.Dim).Render(nums + "↑↓ select " + t.G.Dot + " space pick " + t.G.Dot + " enter submit " + t.G.Dot + " esc dismiss")
-	}
-	if d.Detail != "" {
-		hint += t.Fg(t.Dim).Render(" " + t.G.Dot + " ctrl+o whole plan")
 	}
 	if len(m.pending[0].Questions) > 1 {
 		hint = strings.Replace(hint, "esc dismiss", "esc skip", 1)

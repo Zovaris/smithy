@@ -177,8 +177,8 @@ The 403 for anything but the Docker host is newer than v0.32.0 (which gave 401 u
 checked no peer). With an image of this checkout, published with `-p 7477:7477` and with `--network host` on
 Docker 28 for Linux: the host's own `127.0.0.1` is served, another machine gets 403, also with a forged Host.
 
-[`tests/docker/e2e.sh`](../../tests/docker/e2e.sh) builds the image from the checkout and takes one idea
-from Discord to its pull request, re-creating the container twice on the way. Discord, Linear, GitHub and
+[`tests/docker/e2e.sh`](../../tests/docker/e2e.sh) builds the image from the checkout and has a bot
+talk, build and merge in Discord and file an issue that is then built, re-creating the container on the way. Discord, Linear, GitHub and
 the agent CLI are stand-ins. It needs Docker and Go, no account, and takes about a minute after the
 build. It is not part of `tests/run.sh`.
 

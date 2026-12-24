@@ -24,9 +24,6 @@ const KindInput = "user_input"
 const notesSource = "notes:connect"
 
 func session(id string) string {
-	if i := ideaOf(id); strings.HasPrefix(i, connect.IdeaPrefix) {
-		return i
-	}
 	kind, rest, _ := strings.Cut(id, ":")
 	if kind == "perm" {
 		s, _, _ := strings.Cut(rest, "/")
@@ -42,9 +39,6 @@ func session(id string) string {
 	return p[0] + "/" + p[1]
 }
 
-// replyChanges ends the question of a plan in a chat thread.
-const replyChanges = " Reply to ask or to change it."
-
 // NoteOf maps one store event to a notification. A ready or needs_decision stage is sent as the
 // decision the daemon asks for it (with buttons), never twice.
 func NoteOf(e store.Event) (connect.Note, bool) {
@@ -58,28 +52,18 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		n := connect.Note{Key: "asked|" + d.ID, Kind: "decision", Session: session(d.ID), Title: "Decision needed",
 			Text: line1(d.Question, 500), Decision: d.ID, Options: d.Options, Multi: d.Multi}
-		if ideaOf(d.ID) != "" || strings.HasPrefix(d.ID, "perm:") {
+		if strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
 		}
-		if title, rest, ok := strings.Cut(n.Text, "\n"); ok && d.Detail != "" && ideaOf(d.ID) != "" {
-			n.Title, n.Text, n.File = title, rest, &connect.Attachment{Name: "plan.md", Text: d.Detail}
-			if d.Other {
-				n.Text += replyChanges
-			}
-		}
-		if _, ok := blockedOf(d.ID); ok {
-			n.Title, n.Text, _ = strings.Cut(n.Text, "\n")
-		}
-		if pr, _, ok := shipOf(d.ID); ok {
-			n.Title, n.Text, _ = strings.Cut(n.Text, "\n")
-			n.Media = shownFiles(pr)
+		if d.Session != "" { // it is asked where that session talks
+			n.Session = d.Session
 		}
 		if strings.HasPrefix(d.ID, events.SecretPrefix) {
-			n.Session, n.Title, n.Text = d.Session, "Approve a call with a stored key", lines(d.Question, 3500)
+			n.Title, n.Text = "Approve a call with a stored key", lines(d.Question, 3500)
 		}
 		_, _, isMode := modeOf(d.ID)
-		if _, _, isModel := modelOf(d.ID); isMode || isModel {
-			n.Session = d.Session
+		_, _, isMerge := pullOf(d.ID)
+		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge {
 			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
@@ -89,8 +73,6 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 			n.Text += "\nReply in this thread to answer."
 		}
 		return n, true
-	case KindIdea, KindIdeaNote:
-		return ideaNoteOf(e)
 	case "event":
 		var ev events.Event
 		if json.Unmarshal(e.Data, &ev) != nil {
@@ -132,12 +114,8 @@ func lines(s string, n int) string {
 	return text.Cut(strings.Join(ls, "\n"), n)
 }
 
-// Input records text from a chat thread as the session's user input, or gives it to the idea the
-// thread is about.
+// Input records text from a chat thread as the session's user input.
 func (sv *Server) Input(session, text, by string) error {
-	if connect.IsIdea(session) {
-		return sv.ideaInput(session, text, by)
-	}
 	sv.mu.Lock()
 	_, ok := sv.sessions[session]
 	sv.mu.Unlock()
@@ -189,7 +167,6 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 // an answered decision (editing its messages) or a note. A saved server's sessions, decisions and
 // keys are qualified with its name, so they never meet this daemon's.
 func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
-	joinThread(h, server, e)
 	chatStatus(ctx, h, server, buf, e)
 	switch {
 	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache || e.Kind == KindSessionTool:
@@ -303,7 +280,7 @@ func (sv *Server) ChatStart(q connect.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s, err := sv.newSessionIn(b.Name, "", "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
+	s, err := sv.newSessionIn(b.Name, "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
 	return s.ID, err
 }
 

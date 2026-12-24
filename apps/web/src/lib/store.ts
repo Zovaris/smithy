@@ -109,7 +109,6 @@ export type Dec = {
   previews?: string[];
   topic?: string;
   questions?: Question[];
-  detail?: string; // markdown behind the question: an idea's whole plan
 };
 export type Store = {
   last: number;
@@ -431,7 +430,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
             id: did,
             session: sid,
             question: str(d.question),
-            options: options(did, d.options),
+            options: options(d.options),
             asked: str(d.asked) || at,
             multi: d.multi === true,
             other: d.other === true,
@@ -462,11 +461,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
 
 // extras keeps a decision's optional option previews, topic and stepped questions (the daemon
 // checks them: questions only when there are two or more).
-const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions" | "detail">>) => ({
+const extras = (d: Partial<Pick<Dec, "previews" | "topic" | "questions">>) => ({
   previews: d.previews,
   topic: d.topic,
   questions: d.questions,
-  detail: d.detail,
 });
 
 // seed adds the pending decisions /v1/state lists that the stream has not shown yet.
@@ -482,7 +480,6 @@ export function seed(
     previews?: string[];
     topic?: string;
     questions?: Question[];
-    detail?: string;
   }[],
 ): Store {
   const add = pending.filter((p) => !s.decisions.some((d) => d.id === p.id));
@@ -495,7 +492,7 @@ export function seed(
         id: p.id,
         session: sessionOf(p.id),
         question: p.question,
-        options: options(p.id, p.options),
+        options: options(p.options),
         asked: p.asked ?? "",
         multi: p.multi === true,
         other: p.other === true,
@@ -505,9 +502,8 @@ export function seed(
   };
 }
 
-// options are a decision's choices, yes or no when it names none; an idea's questions take words.
-const options = (id: string, o: unknown): string[] =>
-  Array.isArray(o) && o.length ? o : id.startsWith("ask:idea-") ? [] : ["yes", "no"];
+// options are a decision's choices, yes or no when it names none.
+const options = (o: unknown): string[] => (Array.isArray(o) && o.length ? o : ["yes", "no"]);
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
 export const tree = (l: Sess[], up?: string): Sess[] =>

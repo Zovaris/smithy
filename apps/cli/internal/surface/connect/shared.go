@@ -42,9 +42,6 @@ func (h *Hub) mine(r *Room, in Inbound) bool {
 		}
 	}
 	i := slices.IndexFunc(here, func(o *Room) bool { return !h.refused(o) && o.starts(in) })
-	if i < 0 { // the first that would say how to start something
-		i = slices.IndexFunc(here, func(o *Room) bool { return !h.refused(o) && o.allows(in.By) && o.hint() != "" })
-	}
 	if i < 0 || here[i].Name() != r.Name() {
 		return false
 	}
@@ -71,7 +68,7 @@ func (r *Room) starts(in Inbound) bool {
 		return false
 	}
 	root := in.Thread == "" || in.Thread == ChatRoot
-	return r.Mode != ModeNotify || root && r.commands && (isServerCommand(msg) || IdeaOf(msg) != "")
+	return r.Mode != ModeNotify || root && r.commands && isServerCommand(msg)
 }
 
 // owner is the channel whose thread it is in place, "" for a thread smithy has no session in. A

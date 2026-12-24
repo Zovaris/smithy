@@ -24,7 +24,6 @@ const TONE: Record<string, InboxNotificationTone> = {
   pr_ready: "accent",
   blocked: "warning",
   session_done: "success",
-  idea: "accent",
   pr_merged: "success",
   spec_written: "accent",
   session_failed: "danger",
@@ -66,7 +65,7 @@ export function target(n: Notice, known: (id: string) => boolean): { server: str
   return null;
 }
 
-// link is the page a notice with nowhere to go in smithy opens: an idea's new issue. Only https.
+// link is the page a notice with nowhere to go in smithy opens: a new issue. Only https.
 export const link = (n: Notice): string => (n.url?.startsWith("https://") ? n.url : "");
 
 // fresh is the unread notices newer than seen (the newest id already shown), oldest first, for

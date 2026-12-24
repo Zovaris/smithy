@@ -488,13 +488,10 @@ func (m chatView) chillAskBox(cv *canvas) {
 		head = fmt.Sprintf("%d of %d   Skip ", m.card.step+1, n)
 	}
 	qs := []string{kit.Short(d.Question, pw-10-len(head)-5)}
-	if strings.Contains(d.Question, "\n") { // a plan is read whole before its yes
+	if strings.Contains(d.Question, "\n") { // read whole before its yes
 		qs = strings.Split(ansi.Wrap(d.Question, pw-10-len(head)-5, ""), "\n")
 		if room := max(cv.h-len(rs)-9, 1); len(qs) > room {
 			qs = append(qs[:room-1:room-1], fmt.Sprintf("… %d more lines: leave /chill to read them", len(qs)-room+1))
-		}
-		if d.Detail != "" {
-			qs = append(qs, "ctrl+o leaves /chill and shows the whole plan")
 		}
 	}
 	ph := len(rs) + len(qs) + 3

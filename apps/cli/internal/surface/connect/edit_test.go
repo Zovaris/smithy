@@ -64,7 +64,7 @@ func TestEditingKeepsWhatItDoesNotUnderstand(t *testing.T) {
 	if locked != 3 {
 		t.Fatalf("%d locked", locked)
 	}
-	if _, _, err := Save(v.Rev, Target{At: 3}, Channel{Name: "mine", App: "discord", ID: "4", Mode: ModeIdeas}); err != nil {
+	if _, _, err := Save(v.Rev, Target{At: 3}, Channel{Name: "mine", App: "discord", ID: "4", Mode: ModeChat}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Save(Read().Rev, Target{At: -1}, Channel{Name: "more", App: "discord", ID: "5", Mode: ModeNotify}); err != nil {
@@ -117,7 +117,7 @@ func TestSaveNamesTheFieldThatIsWrong(t *testing.T) {
 		"bot":     func(c *Channel) { c.Bot = "A B" },
 		"mode":    func(c *Channel) { c.Mode = "x" },
 		"trigger": func(c *Channel) { c.Mode, c.Trigger = ModeNotify, TriggerAll },
-		"prompt":  func(c *Channel) { c.Mode, c.Prompt = ModeIdeas, "x" },
+		"prompt":  func(c *Channel) { c.Mode, c.Prompt = ModeNotify, "x" },
 	} {
 		c := ok
 		f(&c)
@@ -206,7 +206,7 @@ func TestChannelsOfOlderSettings(t *testing.T) {
 
 	// A new entry cannot quietly take the place of an older setting.
 	set(both...)
-	_, _, err := Save(Read().Rev, Target{At: -1}, Channel{Name: "x", App: "telegram", ID: "-1002", Mode: ModeIdeas})
+	_, _, err := Save(Read().Rev, Target{At: -1}, Channel{Name: "x", App: "telegram", ID: "-1002", Mode: ModeChat})
 	if err == nil || !strings.Contains(err.Error(), "telegram chat") {
 		t.Fatalf("%v", err)
 	}

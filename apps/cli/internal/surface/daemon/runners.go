@@ -676,7 +676,7 @@ loop:
 		e.Usage(*spent)
 	}
 	var out capped
-	out.n = MaxPlanOutput
+	out.n = maxOutput
 	if f, err := os.Open(log); err == nil {
 		_, _ = io.Copy(&out, f)
 		f.Close()
@@ -708,7 +708,7 @@ loop:
 				return "", fmt.Errorf("read final answer: %w", err)
 			}
 			defer answer.Close()
-			b, err := io.ReadAll(io.LimitReader(answer, MaxPlanOutput))
+			b, err := io.ReadAll(io.LimitReader(answer, maxOutput))
 			if err != nil {
 				return "", err
 			}

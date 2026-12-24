@@ -14,7 +14,7 @@ func TestAPersonChangesTheMode(t *testing.T) {
 	withLinear(t, map[string]string{"auto.merge": "manual"})
 	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
 	u := hs.URL
-	sv.Route = sv.RouteIntake(RouteBack)
+	sv.Route = sv.RouteChat(RouteBack)
 	sv.mu.Lock()
 	sv.sessions["s-1"] = &live{s: Session{ID: "s-1"}}
 	sv.mu.Unlock()
@@ -47,8 +47,8 @@ func TestAPersonChangesTheMode(t *testing.T) {
 	if _, err := sv.Answer(d.ID, "Switch to auto", "me"); err != nil {
 		t.Fatal(err)
 	}
-	if got := config.Get("auto.merge", ""); got != auto.MergeMain || !auto.Enabled() {
-		t.Fatalf("auto.merge %s, enabled %v", got, auto.Enabled())
+	if got := config.Get("auto.merge", ""); got != auto.MergeMain {
+		t.Fatalf("auto.merge %s", got)
 	}
 	if _, _, ok := modeOf("mode:root/k"); ok {
 		t.Fatal("an unknown mode")

@@ -258,7 +258,7 @@ func (m chatView) channelItems(bw int) (items []boxItem) {
 		}
 	}
 	if len(v.l.Channels) == 0 {
-		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no channels yet", hint: "n adds one: alerts, chats or ideas in Telegram, Slack or Discord", static: true})
+		items = append(items, boxItem{glyph: t.G.Dot, color: t.Muted, label: "no channels yet", hint: "n adds one: alerts or chats in Telegram, Slack or Discord", static: true})
 	}
 	if len(v.l.Bots) > 0 {
 		items = append(items, boxItem{group: "Bots"})
@@ -556,7 +556,7 @@ var channelLabels = map[string]string{"name": "Name", "app": "App", "bot": "Bot"
 
 // The choices of the fields that are cycled, by stored value.
 var channelOpts = map[string][][2]string{
-	"mode":    {{"chat", "chat"}, {"ideas", "ideas"}, {"notify", "alerts only"}},
+	"mode":    {{"chat", "chat"}, {"notify", "alerts only"}},
 	"trigger": {{"all", "every message"}, {"tag", "#smithy or a mention"}},
 }
 
@@ -596,8 +596,7 @@ func (f *channelForm) help(v channelsView, field string) string {
 	case "channel":
 		return a.Channel
 	case "mode":
-		return map[string]string{"chat": "A message starts a session, and its thread carries it on.", "ideas": "A message becomes a draft task for you to approve.",
-			"notify": "It posts alerts and starts nothing."}[f.v["mode"]]
+		return map[string]string{"chat": "A message starts a session, and its thread carries it on.", "notify": "It posts alerts and starts nothing."}[f.v["mode"]]
 	case "project":
 		return "The folder its sessions run in; empty is the daemon's own. ←→ goes through your projects."
 	case "users":
@@ -723,7 +722,7 @@ func (m chatView) channelFormBox(screen []string, w, h int) []string {
 	if f.was != nil && f.was.From != "" {
 		s := "It comes from the setting " + f.was.From + ". Saving makes it an entry of connect.channels, which goes before that setting."
 		if f.was.App == "telegram" && f.was.Mode == "notify" {
-			s += " An alerts channel of the list does not take idea: and /server messages."
+			s += " An alerts channel of the list does not take /server messages."
 		}
 		items = append(items, blankRow)
 		items = append(items, m.wrapped(t.G.Dot, t.Muted, s, bw)...)
@@ -816,7 +815,7 @@ func (f *channelForm) choose(v channelsView, field, val string) {
 	case "bot":
 		f.v["token"], f.v["socket"] = "", ""
 	case "mode":
-		f.v["trigger"] = map[string]string{"chat": "all", "ideas": "tag"}[val]
+		f.v["trigger"] = map[string]string{"chat": "all"}[val]
 	}
 }
 

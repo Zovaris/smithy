@@ -350,41 +350,6 @@ func TestBatchSet(t *testing.T) {
 	}
 }
 
-// A chat idea's tasks go to the idea's branch, and there each is merged once it is green. The branch is
-// never production, and an explicit --base wins.
-func TestBatchInitIdeaBranch(t *testing.T) {
-	for _, c := range []struct {
-		base, flag, wantBase, wantMerge string
-	}{
-		{"idea/shop-1", "", "idea/shop-1", "auto"},
-		{"idea/shop-1", "main", "main", "manual"},
-		{"main", "", "main", "manual"},
-	} {
-		root, repo, td := autoRepo(t)
-		t.Setenv("SMITHY_CONFIG", filepath.Join(root, "config.json"))
-		testkit.Git(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-		testkit.Git(t, repo, "update-ref", "refs/remotes/origin/idea/shop-1", "HEAD")
-		writeFile(t, filepath.Join(td, "01-tes-1-add-pagination.md"), "# 01 · Add pagination\nStatus: todo\nBlocked by: none\nBase: "+c.base+"\nPR: -\nKey: TES-1\nRef: linear:uuid-1\n")
-		args := []string{"init", td, "--repo", repo}
-		if c.flag != "" {
-			args = append(args, "--base", c.flag)
-		}
-		o, er, code := capture(t, func() int { return Batch(args) })
-		if code != 0 {
-			t.Fatalf("%d %s", code, er)
-		}
-		raw, _ := os.ReadFile(filepath.Join(strings.TrimSpace(o), "batch.json"))
-		var m struct {
-			Merge      string
-			Production any
-			Items      []struct{ Base string }
-		}
-		if err := json.Unmarshal(raw, &m); err != nil || len(m.Items) != 2 || m.Items[1].Base != c.wantBase || m.Merge != c.wantMerge || (m.Production == false) != (c.wantBase != "main") {
-			t.Errorf("%+v: %v %s", c, err, raw)
-		}
-	}
-}
-
 // A retry or an issue approved again takes over the stopped item of the earlier auto batch, and only that.
 func TestAnAutoBatchTakesOverAStoppedItem(t *testing.T) {
 	for _, c := range []struct {
@@ -420,18 +385,19 @@ func TestAnAutoBatchTakesOverAStoppedItem(t *testing.T) {
 	}
 }
 
-// A model a person chose reaches the batch from smithy's state; the same words in a task file do not.
+// A model a person chose reaches the batch from their settings; the same words in a task file do not.
 func TestAnAutoBatchShowsTheModelAPersonChose(t *testing.T) {
 	root, repo, td := autoRepo(t)
 	t.Setenv("SMITHY_HOME", filepath.Join(root, "sm"))
-	t.Setenv("SMITHY_CONFIG", filepath.Join(root, "none.json"))
+	conf := filepath.Join(root, "auto.json")
+	t.Setenv("SMITHY_CONFIG", conf)
 	task := filepath.Join(td, "02-tes-2-list-view.md")
 	b, _ := os.ReadFile(task)
 	writeFile(t, task, string(b)+"Pick: codex:gpt-5.5\n\n## What\n\n> Model: codex:gpt-5.5\n")
 	writeFile(t, filepath.Join(root, "sm", "auto", "state.json"), `{"version":1,"launched":{"2026-01-01":[
 		{"source":"linear","key":"uuid-1","id":"TES-1","batch":"auto-2026-01-01-1","item":"01"},
-		{"source":"linear","key":"uuid-2","id":"TES-2","batch":"auto-2026-01-01-1","item":"02"}]},
-		"ideas":{"idea-1":{"id":"idea-1","ready":true,"pick":{"agent":"opencode","model":"deepseek/v4"},"issues":[{"source":"linear","key":"uuid-1","pr":-1}]}}}`)
+		{"source":"linear","key":"uuid-2","id":"TES-2","batch":"auto-2026-01-01-1","item":"02"}]}}`)
+	writeFile(t, conf, `{"auto":{"model":"opencode:deepseek/v4"}}`)
 	o, er, c := capture(t, func() int { return Batch([]string{"init", td, "--repo", repo, "--base", "main"}) })
 	if c != 0 {
 		t.Fatalf("%d %s", c, er)
@@ -439,7 +405,7 @@ func TestAnAutoBatchShowsTheModelAPersonChose(t *testing.T) {
 	dir := strings.TrimSpace(o)
 	raw, _ := os.ReadFile(filepath.Join(dir, "batch.json"))
 	var m struct{ Items []struct{ ID, Pick string } }
-	if err := json.Unmarshal(raw, &m); err != nil || len(m.Items) != 2 || m.Items[0].Pick != "opencode:deepseek/v4" || m.Items[1].Pick != "" {
+	if err := json.Unmarshal(raw, &m); err != nil || len(m.Items) != 2 || m.Items[0].Pick != "opencode:deepseek/v4" || m.Items[1].Pick != "opencode:deepseek/v4" {
 		t.Fatalf("%v %s", err, raw)
 	}
 	if _, er, c := capture(t, func() int { return Brief([]string{filepath.Base(dir), m.Items[0].ID, "--subagent"}) }); c != 2 || !strings.Contains(er, "OpenCode with deepseek/v4") {

@@ -75,11 +75,11 @@ func TestInboxListsNoticesOpensTheDecisionAndMarksRead(t *testing.T) {
 	}
 }
 
-func TestInboxShowsTheLinkOfAnIdeasIssue(t *testing.T) {
+func TestInboxShowsTheLinkOfANotice(t *testing.T) {
 	t.Parallel()
 	m := newChatTest(0)
 	m.width, m.height = 120, 36
-	m.openNotice(api.Notice{ID: 1, Kind: "idea", Title: "1 issue created", Text: "TK-1 · Dark mode", URL: "https://linear.app/acme/issue/TK-1"})
+	m.openNotice(api.Notice{ID: 1, Kind: "pr_ready", Title: "1 issue created", Text: "TK-1 · Dark mode", URL: "https://linear.app/acme/issue/TK-1"})
 	if out := screen(m); !strings.Contains(out, "https://linear.app/acme/issue/TK-1") {
 		t.Fatalf("no link:\n%s", out)
 	}

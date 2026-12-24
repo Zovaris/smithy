@@ -389,7 +389,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
 	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
-	api.Route = api.RouteIntake(RouteBack)
+	api.Route = api.RouteChat(RouteBack)
 	tctx, stopTails := context.WithCancel(context.Background())
 	var bg sync.WaitGroup
 	defer func() {
@@ -401,7 +401,6 @@ func foreground(ctx context.Context, o runOpts) int {
 	spawn := func(f func()) { bg.Add(1); go func() { defer bg.Done(); f() }() }
 	api.Ctx = tctx
 	_ = api.Resume()
-	api.ResumeIdeas()
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
@@ -441,7 +440,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	}
 	conns = append(conns, own...)
 	if len(conns) > 0 {
-		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
+		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input,
 			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}

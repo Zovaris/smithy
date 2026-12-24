@@ -24,7 +24,7 @@ func chanList() api.ChannelList {
 		Channels: []api.Channel{
 			{Key: "slack/C0123456", At: -1, Name: "slack notifications", App: "slack", Bot: "default", Channel: "C0123456", Mode: "notify", Users: []string{"U1"}, From: "connect.slack.notify", Older: []string{"connect.slack.notify"}},
 			{Key: "slack/C0999999", At: 0, Name: "team chat", App: "slack", Bot: "default", Channel: "C0999999", Mode: "chat", Trigger: "all"},
-			{Key: "discord/600", At: 1, Name: "client ideas", App: "discord", Bot: "default", Channel: "600", Mode: "ideas", Trigger: "tag", Project: "/code/shop", Users: []string{"5"}},
+			{Key: "discord/600", At: 1, Name: "client talk", App: "discord", Bot: "default", Channel: "600", Mode: "chat", Trigger: "tag", Project: "/code/shop", Users: []string{"5"}},
 			{Key: "discord/x", At: 2, Name: "typo", App: "discord", Bot: "default", Channel: "x", Mode: "chat", Error: "channel must be the numeric id of a server text channel"},
 		}}
 }
@@ -97,7 +97,7 @@ func TestChannelsListAndTestSend(t *testing.T) {
 	f := &fakeSettings{}
 	m := channelsUI(f, 160)
 	has(t, m, "Slack", "slack notifications", "team chat", "chat · all messages · default project · hears nobody", "from the setting connect.slack.notify",
-		"Discord", "client ideas", "ideas · #smithy only · in shop", "off: channel must be the numeric id", "Bots", "Slack default")
+		"Discord", "client talk", "chat · #smithy only · in shop", "off: channel must be the numeric id", "Bots", "Slack default")
 	m = presses(m, "down", "t")
 	has(t, m, "slack notifications: sent", "not_in_channel")
 	run := func(cmd string) string {
@@ -108,8 +108,8 @@ func TestChannelsListAndTestSend(t *testing.T) {
 	if out := run("/channels test"); !strings.Contains(out, "slack notifications: sent") || !strings.Contains(out, "not_in_channel") {
 		t.Fatalf("test results:\n%s", out)
 	}
-	run("/channels test client ideas")
-	if strings.Join(f.tested, ";") != "slack/C0999999;;client ideas" {
+	run("/channels test client talk")
+	if strings.Join(f.tested, ";") != "slack/C0999999;;client talk" {
 		t.Fatalf("tested %q", f.tested)
 	}
 }
@@ -133,7 +133,7 @@ func TestAddAChannelWithANewBotNeverShowsTheToken(t *testing.T) {
 		m = presses(m, "down")
 		has(t, m, "the number after #")
 		m = typeIn(m, "-1001")
-		m = presses(m, "down", "right", "right") // chat, ideas, alerts only
+		m = presses(m, "down", "right") // chat, alerts only
 		has(t, m, "alerts only")
 		if strings.Contains(screen(m), "Prompt") || strings.Contains(screen(m), "Project") {
 			t.Fatalf("an alerts channel has no prompt or project:\n%s", screen(m))
@@ -157,11 +157,11 @@ func TestEditShowsErrorsByTheirFieldAndKeepsTheFormWhenStale(t *testing.T) {
 	t.Parallel()
 	f := &fakeSettings{}
 	m := presses(channelsUI(f, 110), "down", "down", "enter")
-	has(t, m, "Edit client ideas", "/code/shop", "#smithy or a mention")
+	has(t, m, "Edit client talk", "/code/shop", "#smithy or a mention")
 	m = typeIn(m, " 2")
 	f.refuse = &api.FieldError{Field: "users", Msg: "user ids are long numbers"}
 	m = presses(m, "ctrl+s")
-	has(t, m, "user ids are long numbers", "client ideas 2")
+	has(t, m, "user ids are long numbers", "client talk 2")
 	if m.chans.form.sel != "users" {
 		t.Fatalf("the wrong field is not the one typed into: %s", m.chans.form.sel)
 	}
@@ -170,9 +170,9 @@ func TestEditShowsErrorsByTheirFieldAndKeepsTheFormWhenStale(t *testing.T) {
 	f.chans.Channels = append(f.chans.Channels[:1:1], f.chans.Channels[2:]...)
 	f.chans.Channels[1].At = 0
 	m = presses(m, "ctrl+s")
-	has(t, m, "changed somewhere else", "client ideas 2")
+	has(t, m, "changed somewhere else", "client talk 2")
 	m = presses(m, "ctrl+s")
-	if e := f.edits[len(f.edits)-1]; e.Rev != "r2" || e.At != 0 || e.Key != "discord/600" || e.Channel.Name != "client ideas 2" || e.Channel.Trigger != "tag" {
+	if e := f.edits[len(f.edits)-1]; e.Rev != "r2" || e.At != 0 || e.Key != "discord/600" || e.Channel.Name != "client talk 2" || e.Channel.Trigger != "tag" {
 		t.Fatalf("%+v", e)
 	}
 	if m.chans.form != nil {

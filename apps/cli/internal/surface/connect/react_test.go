@@ -150,7 +150,7 @@ func TestLongCodeBlockIsClosedInEachMessage(t *testing.T) {
 		room := &Room{Bot: b, Channel: Channel{App: "slack", ID: "C1", Mode: ModeChat}}
 		h := hub(t, room)
 		h.load()
-		h.bind(room.Name(), "s1", "t1", true)
+		h.bind(room.Name(), "s1", "t1")
 		h.Reply(context.Background(), "s1", "1", first+"\n"+strings.Repeat("line of code\n", 300)+"```\nend")
 		if len(b.texts) < 3 {
 			t.Fatal(len(b.texts))
