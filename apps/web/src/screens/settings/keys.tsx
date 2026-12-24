@@ -1,10 +1,32 @@
 // API keys, kept on the daemon's machine: stored ones (replace, remove) and the services with none.
 import { useState } from "preact/hooks";
-import { Box, Btn, Empty, I, Row } from "../../kit/kit";
+import { Box, Brand, Btn, Empty, Harness, I, Row } from "../../kit/kit";
 import { removeKey, setKey, type Settings } from "../../lib/actions";
 import { Ask, Field, Modal, Pick, type Question, say, why } from "./parts";
 
-const SERVICES = ["anthropic", "openai", "openrouter", "deepseek", "gemini", "linear", "telegram", "slack", "discord"];
+const MODELS: Record<string, string> = {
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  openrouter: "OpenRouter",
+  deepseek: "DeepSeek",
+  gemini: "Gemini",
+};
+const NAMES: Record<string, string> = {
+  ...MODELS,
+  linear: "Linear",
+  telegram: "Telegram",
+  slack: "Slack",
+  discord: "Discord",
+};
+const SERVICES = Object.keys(NAMES);
+const nameOf = (svc: string) => NAMES[svc] ?? svc;
+
+const Lead = ({ svc }: { svc: string }) =>
+  MODELS[svc] ? (
+    <Harness a={"api:" + svc} z={36} />
+  ) : (
+    <span class="ic">{svc === "slack" ? <I n="hash" /> : NAMES[svc] ? <Brand n={svc} /> : <I n="key" />}</span>
+  );
 
 function Add({ start, saved, close }: { start: string; saved: () => unknown; close: () => void }) {
   const [svc, setSvc] = useState(SERVICES.includes(start) || !start ? start || SERVICES[0] : "other");
@@ -17,7 +39,7 @@ function Add({ start, saved, close }: { start: string; saved: () => unknown; clo
     if (!name || !key) return;
     try {
       await setKey(name, key);
-      say("stored the " + name + " key");
+      say("stored the " + nameOf(name) + " key");
       saved();
       close();
     } catch (x) {
@@ -47,7 +69,7 @@ function Add({ start, saved, close }: { start: string; saved: () => unknown; clo
             label="Service"
             v={svc}
             set={setSvc}
-            of={[...SERVICES, "other"].map((x) => [x, x === "other" ? "Other" : x])}
+            of={[...SERVICES, "other"].map((x) => [x, x === "other" ? "Other" : nameOf(x)])}
           />
         </div>
         {svc === "other" && (
@@ -82,20 +104,15 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
   const unset = SERVICES.filter((x) => !st.keys.some((k) => k.service === x));
   const remove = (svc: string) =>
     setQ({
-      t: "Remove the " + svc + " key?",
+      t: "Remove the " + nameOf(svc) + " key?",
       d: "What uses it stops working until you store it again.",
       verb: "Remove",
       yes: () =>
         removeKey(svc).then(
-          () => (say("removed the " + svc + " key"), saved()),
+          () => (say("removed the " + nameOf(svc) + " key"), saved()),
           (e) => say("error: " + why(e)),
         ),
     });
-  const tile = (
-    <span class="ic">
-      <I n="key" />
-    </span>
-  );
   return (
     <>
       <section class="box" id="set-keys">
@@ -110,15 +127,20 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
           {st.keys.map((k) => (
             <Row
               key={k.service}
-              lead={tile}
-              t={k.service}
+              lead={<Lead svc={k.service} />}
+              t={nameOf(k.service)}
               d={<code>{k.masked}</code>}
               right={
                 <>
-                  <Btn k="g" i="turn" label={"Replace the " + k.service + " key"} on={() => setAdd(k.service)}>
+                  <Btn k="g" i="turn" label={"Replace the " + nameOf(k.service) + " key"} on={() => setAdd(k.service)}>
                     Replace
                   </Btn>
-                  <Btn k="d" i="trash" label={"Remove the " + k.service + " key"} on={() => remove(k.service)} />
+                  <Btn
+                    k="d"
+                    i="trash"
+                    label={"Remove the " + nameOf(k.service) + " key"}
+                    on={() => remove(k.service)}
+                  />
                 </>
               }
             />
@@ -135,7 +157,16 @@ export default function Keys({ st, saved }: { st: Settings; saved: () => unknown
       {unset.length > 0 && (
         <Box t="Without a key">
           {unset.map((x) => (
-            <Row key={x} t={x} right={<Btn on={() => setAdd(x)}>Set key</Btn>} />
+            <Row
+              key={x}
+              lead={<Lead svc={x} />}
+              t={nameOf(x)}
+              right={
+                <Btn label={`Set the ${nameOf(x)} key`} on={() => setAdd(x)}>
+                  Set key
+                </Btn>
+              }
+            />
           ))}
         </Box>
       )}

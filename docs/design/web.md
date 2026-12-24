@@ -143,7 +143,8 @@ A bot is a drawn face: 30 shapes, 30 pairs of colours, 15 hairs, 15 eyes, 15 mou
 name chooses one that no other bot has, and you can change it. The 8 older `face:` names stay valid.
 
 - A face moves for a reason: it blinks now and then, looks at you when you point at it, breathes while it
-  works, closes its eyes when it is off. Not all at once, and never flickering.
+  works, closes its eyes when it is off. Not all at once, and never flickering. Appearance has a switch that
+  keeps faces still on this device; their expressions stay.
 - A session has the mark of its harness on a tile, never a face. That is how you tell them apart.
 - No animals, no hearts, no emojis.
 
@@ -242,9 +243,9 @@ and does not draw the mark.
 ## Agent marks
 
 A chat avatar shows the harness's mark: one monochrome path in `currentColor` (no brand colours),
-from `apps/web/src/components/marks.tsx`, a lazy chunk; until it loads, and for a harness without a mark
-(pi, dsh, anything new), the two-letter badge stays. The TUI keeps the agent's name: it has no text
-equivalent.
+from `apps/web/src/components/marks.tsx`. An agent that runs on an API key shows the mark of its service, on
+the Keys page too. One without a mark (FreeHand, a provider of your own, anything new) shows two letters:
+never draw one by hand. The TUI keeps the agent's name: it has no text equivalent.
 
 | Harness | Mark | Source | License |
 |---|---|---|---|
@@ -255,7 +256,15 @@ equivalent.
 | copilot | GitHub Copilot | Simple Icons 16.39.0 `githubcopilot` | CC0-1.0 |
 | grok | Grok | LobeHub icons-static-svg 1.107.0 `grok` | MIT |
 | cursor | Cursor | Simple Icons 16.39.0 `cursor` | CC0-1.0 |
+| pi | Pi | Simple Icons 16.41.0 `pi` | CC0-1.0 |
+| qwen | Qwen | Simple Icons 16.41.0 `qwen` | CC0-1.0 |
+| dsh, api:deepseek | DeepSeek | Simple Icons 16.41.0 `deepseek` | CC0-1.0 |
+| api:anthropic | Anthropic | Simple Icons 16.41.0 `anthropic` | CC0-1.0 |
+| api:gemini | Google Gemini | Simple Icons 16.41.0 `googlegemini` | CC0-1.0 |
+| api:ollama | Ollama | Simple Icons 16.41.0 `ollama` | CC0-1.0 |
+| api:openrouter | OpenRouter | Simple Icons 16.41.0 `openrouter` | CC0-1.0 |
+| api:openai | OpenAI | LobeHub icons-static-svg 1.107.0 `openai` | MIT |
 
 LobeHub icons are MIT (github.com/lobehub/lobe-icons). The marks are trademarks of their owners and
-only name the harness a session runs on.
+only name the harness or the service a session runs on.
 
