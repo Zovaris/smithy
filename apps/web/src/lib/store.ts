@@ -102,7 +102,8 @@ export type Item =
   | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
-// multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
+// multi: several options may be picked (the answer joins them with ", "); other: free text is taken;
+// free: it came without options, so yes and no are only a guess.
 export type Dec = {
   id: string;
   session: string;
@@ -111,6 +112,7 @@ export type Dec = {
   asked: string;
   multi?: boolean;
   other?: boolean;
+  free?: boolean;
   answer?: string;
   by?: string;
   previews?: string[];
@@ -455,6 +457,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
             session: sid,
             question: str(d.question),
             options: options(d.options),
+            free: !given(d.options),
             asked: str(d.asked) || at,
             multi: d.multi === true,
             other: d.other === true,
@@ -517,6 +520,7 @@ export function seed(
         session: sessionOf(p.id),
         question: p.question,
         options: options(p.options),
+        free: !given(p.options),
         asked: p.asked ?? "",
         multi: p.multi === true,
         other: p.other === true,
@@ -527,7 +531,8 @@ export function seed(
 }
 
 // options are a decision's choices, yes or no when it names none.
-const options = (o: unknown): string[] => (Array.isArray(o) && o.length ? o : ["yes", "no"]);
+const given = (o: unknown): o is string[] => Array.isArray(o) && o.length > 0;
+const options = (o: unknown): string[] => (given(o) ? o : ["yes", "no"]);
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
 export const tree = (l: Sess[], up?: string): Sess[] =>

@@ -19,6 +19,10 @@ export function split(q: string): { title: string; code: string } {
   return { title: q, code: "" };
 }
 
+/** shortPR writes the address of a pull request as its repository and number. */
+export const shortPR = (s: string) =>
+  s.replace(/https?:\/\/[^\s/]+\/\S*?([^\s/]+)\/(?:-\/)?(?:pull|merge_requests)\/(\d+)/g, "$1 #$2");
+
 const LABEL: Record<string, string> = {
   "run once": "Run once",
   "always allow this pattern": "Always allow",

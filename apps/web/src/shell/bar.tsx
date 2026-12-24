@@ -4,6 +4,7 @@ import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { statusLine, useServers } from "../components/servers";
 import { Mark } from "../components/mark";
+import { shortPR } from "../components/ui";
 import { DecisionRow } from "../kit/decision";
 import { Btn, Dial, Harness, I, type Icon, Pop, Row, Switch, Who } from "../kit/kit";
 import { currentServer, pickServer } from "../lib/auth";
@@ -160,7 +161,7 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
                       <I n={newsIcon(n.kind)} />
                     </span>
                   }
-                  t={n.title}
+                  t={shortPR(n.title)}
                   d={n.text?.split("\n")[0]}
                   on={() => (shut(), openNews(n))}
                   right={<span class="t3">{ago(n.time)}</span>}

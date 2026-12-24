@@ -292,6 +292,7 @@ describe("fold", () => {
     const s = seed(seed(blank(), [{ id: "guard:ab", question: "Run x?" }]), [{ id: "guard:ab", question: "Run x?" }]);
     expect(s.decisions).toHaveLength(1);
     expect(s.decisions[0].options).toEqual(["yes", "no"]);
+    expect(s.decisions[0].free).toBe(true);
   });
 });
 
@@ -406,7 +407,7 @@ describe("diff", () => {
   });
 });
 
-import { split } from "../components/ui";
+import { shortPR, split } from "../components/ui";
 describe("guard questions", () => {
   it("pull the command or host out as code", () => {
     expect(split("Run this command? git reset --hard origin/main")).toEqual({
@@ -418,6 +419,11 @@ describe("guard questions", () => {
       code: "evil.example",
     });
     expect(split("Merge #12?")).toEqual({ title: "Merge #12?", code: "" });
+  });
+  it("writes a pull request's address short", () => {
+    expect(shortPR("Merge https://github.com/o/app/pull/4 (b/v1)?")).toBe("Merge app #4 (b/v1)?");
+    expect(shortPR("See https://gitlab.com/g/sub/app/-/merge_requests/7")).toBe("See app #7");
+    expect(shortPR("Read https://example.com/pull")).toBe("Read https://example.com/pull");
   });
 });
 

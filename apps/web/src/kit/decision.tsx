@@ -1,17 +1,18 @@
 // A question that waits for you, on one line: who asks, what, and its answers. On a chat it is a
 // panel over the composer (features/chat/ask); here it is answered when the answers are short.
 import { useState } from "preact/hooks";
-import { denyOnly, option } from "../lib/askview";
+import { denyOnly, isAsk, option } from "../lib/askview";
 import { decide } from "../lib/live";
 import { notifyError, tell } from "../lib/notify";
 import { origin, originLabel } from "../lib/origin";
 import { ago, type Dec, place, primary, type Sess } from "../lib/store";
-import { label, split } from "../components/ui";
+import { label, shortPR, split } from "../components/ui";
 import { Btn, I, type Icon, Who } from "./kit";
 
 /** kindIcon is what a question is about. */
 export function kindIcon(d: Dec): Icon {
   if (d.id.startsWith("secret:")) return "key";
+  if (d.id.startsWith("routine:")) return "clock";
   if (/^(guard|perm):/.test(d.id)) return "shield";
   if (/\bmerge|integr|pull request/i.test(d.question)) return "merge";
   if (/\bcommit/i.test(d.question)) return "commit";
@@ -31,9 +32,10 @@ export function answerIcon(o: string, main: boolean): Icon {
   if (/change|edit|cambi/i.test(o) && !main) return "edit";
   return main ? "check" : "list";
 }
-/** short says whether a question can be answered on its line: a few short answers and nothing more to read. */
+/** short says whether a question can be answered on its line: a few short answers and nothing more to read. An open question is not: it wants words. */
 export const short = (d: Dec) =>
   !d.multi &&
+  !(d.free && isAsk(d)) &&
   !d.questions?.length &&
   d.options.length > 0 &&
   d.options.length <= 3 &&
@@ -56,7 +58,8 @@ export function DecisionRow({
   const s = sessions[d.session];
   const from = origin(d, sessions);
   const { title, code } = split(d.question);
-  const [first, ...rest] = title.split("\n").filter((l) => l.trim());
+  const [head, ...rest] = title.split("\n").filter((l) => l.trim());
+  const first = shortPR(head ?? "");
   const name = s?.bot || s?.title || (from ? originLabel(from) : "smithy");
   const more = [name, !s?.bot && s ? place(s) : "", code, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))]
     .filter(Boolean)
@@ -100,12 +103,12 @@ export function DecisionRow({
         ) : onOpen ? (
           <button type="button" class="btn" aria-expanded={open} onClick={onOpen}>
             <I n={open ? "x" : "list"} z={16} />
-            {open ? "Close" : d.options.length > 1 ? `See the ${d.options.length} options` : "Answer"}
+            {open ? "Close" : d.options.length > 1 && !d.free ? `See the ${d.options.length} options` : "Answer"}
           </button>
         ) : (
           <a class="btn" href={href}>
             <I n="list" z={16} />
-            {d.options.length > 1 ? `See the ${d.options.length} options` : "Answer"}
+            {d.options.length > 1 && !d.free ? `See the ${d.options.length} options` : "Answer"}
           </a>
         )}
       </span>
