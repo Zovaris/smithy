@@ -69,10 +69,11 @@ export const sortBots = (l: BotNow[]) =>
 
 /** botChat is where you talk with a bot here: the newest conversation you started in smithy, "New topic" starts another. */
 export const botChat = (b: BotNow | undefined): Sess | undefined =>
-  b?.talks.find((s) => s.channel === "web" && !s.routine && !s.cut_to);
+  b?.talks.find((s) => s.channel === "web" && !s.routine && !s.parent && !s.cut_to);
 
 /** talkPlace is where a conversation of a bot happens. */
 export const talkPlace = (s: Sess, b?: BotInfo) => {
+  if (s.parent) return "asked by a bot";
   if (s.channel === "web" || !s.channel) return "here";
   const app = s.channel.split("/")[0];
   return b?.channels.length === 1 && b.channels[0].app === app ? "#" + b.channels[0].name : app;

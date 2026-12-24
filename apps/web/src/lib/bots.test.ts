@@ -139,6 +139,10 @@ describe("a bot as it stands", () => {
   it("says where a conversation is", () => {
     const one = bot({ channels: [{ name: "talk", app: "discord" }] });
     expect(talkPlace(talk("a", "ideas", "1"))).toBe("here");
+    expect(talkPlace(talk("a", "ideas", "1", { channel: "web", parent: "s-1" }))).toBe("asked by a bot");
+    expect(
+      botChat(botNow(bot({}), store([talk("a", "ideas", "1", { channel: "web", parent: "s-1" })]))),
+    ).toBeUndefined();
     expect(talkPlace(talk("a", "ideas", "1", { channel: "discord/5" }), one)).toBe("#talk");
     expect(talkPlace(talk("a", "ideas", "1", { channel: "slack/5" }), one)).toBe("slack");
   });
