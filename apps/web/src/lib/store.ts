@@ -132,6 +132,8 @@ export type Store = {
   ctx?: Record<string, { used: number; est?: boolean }>;
   cache?: Record<string, Cache>;
   limits?: Record<string, Limits>;
+  // compacting is the sessions whose start is being summed up now.
+  compacting?: Record<string, boolean>;
 };
 
 export type Note = { at: string; workflow: string; title: string; text: string };
@@ -178,7 +180,7 @@ export function sessionOf(id: string, session = ""): string {
 }
 
 type Turn = Extract<Item, { kind: "agent" }>;
-type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits";
+type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits" | "compacting";
 
 // fold applies one event; a live event costs a copy of the maps it touches.
 export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
@@ -313,6 +315,20 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_context":
         if (d.used) own("ctx")[id] = d.estimated ? { used: d.used, est: true } : { used: d.used };
         return;
+      case "session_compaction": {
+        if (!sess) return;
+        const state = str(d.state);
+        own("compacting")[id] = state === "queued" || state === "running";
+        if (state === "done")
+          items(id).push({ kind: "note", text: "The start of this chat was summed up to free space.", at });
+        if (state === "failed")
+          items(id).push({
+            kind: "note",
+            text: "The chat could not be summed up" + (d.detail ? ": " + str(d.detail) : "."),
+            at,
+          });
+        return;
+      }
       case "session_links":
         own("links")[id] = d as Links;
         return;

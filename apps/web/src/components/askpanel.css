@@ -291,23 +291,23 @@
   overflow-wrap: anywhere;
   tab-size: 2;
 }
-.askp .hl .kw {
+.askp .hl .q-kw {
   color: var(--t-text);
   font-weight: 500;
 }
-.askp .hl .str {
+.askp .hl .q-str {
   color: var(--t-ok-text);
 }
-.askp .hl .com {
+.askp .hl .q-com {
   color: var(--t-text-3);
 }
-.askp .hl .add {
+.askp .hl .q-add {
   color: var(--t-ok-text);
 }
-.askp .hl .del {
+.askp .hl .q-del {
   color: var(--t-fail-text);
 }
-.askp .hl .hunk {
+.askp .hl .q-hunk {
   color: var(--t-text-3);
 }
 /* Without room beside the column the peek opens above its option, at the panel's right. */

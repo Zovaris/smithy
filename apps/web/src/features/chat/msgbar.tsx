@@ -1,9 +1,10 @@
+// What you can do with an answer: copy it, keep it at hand, hear it, or continue in a copy from it.
+// Then who said it, how long it took and when. A pin is kept on this device.
 import { useEffect, useState } from "preact/hooks";
-import { G } from "../../components/glyphs";
-import { notify } from "../../lib/notify";
+import { type Icon, I } from "../../kit/kit";
+import { copyText } from "../../lib/copy";
 import { clock } from "../../lib/turnmeta";
 import { primeVoice, voiceOf } from "../../lib/voice";
-import "./msgbar.css";
 
 const PINS = "smithy.pins";
 const pins = (): string[] => {
@@ -14,39 +15,15 @@ const pins = (): string[] => {
   }
 };
 
-// MsgBar is the row under an answer: copy, pin, read aloud (when the browser speaks) and fork from
-// here as quiet icons, then agent · model · duration · tok/s · time, muted. It shows on hover or
-// focus of its answer, and stays while pinned or read aloud. Read aloud speaks in ui.voice. A pin is kept on this device.
-export function MsgBar({
-  id,
-  text,
-  who,
-  took,
-  tps,
-  at,
-  onFork,
-}: {
-  id: string;
-  text: string;
-  who: string;
-  took: string;
-  tps: string;
-  at: string;
-  onFork?: () => void;
-}) {
+type P = { id: string; text: string; who: string; took: string; tps: string; at: string; onFork?: () => void };
+export function MsgBar({ id, text, who, took, tps, at, onFork }: P) {
   const [pinned, setPinned] = useState(() => pins().includes(id));
   const [talking, setTalking] = useState(false);
   const speech = typeof speechSynthesis !== "undefined";
   useEffect(() => void (speech && primeVoice()), []);
-  const copy = () =>
-    navigator.clipboard?.writeText(text).then(
-      () => void notify("Copied."),
-      () => void notify("Could not copy."),
-    );
   const pin = () => {
-    const next = pinned ? pins().filter((p) => p !== id) : [...pins(), id];
     try {
-      localStorage.setItem(PINS, JSON.stringify(next));
+      localStorage.setItem(PINS, JSON.stringify(pinned ? pins().filter((p) => p !== id) : [...pins(), id]));
     } catch {
       /* this page only */
     }
@@ -61,43 +38,20 @@ export function MsgBar({
     setTalking(true);
     speechSynthesis.speak(u);
   };
+  const act = (n: Icon, t: string, on: () => void, pressed?: boolean) => (
+    <button type="button" class="ib s" aria-label={t} title={t} aria-pressed={pressed} onClick={on}>
+      <I n={n} z={15} />
+    </button>
+  );
   return (
-    <div class={"msgbar" + (pinned || talking ? " on" : "")}>
-      <button class="mb" aria-label="Copy" title="Copy" onClick={copy} disabled={!text}>
-        <G n="copy" />
-      </button>
-      <button
-        class="mb"
-        aria-label={pinned ? "Unpin" : "Pin"}
-        title={pinned ? "Unpin" : "Pin"}
-        aria-pressed={pinned}
-        onClick={pin}
-      >
-        <G n="pin" />
-      </button>
-      {speech && (
-        <button
-          class="mb"
-          aria-label={talking ? "Stop reading" : "Read aloud"}
-          title={talking ? "Stop reading" : "Read aloud"}
-          aria-pressed={talking}
-          onClick={say}
-          disabled={!text}
-        >
-          <G n="speak" />
-        </button>
-      )}
-      {onFork && (
-        <button
-          class="mb"
-          aria-label="Fork from here"
-          title="Fork from here: a new session with the conversation up to this answer"
-          onClick={onFork}
-        >
-          <G n="fork" />
-        </button>
-      )}
-      <span class="mbm">{[who, took, tps, clock(at)].filter(Boolean).join(" · ")}</span>
+    <div class={pinned || talking ? "acts on" : "acts"}>
+      {text && act("copy", "Copy", () => copyText(text))}
+      {onFork && act("fork", "Continue in a copy from here", onFork)}
+      {act("pin", pinned ? "Do not keep at hand" : "Keep at hand", pin, pinned)}
+      {speech && text && act("sound", talking ? "Stop reading" : "Read aloud", say, talking)}
+      <span class="t3">
+        {[who, took, tps.replace(/ tok\/s avg$/, " tokens a second"), clock(at)].filter(Boolean).join(", ")}
+      </span>
     </div>
   );
 }

@@ -107,7 +107,7 @@
   height: 40px;
   flex: none;
 }
-.sub b {
+.sub > b {
   font-weight: 600;
   font-size: 14px;
   flex: none;
@@ -1327,8 +1327,8 @@
   .ctx {
     display: none;
   }
-  .sub b,
-  .sub .t3 {
+  .sub > b,
+  .sub > .t3 {
     display: none;
   }
   .sub .sp {

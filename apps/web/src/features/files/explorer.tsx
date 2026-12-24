@@ -1,5 +1,3 @@
-import { Dialog } from "@zovaris/sephiro/dialog";
-import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   CHUNK,
@@ -24,10 +22,11 @@ import type { FileHit } from "../../lib/api.gen";
 import "./explorer.css";
 import { Md } from "../../components/md";
 import { keys } from "../../lib/keys";
+import { Btn, Empty, I } from "../../kit/kit";
+import { Layer } from "../review/layer";
 
-// Explorer is /files: the open session's folder, read-only. The tree loads one level per opened
-// folder; each open file is a tab that loads its lines in windows as you scroll, highlighted by
-// the daemon; changed files carry their git mark and open their diff. Nothing here writes.
+// The folder of the session, read only. The tree reads one level at a time; each open file is a tab
+// that reads its lines as you scroll, and shows its change.
 
 type Tab = {
   path: string;
@@ -90,7 +89,7 @@ function Lines({ id, tab, bump }: { id: string; tab: Tab; bump: () => void }) {
   };
   const gutter = String(Math.max(total, 1)).length;
   return (
-    <div class="fx-scroll mono" ref={scroller} style={{ "--gutter": gutter + 1 + "ch" }}>
+    <div class="ly-scroll ly-code" ref={scroller} style={{ "--gutter": gutter + 1 + "ch" }}>
       <div ref={list} style={v.on ? { height: v.size + "px", position: "relative" } : undefined}>
         {v.on
           ? v.items.map((it) => (
@@ -124,7 +123,7 @@ function Tree({
     count: all.length,
     scroller,
     list,
-    estimate: () => 32,
+    estimate: () => (innerWidth > 720 ? 34 : 44),
     key: (i) => all[i]?.path ?? i,
     overscan: 12,
   });
@@ -134,19 +133,17 @@ function Tree({
     return (
       <button
         type="button"
-        class={"fx-row" + (r.path === sel ? " on" : "")}
+        class={"ly-row" + (r.path === sel ? " on" : "")}
         data-index={i}
-        style={{ paddingLeft: 8 + r.depth * 14 + "px" }}
+        style={{ paddingLeft: 10 + r.depth * 16 + "px" }}
         aria-expanded={r.dir ? open.has(r.path) : undefined}
         onClick={() => onPick(r.path, r.dir)}
         title={r.path}
       >
-        <span class="fx-twist" aria-hidden="true">
-          {r.dir ? (open.has(r.path) ? "▾" : "▸") : ""}
-        </span>
-        <span class={"fx-name" + (r.dir ? " dir" : "")}>{r.name}</span>
+        <I n={r.dir ? (open.has(r.path) ? "chev" : "fwd") : "file"} z={14} />
+        <span class="cut">{r.name}</span>
         {m && (
-          <span class={"fx-mark m-" + (m === "•" ? "dot" : m)} aria-label={m === "•" ? "has changes" : "change " + m}>
+          <span class={"ly-mk m-" + (m === "•" ? "dot" : m)} aria-label={m === "•" ? "has changes" : "change " + m}>
             {m}
           </span>
         )}
@@ -154,10 +151,10 @@ function Tree({
     );
   };
   return (
-    <nav class="fx-tree" ref={scroller} aria-label="Files">
+    <nav class="ly-nav" ref={scroller} aria-label="Files">
       <div ref={list} style={v.on ? { height: v.size + "px", position: "relative" } : undefined}>
-        {!kids[""] && <p class="t3 fx-pad">Reading…</p>}
-        {kids[""]?.length === 0 && <p class="t3 fx-pad">Empty folder.</p>}
+        {!kids[""] && <p class="ly-pad">Reading</p>}
+        {kids[""]?.length === 0 && <p class="ly-pad">This folder is empty.</p>}
         {v.on
           ? v.items.map((it) => (
               <div key={it.key} style={at(it, 0)}>
@@ -218,7 +215,6 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
     <div class="fx-jump" role="dialog" aria-label="Go to file">
       <input
         ref={input}
-        class="mono"
         placeholder="Go to file"
         value={query}
         onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
@@ -241,7 +237,7 @@ function Jump({ id, onOpen, onClose }: { id: string; onOpen: (p: string) => void
             <b>{base(p)}</b> <span class="t3">{p}</span>
           </li>
         ))}
-        {!hits.length && <li class="t3">No matching files.</li>}
+        {!hits.length && <li class="t3">No file matches.</li>}
       </ul>
     </div>
   );
@@ -275,7 +271,7 @@ function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => voi
           },
           (e) => {
             if (live) {
-              setRes({ q: query, hits: [], notice: "can't search: " + String((e as Error).message ?? e) });
+              setRes({ q: query, hits: [], notice: "could not search: " + String((e as Error).message ?? e) });
               setI(0);
             }
           },
@@ -310,12 +306,11 @@ function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => voi
     res?.notice ?? "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   return (
     <div class="fx-jump" role="dialog" aria-label="Search the folder">
       <input
         ref={input}
-        class="mono"
         placeholder="Search every file"
         value={query}
         onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
@@ -335,13 +330,13 @@ function Grep({ id, onOpen, onClose }: { id: string; onOpen: (h: FileHit) => voi
               onOpen(h);
             }}
           >
-            <span class="mono fx-hit">
+            <span class="fx-hit">
               {h.path}:{h.line}
             </span>{" "}
-            <span class="mono t3">{h.text.trim()}</span>
+            <span class="t3">{h.text.trim()}</span>
           </li>
         ))}
-        {res && !hits.length && <li class="t3">No matching lines.</li>}
+        {res && !hits.length && <li class="t3">Nothing matches.</li>}
         {foot && <li class="t3">{foot}</li>}
       </ul>
     </div>
@@ -439,7 +434,7 @@ export default function Explorer({
         bump();
       },
       (e) => {
-        t.notice = "Can't read this file: " + String((e as Error).message ?? e);
+        t.notice = "Could not read this file: " + String((e as Error).message ?? e);
         t.total = 0;
         bump();
       },
@@ -479,101 +474,81 @@ export default function Explorer({
     setCur(Math.min(cur, Math.max(n.length - 1, 0)));
   };
   const t = tabs[cur];
+  const act = (f: () => void) => () => (f(), bump());
   return (
-    <Dialog
-      open
-      onClose={jump || grep ? back : onClose}
-      title={
-        <span>
-          Files{" "}
-          <span class="t3 mono fx-dir" title={dir}>
-            {dir?.split("/").slice(-2).join("/")}
-          </span>
-        </span>
+    <Layer
+      id={id}
+      kind="files"
+      close={jump || grep ? back : onClose}
+      t={dir?.split("/").pop() || "Files"}
+      sub={t && t.path + (t.total ? `, ${t.total.toLocaleString()} ${t.total === 1 ? "line" : "lines"}` : "")}
+      acts={
+        <>
+          <Btn s k="g" i="file" on={() => (setGrep(false), setJump(true))}>
+            Go to file
+          </Btn>
+          <Btn s k="g" i="search" on={() => (setJump(false), setGrep(true))}>
+            Search
+          </Btn>
+        </>
       }
-      className="fx-dialog"
       keys={[
-        { key: keys("ctrl+P"), label: "go to file" },
-        { key: keys("ctrl+shift+F"), label: "search" },
-        { key: "esc", label: "close" },
+        [keys("mod+P"), "go to a file"],
+        [keys("mod+shift+F"), "search in all"],
+        ["esc", "close"],
       ]}
     >
-      <div class="fx">
+      <div class="ly-in">
         <Tree kids={kids} open={open} sel={t?.path ?? ""} marks={marks} onPick={pick} />
-        <section class="fx-pane" aria-label="File" ref={pane} tabIndex={-1}>
-          {tabs.length > 0 && (
-            <div class="fx-tabs" role="tablist">
-              {tabs.map((x, i) => (
-                <span class={"fx-tab" + (i === cur ? " on" : "")}>
-                  <button type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)} title={x.path}>
-                    {base(x.path)}
-                    {marks[x.path] && <span class={"fx-mark m-" + marks[x.path]}>{marks[x.path]}</span>}
-                  </button>
-                  <button type="button" class="fx-x" aria-label={"Close " + base(x.path)} onClick={() => close(i)}>
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
+        <section class="ly-pane" aria-label="File" ref={pane} tabIndex={-1}>
           {t && (
-            <div class="fx-bar">
-              <span class="mono t3 fx-path">
-                {t.path}
-                {t.total ? " · " + t.total.toLocaleString() + " lines" : ""}
-              </span>
-              <span class="fx-acts">
-                {t.showDiff && (
-                  <button
-                    type="button"
-                    class="fx-btn"
-                    aria-pressed={!!t.split}
-                    onClick={() => {
-                      t.split = !t.split;
-                      bump();
-                    }}
-                  >
-                    {t.split ? "Unified" : "Split"}
-                  </button>
-                )}
-                {isMd(t.path) && !t.showDiff && (
-                  <button
-                    type="button"
-                    class="fx-btn"
-                    aria-pressed={!t.rendered}
-                    onClick={() => {
-                      t.rendered = !t.rendered;
-                      bump();
-                    }}
-                  >
-                    {t.rendered ? "Source" : "Rendered"}
-                  </button>
-                )}
-                <button type="button" class="fx-btn" aria-pressed={t.showDiff} onClick={() => toggleDiff(t)}>
-                  {t.showDiff ? "File" : "Diff"}
-                </button>
-              </span>
+            <div class="fx-top">
+              <div class="fx-tabs" role="tablist">
+                {tabs.map((x, i) => (
+                  <span class={"fx-tab" + (i === cur ? " on" : "")}>
+                    <button type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)} title={x.path}>
+                      {base(x.path)}
+                      {marks[x.path] && <span class={"ly-mk m-" + marks[x.path]}>{marks[x.path]}</span>}
+                    </button>
+                    <button type="button" aria-label={"Close " + base(x.path)} onClick={() => close(i)}>
+                      <I n="x" z={13} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              {t.showDiff && (
+                <Btn s k="g" on={act(() => (t.split = !t.split))}>
+                  {t.split ? "Unified" : "Split"}
+                </Btn>
+              )}
+              {isMd(t.path) && !t.showDiff && (
+                <Btn s k="g" on={act(() => (t.rendered = !t.rendered))}>
+                  {t.rendered ? "Source" : "Rendered"}
+                </Btn>
+              )}
+              <Btn s k="g" on={() => toggleDiff(t)}>
+                {t.showDiff ? "File" : "Change"}
+              </Btn>
             </div>
           )}
           {!t && (
-            <p class="t3 fx-pad">
-              Pick a file, press {keys("ctrl+P")} to go to one, or {keys("ctrl+shift+F")} to search every file.{" "}
-              <button type="button" class="fx-btn" onClick={() => setGrep(true)}>
+            <Empty i="files" t="Choose a file" d="Go to one by name, or search what they say.">
+              <Btn i="search" on={() => setGrep(true)}>
                 Search
-              </button>
-            </p>
+              </Btn>
+            </Empty>
           )}
           {t && t.showDiff && (
-            <div class="fx-scroll mono fx-diff">
-              {!t.diff && <p class="t3 fx-pad">Reading the diff…</p>}
-              {t.diff?.length === 0 && <p class="t3 fx-pad">No changes against HEAD.</p>}
-              {t.diff && !t.split && t.diff.map((l) => <div class={"fx-dline " + diffClass(l)}>{l || " "}</div>)}
+            <div class="ly-scroll ly-code">
+              {!t.diff && <p class="ly-pad">Reading the change</p>}
+              {t.diff?.length === 0 && <p class="ly-pad">Nothing changed in it since the last commit.</p>}
+              {t.diff && !t.split && t.diff.map((l) => <div class={"ly-line " + diffClass(l)}>{l || " "}</div>)}
               {t.diff &&
                 t.split &&
                 split(t.diff).map(([a, b]) => (
                   <div class="fx-split">
-                    <div class={"fx-dline " + (a.startsWith("+") ? "" : diffClass(a))}>{a || " "}</div>
-                    <div class={"fx-dline " + (b.startsWith("-") ? "" : diffClass(b))}>{b || " "}</div>
+                    <div class={"ly-line " + (a.startsWith("+") ? "" : diffClass(a))}>{a || " "}</div>
+                    <div class={"ly-line " + (b.startsWith("-") ? "" : diffClass(b))}>{b || " "}</div>
                   </div>
                 ))}
             </div>
@@ -581,16 +556,14 @@ export default function Explorer({
           {t &&
             !t.showDiff &&
             (t.notice ? (
-              <p class="fx-notice fx-pad">{t.notice}</p>
+              <p class="ly-pad">{t.notice}</p>
             ) : t.total === undefined ? (
-              <p class="t3 fx-pad">Reading…</p>
+              <p class="ly-pad">Reading</p>
             ) : t.rendered && t.chunks[0] ? (
-              <div class="fx-scroll fx-pad fx-md">
+              <div class="ly-scroll fx-md">
                 <Md text={t.chunks[0].lines.join("\n")} />
                 {t.total > t.chunks[0].lines.length && (
-                  <p class="t3">
-                    The first {t.chunks[0].lines.length} lines are rendered; Source shows the whole file.
-                  </p>
+                  <p class="t3">These are its first {t.chunks[0].lines.length} lines. Source has all of it.</p>
                 )}
               </div>
             ) : (
@@ -600,6 +573,6 @@ export default function Explorer({
           {grep && <Grep id={id} onOpen={(h) => openFile(h.path, false, h.line)} onClose={back} />}
         </section>
       </div>
-    </Dialog>
+    </Layer>
   );
 }

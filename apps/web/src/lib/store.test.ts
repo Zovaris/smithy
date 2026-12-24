@@ -50,6 +50,22 @@ describe("fold", () => {
     expect(s.sessions["s-b"].parent).toBe("s-a");
     expect(tree(sessions(s)).map((x) => x.id)).toEqual(["s-z", "s-a", "s-b"]);
   });
+  it("says while a chat is being summed up, then leaves a line with how it went", () => {
+    const busy = run(started(), ev("session_compaction", { state: "running" }));
+    expect(busy.compacting?.["s-1"]).toBe(true);
+    expect(busy.convo["s-1"]).toEqual([]);
+    const done = run(
+      started(),
+      ev("session_compaction", { state: "queued" }),
+      ev("session_compaction", { state: "done" }),
+    );
+    expect(done.compacting?.["s-1"]).toBe(false);
+    expect(done.convo["s-1"]).toMatchObject([
+      { kind: "note", text: "The start of this chat was summed up to free space." },
+    ]);
+    const bad = run(started(), ev("session_compaction", { state: "failed", detail: "no model" }));
+    expect(bad.convo["s-1"]).toMatchObject([{ kind: "note", text: "The chat could not be summed up: no model" }]);
+  });
   it("marks the answer a failed status ends as failed, and only that one", () => {
     const s = run(
       started(),

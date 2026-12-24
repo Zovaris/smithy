@@ -9,7 +9,7 @@
 // a text box of its own and the keys go to one panel at a time, and over /chill.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { denyOnly, hasPreview, joinAnswers, option, step } from "../lib/askview";
-import { confirms, isAsk } from "../lib/chill";
+import { confirms, isAsk } from "../lib/askview";
 import { decide, useLive } from "../lib/live";
 import { origin, originLabel } from "../lib/origin";
 import { href } from "../lib/router";

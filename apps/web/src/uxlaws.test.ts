@@ -35,14 +35,3 @@ describe("feedback after an action is a toast, never content pushed above the pa
     expect(src("./main.tsx")).not.toContain('class="t3 note"');
   });
 });
-
-describe("/btw pane", () => {
-  it("takes the side panel's column instead of adding a third one", () => {
-    expect(src("./features/chat/btw.css")).toMatch(
-      /min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s,
-    );
-  });
-  it("offers no Add to session for a failed answer", () => {
-    expect(src("./features/chat/btw.tsx")).toMatch(/\{!it\.err && \(?\s*<Button/);
-  });
-});

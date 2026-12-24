@@ -1,7 +1,6 @@
 // The argument each smithy command takes, as the composer's ghost text after the command chip:
 // the same words as the TUI's argHints. Loaded once a message starts with `/`.
 import { ACTIONS } from "./commands";
-import "./args.css";
 
 export const ARGS: Record<string, string> = {
   btw: "ask a side question…",

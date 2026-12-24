@@ -1,145 +1,73 @@
 .btw {
   position: fixed;
-  z-index: 40;
+  z-index: 24;
+  top: 104px;
+  right: 18px;
+  width: min(400px, calc(100vw - 24px));
+  max-height: 50dvh;
   display: flex;
   flex-direction: column;
+  padding: 10px;
+  border-radius: 20px;
   background: var(--t-card);
-  border: 1px solid var(--t-line);
-  top: 64px;
-  right: 16px;
-  width: min(400px, calc(100vw - 32px));
-  max-height: 45dvh;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
-  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--t-line-strong),
+    var(--shadow);
 }
-.btw-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 8px 16px;
-  border-bottom: 1px solid var(--t-line);
-}
-.btw-head h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--t-text);
-}
-.btw-list {
-  overflow: auto;
-  padding: 0 16px;
+.btw-l {
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
 }
-.btw-item {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--t-line);
-}
-.btw-item:last-child {
-  border-bottom: 0;
-}
-.btw-q {
-  margin: 0 0 8px;
-  font-weight: 600;
-  color: var(--t-text);
+.btw section {
+  padding: 6px 10px 12px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
-.btw .btw-a {
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--t-text);
+.btw section + section {
+  border-top: 1px solid var(--t-line);
+  padding-top: 12px;
 }
-.btw .btw-meta {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--t-text-3);
+.btw section b {
+  font-weight: 500;
 }
-.btw .btw-wait {
-  margin: 0;
-  color: var(--t-text-2);
+.btw section > div:last-child {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
 }
-.btw .btw-err {
-  margin: 0;
+.btw .t3 {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.btw-err {
   color: var(--t-fail-text);
 }
-.btw-ask {
+.btw form {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 10px 12px 12px 16px;
-  border-top: 1px solid var(--t-line);
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 13px;
+  background: var(--sel);
 }
-.btw-ask textarea {
+.btw input {
   flex: 1;
   min-width: 0;
-  resize: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--t-text);
-  background: var(--t-bg);
-  border: 1px solid var(--t-line);
-  border-radius: var(--radius);
-  padding: 6px 8px;
-  max-height: 120px;
-  field-sizing: content;
+  height: 32px;
+  border: 0;
+  background: none;
+  outline: none;
 }
-.btw-ask textarea:focus-visible {
-  outline: 2px solid var(--t-ember);
-  outline-offset: -1px;
-}
-.btw-acts {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 10px;
-}
-/* The aside takes the side panel's column (352px) while it is open; with no side panel column the app makes room. */
-@media (min-width: 1100px) {
-  html.btw-on .app {
-    margin-right: 352px;
-  }
+@media (max-width: 720px) {
   .btw {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 352px;
-    max-height: none;
-    border-width: 0 0 0 1px;
-    box-shadow: none;
-    background: var(--t-side);
+    top: 60px;
+    right: 12px;
   }
-  .btw-list {
-    flex: 1;
-  }
-}
-@media (min-width: 1280px) {
-  html.btw-on .app.with-rail {
-    margin-right: 0;
-  }
-  html.btw-on .app.with-rail > .rail:not(.sheet) {
-    visibility: hidden;
-    opacity: 0;
-  }
-}
-/* Opens by dropping 8px into place and fading in (180ms fade, 240ms settle, ease-out); each new answer settles in. */
-.btw {
-  transition:
-    opacity var(--sph-motion-normal) var(--sph-ease-emphasis),
-    translate var(--sph-motion-slow) var(--sph-ease-emphasis);
-}
-.btw-item {
-  transition:
-    opacity var(--sph-motion-normal) var(--sph-ease-emphasis),
-    translate var(--sph-motion-normal) var(--sph-ease-emphasis);
-}
-@starting-style {
-  .btw {
-    opacity: 0;
-    translate: 0 -8px;
-  }
-  .btw-item {
-    opacity: 0;
-    translate: 0 4px;
+  .btw input {
+    height: 40px;
+    font-size: 16px;
   }
 }

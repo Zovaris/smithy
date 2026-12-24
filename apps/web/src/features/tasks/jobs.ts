@@ -27,4 +27,6 @@ export function foldOutput(l: ShellLine[], m: Push): ShellLine[] {
 export const status = (j: Job) =>
   j.state === "running" || j.state === "stopped" ? j.state : j.error || "exit " + j.code;
 
-export const ended = (j: Job) => `Task ${j.id} ${j.state === "done" ? "finished" : j.state}: ${j.cmd}`;
+/** ended is what to say of a job that stopped by itself, "" when there is nothing to tell: you stopped it, or it was over before you looked away. */
+export const ended = (j: Job) =>
+  j.state === "stopped" || j.took_ms < 3000 ? "" : `${j.state === "done" ? "Finished" : "Failed"}: ${j.cmd}`;
