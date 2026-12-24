@@ -1,0 +1,123 @@
+.float.over {
+  box-shadow:
+    inset 0 0 0 1px var(--t-line-strong),
+    var(--shadow);
+}
+.float .nums b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.float .nums span {
+  padding-inline: 10px;
+}
+.bs-v {
+  font-size: 13px;
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.bs-r {
+  font-size: 12px;
+  padding-right: 6px;
+}
+.bs-bad {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin: 0 4px 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--t-fail) 12%, transparent);
+}
+.bs-bad svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--t-fail-text);
+}
+.bs-file + .bs-file {
+  border-top: 1px solid var(--t-line);
+}
+.bs-file > .row {
+  width: 100%;
+  text-align: start;
+}
+.bs-n {
+  font-size: 13px;
+  gap: 8px !important;
+  font-variant-numeric: tabular-nums;
+}
+.bs-n em {
+  font-style: normal;
+  color: var(--t-ok-text);
+}
+.bs-n s {
+  text-decoration: none;
+  color: var(--t-fail-text);
+}
+.bs-n svg {
+  transition: rotate 0.2s;
+}
+[aria-expanded="true"] > .bs-n svg {
+  rotate: 180deg;
+}
+.grp .diff > div:not(.cnote) {
+  font:
+    13px/1.65 "Geist Mono",
+    ui-monospace,
+    monospace;
+  padding: 0 12px;
+  white-space: pre;
+  min-width: max-content;
+}
+.grp .diff .hunk {
+  color: var(--t-text-3);
+  margin-top: 6px;
+}
+.cnote > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cnote > button:not(.btn) {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--t-text-2);
+}
+.cnote > button:not(.btn):hover {
+  background: var(--hover);
+  color: var(--t-text);
+}
+.grp .tl > p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.grp .tl.err u {
+  background: var(--t-fail);
+}
+.told p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.win-r {
+  background: var(--t-text-3);
+}
+.grp .tl .t3 {
+  white-space: nowrap;
+}
+.grp .bs-d1 {
+  margin-left: 20px;
+}
+.grp .bs-d2 {
+  margin-left: 40px;
+}
+.grp .bs-d3 {
+  margin-left: 60px;
+}
+.grp .bs-d4 {
+  margin-left: 80px;
+}

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "preact/compat";
 import type { Tool } from "../../lib/jump";
 
-const Explorer = lazy(() => import("./explorer"));
+const Explorer = lazy(() => import("../files/explorer"));
 const PRViewer = lazy(() => import("../pr/viewer"));
 const CommitLog = lazy(() => import("../commits/log"));
 
