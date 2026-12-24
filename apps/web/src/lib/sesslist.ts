@@ -1,5 +1,8 @@
 // The Sessions page's list: one page at a time from GET /v1/sessions?limit=&cursor=&status=&agent=
-// &project=&q= (the daemon filters and pages, newest first), so thousands of sessions stay cheap.
+// &project=&q=&background=0 (the daemon filters and pages, newest first), so thousands of sessions
+// stay cheap. Background runs are left out: runsOf lists them from the store.
+import { background, filterSessions, type Sess } from "./store";
+
 export const PAGE_SIZE = 50;
 
 // Filter is the page's controls; "" is any. Status "archived" lists the archived sessions, every
@@ -7,7 +10,7 @@ export const PAGE_SIZE = 50;
 export type Filter = { q: string; status: string; agent: string; project: string };
 
 export function pageURL(f: Filter, cursor = ""): string {
-  const p = new URLSearchParams({ limit: String(PAGE_SIZE) });
+  const p = new URLSearchParams({ limit: String(PAGE_SIZE), background: "0" });
   if (cursor) p.set("cursor", cursor);
   for (const k of ["status", "agent", "project"] as const) if (f[k]) p.set(k, f[k]);
   if (f.q.trim()) p.set("q", f.q.trim());
@@ -38,5 +41,13 @@ export function ageShort(iso: string, now = Date.now()): string {
         : Math.round(s / 86400) + "d";
 }
 
-// runWord is a background run's state in words for the Sessions page ("waiting" is you).
-export const runWord = (state: string) => (state === "waiting" ? "waiting on you" : state);
+/** runsOf is the background runs the filter keeps: they have a list of their own. */
+export const runsOf = (ss: Sess[], f: Filter): Sess[] =>
+  filterSessions(ss, f.q).filter(
+    (s) =>
+      background(s) &&
+      !!s.archived === (f.status === "archived") &&
+      (!f.status || f.status === "archived" || s.status === f.status) &&
+      (!f.agent || s.agent === f.agent) &&
+      (!f.project || s.dir === f.project),
+  );

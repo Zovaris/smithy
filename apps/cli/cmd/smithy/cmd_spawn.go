@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
@@ -20,7 +23,9 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 const announceEnv = "SMITHY_ANNOUNCE_ID"
@@ -190,6 +195,27 @@ func chatTurn() bool {
 		os.Getenv(tasktree.TaskEnv) == "" && os.Getenv(agents.WorkerEnv) == ""
 }
 
+// promptTitle is the first line of a prompt that says something, without its heading marks.
+func promptTitle(file string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	b, _ := io.ReadAll(io.LimitReader(f, 4096))
+	for l := range strings.Lines(string(b)) {
+		t := []rune(proof.Redact(text.Clean(strings.TrimLeft(l, "# \t"))))
+		if !slices.ContainsFunc(t, unicode.IsLetter) {
+			continue
+		}
+		if len(t) > 80 {
+			return strings.TrimSpace(string(t[:80])) + "…"
+		}
+		return string(t)
+	}
+	return ""
+}
+
 func announce(o agents.Options, cli string) func(int) {
 	if chatTurn() {
 		return func(int) {}
@@ -211,7 +237,7 @@ func announce(o agents.Options, cli string) func(int) {
 	} else {
 		b := make([]byte, 5)
 		rand.Read(b)
-		id = "h-" + hex.EncodeToString(b)
+		id = tasktree.RunPrefix + hex.EncodeToString(b)
 	}
 	if w := os.Getenv(agents.WorkerEnv); w != "" && parent == "" {
 		parent = "warden:" + w
@@ -220,7 +246,7 @@ func announce(o agents.Options, cli string) func(int) {
 	if role == "" {
 		role = os.Getenv(tasktree.RoleEnv)
 	}
-	title := cmp.Or(o.Title, filepath.Base(o.PromptFile))
+	title := cmp.Or(o.Title, promptTitle(o.PromptFile), "Background run")
 	end := tasktree.Announce(st, tasktree.Start{ID: id, Agent: cli, Model: o.Model, Role: role, Parent: parent, Dir: o.Cwd, Title: title, PID: os.Getpid(), Start: auto.ProcStart(os.Getpid())})
 	return func(rc int) {
 		status := tasktree.StatusDone

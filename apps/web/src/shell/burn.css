@@ -33,3 +33,52 @@
   border: 0;
   background: none;
 }
+/* A question takes the room the clock and the crew leave, and scrolls inside its card. */
+.calm:has(> .calm-ask) {
+  padding: 58px 0 max(14px, env(safe-area-inset-bottom));
+}
+.calm:has(> .calm-ask) > :not(.calm-ask) {
+  flex: none;
+}
+.calm > .calm-ask {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.calm-ask .pager {
+  flex: none;
+  justify-content: center;
+}
+.calm-ask .dec {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.calm-ask .dec.card .rich > div[role] {
+  max-height: none;
+}
+.calm-ask .dec .ans {
+  position: sticky;
+  bottom: -22px;
+  margin-bottom: -22px;
+  padding: 10px 0 22px;
+  background: var(--t-card);
+}
+@media (max-width: 720px) {
+  .calm:has(> .calm-ask) time {
+    font-size: 44px;
+  }
+  .calm:has(> .calm-ask) .crew {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 0;
+    max-width: 100%;
+    margin: 8px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .calm:has(> .calm-ask) .crew a {
+    flex: none;
+    min-width: 0;
+    padding: 8px 12px;
+  }
+}

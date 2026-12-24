@@ -60,7 +60,8 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/sessions              every session with status working, needs_you, done or failed;
                                  ?dir= keeps the ones started in that folder or below;
                                  ?limit=&cursor=&status=&agent=&project=&q= pages them (max 500),
-                                 with next_cursor and total; status=archived lists archived ones
+                                 with next_cursor and total; status=archived lists archived ones,
+                                 background=1 only the runs started outside a chat, 0 leaves them out
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202

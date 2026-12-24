@@ -9,7 +9,7 @@ import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
 import { arrive, still } from "../../kit/move";
 import { botChat, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
-import { HOME_ROWS, recentSessions } from "../../lib/home";
+import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
 import { sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
@@ -308,7 +308,11 @@ export function NewSession({
                   key={s.id}
                   lead={<Who bot={s.bot} agent={s.agent} z={34} state={look(s)} />}
                   t={s.bot || s.title || "New session"}
-                  d={[s.bot ? s.title : place(s), s.status === "done" ? s.detail : STATUS_WORD[s.status]]
+                  d={[
+                    s.bot ? "" : place(s),
+                    s.status === "done" ? "" : s.status === "cancelled" ? "stopped" : STATUS_WORD[s.status],
+                    lastSaid(live.store, s) || (s.bot ? s.title : ""),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                   href={"#/s/" + encodeURIComponent(s.id)}

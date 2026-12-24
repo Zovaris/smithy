@@ -1,8 +1,10 @@
 // A session's run as steps on one clock: each tool call (from its finish time and how long it took)
 // and each sub-session, its own calls nested under it. Only what the daemon records: a call the
-// runner sent no duration for is a point at its finish time.
+// runner sent no duration for is a point at its finish time. The clock runs only while someone works:
+// the hours a chat waits for your next message are not in it.
 import { resultLine } from "./agenttree";
-import { argLine, type Item, type Sess, type Store } from "./store";
+import type { Item, Sess, Store } from "./store";
+import { toolArg } from "./toolname";
 
 export type Step = {
   id: string;
@@ -49,7 +51,7 @@ function calls(items: Item[]): Step[] {
         out.push({
           id: t.id || "t" + out.length,
           name: t.name,
-          arg: argLine(t),
+          arg: toolArg(t),
           start: end - secs(t.took),
           end,
           status: t.is_error ? "err" : "ok",
@@ -62,7 +64,32 @@ function calls(items: Item[]): Step[] {
 
 const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 
-// run is the session's timeline: its calls and sub-sessions in start order, and the span they cover.
+type Span = [from: number, to: number];
+
+// turns is when the session worked: each turn from the message that asked for it to its last event.
+function turns(items: Item[], until: number): Span[] {
+  return items.flatMap((it, i): Span[] => {
+    const last = i === items.length - 1;
+    if (it.kind === "you") return last && until ? [[Date.parse(it.at), until]] : [];
+    if (it.kind !== "agent") return [];
+    const you = items[i - 1]?.kind === "you" ? Date.parse(items[i - 1].at) : Infinity;
+    const at = Date.parse(it.at);
+    return [[Math.min(you, at), last && until ? until : Date.parse(it.end ?? it.at)]];
+  });
+}
+
+// worked joins the spans and returns the clock that stands still between them.
+function worked(spans: Span[]): (t: number) => number {
+  const l: Span[] = [];
+  for (const [a, b] of spans.filter(([a, b]) => b >= a).sort((x, y) => x[0] - y[0])) {
+    const top = l.at(-1);
+    if (top && a <= top[1]) top[1] = Math.max(top[1], b);
+    else l.push([a, b]);
+  }
+  return (t) => l.reduce((n, [a, b]) => n + Math.max(0, Math.min(t, b) - a), 0);
+}
+
+// run is the session's timeline: its calls and sub-sessions in start order, on the clock of its work.
 export function run(st: Store, s: Sess, now = Date.now()): Run {
   const steps = calls(st.convo[s.id] ?? []);
   let count = steps.length;
@@ -85,9 +112,9 @@ export function run(st: Store, s: Sess, now = Date.now()): Run {
   }
   steps.sort((a, b) => a.start - b.start);
   const all = steps.flatMap((x) => [x, ...(x.sub ?? [])]);
-  const start = Math.min(Date.parse(s.created) || Infinity, ...all.map((x) => x.start));
-  const end = live(s) ? now : Math.max(Date.parse(s.updated) || 0, ...all.map((x) => x.end));
-  return { start: Number.isFinite(start) ? start : end, end, steps, count };
+  const clock = worked([...turns(st.convo[s.id] ?? [], live(s) ? now : 0), ...all.map((x): Span => [x.start, x.end])]);
+  for (const x of all) [x.start, x.end] = [clock(x.start), clock(x.end)];
+  return { start: 0, end: clock(Infinity), steps, count };
 }
 
 // dur is a span as the TUI says it: 850ms, 4.2s, 3m 05s, 1h 12m.

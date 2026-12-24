@@ -197,7 +197,7 @@ to do. The person's own text and the bot's answers keep their language.
 | Page | What it is for |
 |---|---|
 | Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
-| Decisions, Sessions, Bots, Projects | One list each, with search |
+| Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |
 | Plans | The tickets of a plan and which can start |
 | Automations | Today as a line of time, then routines with their last runs, then what bots wait for |

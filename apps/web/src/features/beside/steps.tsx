@@ -5,6 +5,7 @@ import { label, split } from "../../components/ui";
 import { Btn, Empty, Grp, Row } from "../../kit/kit";
 import type { Sess, Store } from "../../lib/store";
 import { dur, run, type Step } from "../../lib/timeline";
+import { toolName } from "../../lib/toolname";
 import { Pic } from "./about";
 
 const FIRST = 24;
@@ -24,7 +25,7 @@ export function Steps({ store, s }: { store: Store; s: Sess }) {
     return (
       <div class={`tl ${x.status}${deep ? " sub1" : ""}`} key={x.id}>
         <span title={x.arg ? `${x.name} ${x.arg}` : x.name}>
-          <b>{x.sub ? "Agent" : x.name}</b>
+          <b>{x.sub ? "Agent" : toolName(x.name)}</b>
           <code class="cut">{x.arg}</code>
           <span class="sp" />
           <span class="t3">

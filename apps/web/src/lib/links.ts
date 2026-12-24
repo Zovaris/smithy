@@ -38,16 +38,24 @@ export const loadWork = (dir: string) => json<Work>("/v1/links" + (dir ? "?dir="
 
 const lines = (p: LinkPR) => `+${p.additions} −${p.deletions}`;
 
-export function prHint(p: LinkPR): string {
-  const parts = [p.state, lines(p)];
-  if (p.draft) parts.push("draft");
-  if (p.checks) parts.push("checks " + p.checks);
-  if (p.review) parts.push(p.review.toLowerCase().replaceAll("_", " "));
-  if (p.mergeable) parts.push(p.mergeable.toLowerCase());
-  return parts.join(" · ");
-}
+const line = (l: (string | undefined)[]) =>
+  l
+    .filter(Boolean)
+    .join(", ")
+    .replace(/^./, (c) => c.toUpperCase());
+const word = (t = "") => t.toLowerCase().replaceAll("_", " ");
 
-export const issueHint = (i: LinkIssue) => [i.status, i.assignee, i.milestone].filter(Boolean).join(" · ");
+export const prHint = (p: LinkPR) =>
+  line([
+    word(p.state),
+    lines(p),
+    p.draft ? "draft" : "",
+    p.checks && "checks " + p.checks,
+    word(p.review),
+    p.mergeable === "UNKNOWN" ? "" : word(p.mergeable),
+  ]);
+
+export const issueHint = (i: LinkIssue) => line([word(i.status), i.assignee, i.milestone]);
 
 export const prTone = (p: LinkPR) =>
   p.state === "MERGED" || p.checks === "green" ? "done" : p.checks === "red" || p.state === "CLOSED" ? "fail" : "run";

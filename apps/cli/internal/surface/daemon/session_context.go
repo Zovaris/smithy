@@ -27,22 +27,28 @@ func contextModel(s Session) string {
 	return model
 }
 
-// sessionContextWindow is the window Smithy works with for s: the model's own, capped by the
-// context limit settings, and the level whose cap applied.
-func sessionContextWindow(s Session) (int64, string) {
+// sessionContextWindow is the window Smithy works with for s on model: the model's own, capped by
+// the context limit settings, and the level whose cap applied.
+func sessionContextWindow(s Session, model string) (int64, string) {
 	agent := strings.TrimPrefix(s.Agent, "acp:")
 	if provider, ok := strings.CutPrefix(agent, "api:"); ok {
 		provider, _, _ = strings.Cut(provider, "/")
 		agent = "api:" + provider
 	}
 	catalog, _ := models.Cached(models.DefaultDeps(), agent)
-	model := contextModel(s)
 	return config.CapWindow(catalog.Window(model), s.Agent, model)
 }
 
-// capContext sets report's window to s's effective one.
-func capContext(s Session, report *ContextReport) {
-	report.Window, report.LimitFrom = sessionContextWindow(s)
+// capContext sets report's window to the effective one of s on model.
+func capContext(s Session, model string, report *ContextReport) {
+	report.Window, report.LimitFrom = sessionContextWindow(s, model)
+}
+
+// reportFor reports whether r still describes s: a session left on the agent's usual model takes
+// whichever one the agent said it ran.
+func reportFor(r *ContextReport, s Session) bool {
+	m := contextModel(s)
+	return r != nil && (m == "" || r.Model == m)
 }
 
 func sessionContext(s Session, h []Exchange) ContextReport {
@@ -52,15 +58,15 @@ func sessionContext(s Session, h []Exchange) ContextReport {
 		System: estimateTokens(len(withInstructions(SystemPrompt(s.Agent, false), s.Instructions))), History: estimateTokens(exchangeBytes(h)),
 	}
 	report.Used = report.System + report.History
-	capContext(s, &report)
+	capContext(s, model, &report)
 	return report
 }
 
 func (sv *Server) writeContextLocked(l *live, report ContextReport) {
 	if report.Window > 0 {
-		report.Window, report.LimitFrom = config.CapWindow(report.Window, l.s.Agent, contextModel(l.s))
+		report.Window, report.LimitFrom = config.CapWindow(report.Window, l.s.Agent, report.Model)
 	} else {
-		capContext(l.s, &report)
+		capContext(l.s, report.Model, &report)
 	}
 	if _, err := sv.appendLocked(KindSessionContext, l.s.ID, report); err == nil {
 		l.context = &report
@@ -78,9 +84,9 @@ func (sv *Server) getSessionContext(w http.ResponseWriter, r *http.Request) {
 	snapshot := l.context
 	s, h := l.s, sv.effectiveHistoryLocked(l)
 	sv.mu.Unlock()
-	if snapshot != nil && snapshot.Model == contextModel(s) {
+	if reportFor(snapshot, s) {
 		report := *snapshot
-		capContext(s, &report)
+		capContext(s, report.Model, &report)
 		writeJSON(w, http.StatusOK, report)
 		return
 	}

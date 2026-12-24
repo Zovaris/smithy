@@ -32,16 +32,17 @@ const links: Links = {
   checked: "2026-11-27T00:00:00Z",
 };
 
-describe("links, the same lines as the TUI's /links", () => {
+describe("links", () => {
   it("says a PR's state and lines first (they must not be cut), then checks, review, mergeable", () => {
-    expect(prHint(links.prs[0])).toBe("OPEN · +120 −8 · checks green · approved · mergeable");
+    expect(prHint(links.prs[0])).toBe("Open, +120 −8, checks green, approved, mergeable");
     expect(
       prHint({ ...links.prs[0], draft: true, checks: undefined, review: "CHANGES_REQUESTED", mergeable: undefined }),
-    ).toBe("OPEN · +120 −8 · draft · changes requested");
+    ).toBe("Open, +120 −8, draft, changes requested");
   });
   it("says an issue's status, assignee and milestone", () => {
-    expect(issueHint(links.issues[0])).toBe("In Progress · Ana · v0.26");
-    expect(issueHint(links.issues[1])).toBe("OPEN");
+    expect(issueHint(links.issues[0])).toBe("In progress, Ana, v0.26");
+    expect(issueHint(links.issues[1])).toBe("Open");
+    expect(prHint({ ...links.prs[0], mergeable: "UNKNOWN" })).not.toContain("unknown");
   });
   it("sums up a session's links in one line like the agents panel", () => {
     expect(linkSummary(links)).toBe("PR #7 green +120 −8 · TK-112 In Progress · #12 OPEN");

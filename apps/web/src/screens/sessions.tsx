@@ -2,17 +2,18 @@ import { useEffect, useState } from "preact/hooks";
 import { Loading } from "../components/loading";
 import { Pick } from "../components/pick";
 import { Work } from "../components/work";
-import { Badge, Box, Btn, Empty, Glide, Harness, I, Menu, Page, Row, Search, Who } from "../kit/kit";
+import { Badge, Box, Btn, Empty, Glide, I, Menu, Page, Row, Search, Who } from "../kit/kit";
 import { look } from "../shell/list";
 import type { SessionList } from "../lib/api.gen";
 import { getJSON } from "../lib/client";
+import { lastSaid } from "../lib/home";
 import { archiveSession, stopSession, useLive } from "../lib/live";
 import { fails, tell } from "../lib/notify";
 import { loadProjects, type ProjectList } from "../lib/projects";
 import { go, href } from "../lib/router";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
-import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runWord, type Filter } from "../lib/sesslist";
-import { agentName, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
+import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runsOf, type Filter } from "../lib/sesslist";
+import { agentName, alone, background, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
 import "./sessions.css";
 
 const TABS = [
@@ -21,6 +22,8 @@ const TABS = [
   ["needs_you", "Needs you"],
   ["archived", "Archived"],
 ] as const;
+// How many background runs show before you ask for the rest.
+const RUNS = 5;
 const ENDED: [string, string][] = [
   ["", "Any state"],
   ["done", "Done"],
@@ -52,6 +55,7 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
   const { store } = useLive();
   const c = store.changes?.[s.id];
   const pr = c?.pr?.number ? "#" + c.pr.number : s.prs?.length ? "#" + s.prs[s.prs.length - 1].split("/").pop() : "";
+  const bg = background(s);
   const busy = s.status === "working" || s.status === "needs_you";
   const to = href({ name: "session", id: s.id });
   return (
@@ -60,11 +64,13 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
       href={to}
       lead={<Who bot={s.bot} agent={s.agent} z={36} state={look(s)} />}
       t={s.title || "New session"}
-      d={[s.bot, s.detail, place(s), s.model || agentName(s.agent)].filter(Boolean).join(" · ")}
+      d={[s.bot, bg && s.role, bg && place(s), lastSaid(store, s), s.model || agentName(s.agent)]
+        .filter(Boolean)
+        .join(" · ")}
       right={
         <>
           <span class="c1">
-            {!!c?.files && (
+            {!!c?.files && !bg && alone(store, s) && (
               <>
                 <em>+{c.added}</em> <s>−{c.removed}</s>
               </>
@@ -170,7 +176,9 @@ export default function Sessions() {
   const total = res?.total ?? rows.length;
   const from = pg.at * PAGE_SIZE;
   const agents = [...new Set(live.map((s) => s.agent))].sort();
-  const count = (st: string) => live.filter((s) => !s.archived && s.status === st).length;
+  const count = (st: string) => live.filter((s) => !s.archived && !background(s) && s.status === st).length;
+  const runs = pg.at ? [] : runsOf(live, f);
+  const [every, setEvery] = useState(false);
   const filtered = !!(f.q || f.status || f.agent || f.project);
   return (
     <Page
@@ -259,6 +267,7 @@ export default function Sessions() {
       {res &&
         !err &&
         !rows.length &&
+        !runs.length &&
         (old && !f.q && !f.agent && !f.project ? (
           <Empty i="archive" t="Nothing archived" d="Sessions you put away stay here, with everything they did." />
         ) : filtered ? (
@@ -288,18 +297,16 @@ export default function Sessions() {
           </Btn>
         </nav>
       )}
-      {res && !!l.auto.sessions.length && (
-        <Box t="Background runs" r={<span class="t3">{l.auto.sessions.length}</span>}>
-          {l.auto.sessions.map((s) => (
-            <Row
-              key={s.id}
-              href={href({ name: "session", id: s.id })}
-              lead={<Harness a={l.store.sessions[s.id]?.agent ?? ""} z={36} />}
-              t={l.store.sessions[s.id]?.title || s.id}
-              d={runWord(s.state)}
-              right={<span class="t3">{s.at}</span>}
-            />
+      {res && !!runs.length && (
+        <Box t="Background runs" r={<span class="t3">{runs.length}</span>}>
+          {(every ? runs : runs.slice(0, RUNS)).map((s) => (
+            <SessionRow key={s.id} s={s} after={again} />
           ))}
+          {runs.length > RUNS && (
+            <Btn s k="g" on={() => setEvery(!every)}>
+              {every ? `The last ${RUNS}` : `Show all ${runs.length}`}
+            </Btn>
+          )}
         </Box>
       )}
       {res && <Work dir={f.project} />}
