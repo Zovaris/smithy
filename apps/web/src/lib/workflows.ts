@@ -176,7 +176,7 @@ export function summary(s: Step): string {
     if: `${c(s.if)} → ${s.then || "next"}, else ${s.else || "next"}`,
     switch: s.value ?? "",
     set: Object.keys(s.vars ?? {}).join(", "),
-    json: `${s.path} of ${s.from}`,
+    json: [s.path, s.from].filter(Boolean).join(" of "),
     foreach: `${s.items}: ${s.do?.length ?? 0} steps`,
     ask: s.question ?? "",
     notify: `${s.title ?? ""}: ${s.message ?? ""}`,
