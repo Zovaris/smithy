@@ -1177,6 +1177,7 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Bot     string `json:"bot"` // a conversation with this bot, on the model it runs on
 		Agent   string `json:"agent"`
 		Model   string `json:"model"`
 		Effort  string `json:"effort"`
@@ -1187,7 +1188,13 @@ func (sv *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "body must be {\"agent\":…,\"dir\":…,\"message\":…}"})
 		return
 	}
-	s, err := sv.StartSessionEffort(req.Agent, req.Model, req.Effort, req.Dir, req.Message, r.Header.Get("X-Smithy-Who"))
+	var s Session
+	var err error
+	if who := r.Header.Get("X-Smithy-Who"); req.Bot != "" {
+		s, err = sv.StartBot(req.Bot, req.Dir, req.Message, who)
+	} else {
+		s, err = sv.StartSessionEffort(req.Agent, req.Model, req.Effort, req.Dir, req.Message, who)
+	}
 	if err != nil && s.ID == "" {
 		sessionErr(w, err)
 		return

@@ -29,6 +29,10 @@ export type Sess = {
   fork_at?: number;
   cut_from?: string;
   cut_to?: string;
+  // A conversation with a bot: which one, the chat channel it is in ("web" for here) and the routine that started it.
+  bot?: string;
+  channel?: string;
+  routine?: string;
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = {

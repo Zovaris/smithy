@@ -9,29 +9,31 @@ import "@zovaris/sephiro/css/button.css";
 import "@zovaris/sephiro/css/menu.css";
 import "@zovaris/sephiro/css/notice.css";
 import "@zovaris/sephiro/css/popover.css";
-import { startSession, useLive } from "../../lib/live";
+import { decide, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
+import { botChat, useBotsNow } from "../../lib/bots";
+import { fails } from "../../lib/notify";
 import { go, transition } from "../../lib/router";
 import { pref, setPref } from "../../lib/prefs";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { G } from "../../components/glyphs";
-import { split, St } from "../../components/ui";
+import { useProject } from "./projectpick";
+import { SendTo } from "./sendto";
+import { label, St } from "../../components/ui";
 import { HOME_ROWS, needsYou, recentSessions } from "../../lib/home";
+import BotFace from "../../components/botface";
+import AgentMark from "../../components/marks";
 import { agentName, type Sess } from "../../lib/store";
 import "./newsession.css";
 import { isDesktop } from "../../lib/homeart";
 
-// The Home background, on idle after first paint: the desktop app's painting (homebg, which draws
-// the generated field itself when ui.home_art is off) or, in a browser, the generated field alone
-// (homefield), so a browser never fetches the painting code.
+// The desktop app's Home background, on idle after first paint: its painting, or a generated field when
+// ui.home_art is off (homebg). A browser has none.
 function useHomeBg() {
   const [C, setC] = useState<typeof import("./homebg").HomeBg | null>(null);
   useEffect(() => {
-    const go = () =>
-      void (
-        isDesktop(window) ? import("./homebg").then((m) => m.HomeBg) : import("./homefield").then((m) => m.HomeField)
-      ).then((c) => setC(() => c));
+    if (!isDesktop(window)) return;
+    const go = () => void import("./homebg").then((m) => setC(() => m.HomeBg));
     if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 1200 });
     else setTimeout(go, 200);
   }, []);
@@ -45,7 +47,6 @@ const STARTERS: Record<string, string> = {
   ledger: "Record the last decision as an ADR",
   warden: "Run the tasks in tasks/ in parallel",
 };
-const FolderPicker = lazy(() => import("../../components/folderpicker"));
 const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
 const modelOf = (r: Ready, s: Setup) =>
@@ -55,9 +56,13 @@ const modelOf = (r: Ready, s: Setup) =>
       ? s.default.agent.split("/").slice(1).join("/")
       : (s.default.model ?? "");
 
-// NewSession starts from intent: one question, the composer as the hero with a row of quiet pickers
-// (project, agent, model, effort) under it, then what needs you, the recent sessions and a few
-// skill starters as rows of the same panel.
+// Who does a row's work: the bot's face, else the agent's mark.
+const Who = ({ bot, agent }: { bot?: string; agent?: string }) => (
+  <span class="who20">{bot ? <BotFace name={bot} size={20} /> : agent ? <AgentMark agent={agent} /> : null}</span>
+);
+
+// NewSession is Home: one composer that writes to a coding session or to a bot, then what waits on you,
+// answered right there, and what was last worked on. The first visit gets a few skills to start from.
 const Splash = lazy(() => import("../../components/splash"));
 
 export function NewSession({
@@ -73,10 +78,13 @@ export function NewSession({
   shimmer?: number;
   onAction: (a: string) => void;
 }) {
-  const [projects, setProjects] = useState<ProjectList | null>(null);
-  const [perr, setPerr] = useState("");
-  const [dir, setDir] = useState("");
-  const [browse, setBrowse] = useState(false);
+  const project = useProject(host);
+  const { dir } = project;
+  const bots = useBotsNow();
+  const [goal, setGoal] = useState(() => pref("home.to", ""));
+  const bot = bots.find((b) => b.name === goal && b.state !== "off");
+  const to = bot?.name ?? "";
+  const chat = botChat(bot);
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
@@ -87,16 +95,6 @@ export function NewSession({
   const cur = setup?.agents.find((a) => a.name === pick);
   const effs = cur ? effortOptions(cur.name) : [];
 
-  // The project in use is the page's current project: the sidebar shows the same one.
-  const pickDir = (d: string) => (setDir(d), d && setPref("dir", d));
-  useEffect(() => {
-    loadProjects()
-      .then((l) => {
-        setProjects(l);
-        pickDir(startDir(l, pref("dir", "")));
-      })
-      .catch((e) => setPerr(String(e.message ?? e)));
-  }, []);
   useEffect(() => {
     if (!setup || pick) return;
     const d = setup.agents.find((a) => a.ready && setup.chosen && isDefault(a, setup.default)) ?? ready[0];
@@ -110,26 +108,22 @@ export function NewSession({
     setEffort("");
   }
 
-  const add = async (d: string, def: boolean) => {
-    const l = await addProject(d, def);
-    setProjects(l);
-    pickDir(l.projects.find((p) => p.dir === d)?.dir ?? l.projects[l.projects.length - 1]?.dir ?? d);
-    return "";
-  };
-  const makeDefault = async (d: string) => setProjects(await addProject(d, true));
-
   const send = async (text: string) => {
-    if (!dir) return "Add a project first.";
-    if (!cur) return "Pick an agent first.";
-    const c = choice(cur, model);
-    if (!c) return "An API agent needs a model.";
-    const s = await startSession({ ...c, effort, dir, message: text });
+    let id = chat?.id ?? "";
+    if (chat) await sendMessage(id, text);
+    else {
+      if (!dir) return "Add a project first.";
+      const c = cur && choice(cur, model);
+      if (!to && !cur) return "Pick an agent first.";
+      if (!to && !c) return "An API agent needs a model.";
+      id = (await startSession(to ? { bot: to, dir, message: text } : { ...c!, effort, dir, message: text })).id;
+    }
     // The composer travels to its place at the foot of the session while the painting leaves upward
     // (newsession.css); the transition waits for the session's own composer to be on the page.
     const root = document.documentElement;
     root.dataset.vt = "send";
     const vt = transition(
-      () => go({ name: "session", id: s.id }),
+      () => go({ name: "session", id }),
       undefined,
       () => document.querySelector(".pane .composer"),
     );
@@ -146,52 +140,18 @@ export function NewSession({
   const skills = setup?.skills ?? [];
   const starters = skills.filter((k) => STARTERS[k]);
   const ag = cur ? agentName(cur.name) : "an agent";
-  const pl = projects?.projects ?? [];
-  const proj = pl.find((p) => p.dir === dir)?.name ?? "";
-  const noProject = !!projects && !pl.length;
-  // One panel in the middle of the view, the only thing on the background drawn behind it: the
-  // composer asks the question itself and lies flat in the panel with its quiet pickers (project
-  // first) in its own row; under it, what waits on you, the sessions last touched and the skill
-  // starters, a few rows each.
-  const picks = (
+  const picks = to ? (
+    chat ? (
+      <span class="ns-in" title={"This conversation works in " + chat.dir}>
+        <G n="folder" />
+        {chat.dir.split(/[\\/]/).filter(Boolean).pop()}
+      </span>
+    ) : (
+      project.pick
+    )
+  ) : (
     <>
-      {noProject ? (
-        <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>
-          <G n="folder" />
-          Add project
-        </Button>
-      ) : (
-        <Menu
-          label="Project"
-          asChild
-          trigger={
-            <Button
-              variant="quiet"
-              size="sm"
-              className="ns-pick"
-              title="Project: where the session works"
-              disabled={!projects}
-            >
-              <G n="folder" />
-              {proj || "Pick a project"}
-              <G n="down" />
-            </Button>
-          }
-          items={[
-            ...pl.map((p) => ({
-              value: p.dir,
-              label: p.name + (projects?.default === p.dir ? " · default" : ""),
-              icon: p.dir === dir ? <G n="check" /> : undefined,
-            })),
-            { separator: true },
-            ...(dir && projects?.default !== dir
-              ? [{ value: "*default", label: "Make " + proj + " the default" }]
-              : []),
-            { value: "*add", label: "Add project…" },
-          ]}
-          onSelect={(v) => (v === "*add" ? setBrowse(true) : v === "*default" ? makeDefault(dir) : pickDir(v))}
-        />
-      )}
+      {project.pick}
       <Menu
         label="Agent"
         asChild
@@ -248,6 +208,15 @@ export function NewSession({
   const needs = needsYou(live.store.decisions, live.store.sessions);
   const waiting = live.store.decisions.filter((d) => d.answer == null).length;
   const recent = recentSessions(recentList);
+  const ask = to
+    ? chat
+      ? `Message ${to}`
+      : `Ask ${to} something…`
+    : project.none
+      ? `Add a project, then ask ${ag} to…`
+      : project.name
+        ? `Ask ${ag} to work on ${project.name}…`
+        : `What should ${ag} work on?`;
   return (
     <>
       <div class="scroll ns-home">
@@ -257,101 +226,109 @@ export function NewSession({
               <Splash />
             </Suspense>
           )}
-          <h2 class="sr">What should {ag} work on?</h2>
-
-          {perr && <Notice variant="danger">{perr}</Notice>}
-
+          <h2 class="sr">What should {to || ag} work on?</h2>
+          {project.error && <Notice variant="danger">{project.error}</Notice>}
           <div class="ns-panel">
+            {!!bots.length && <SendTo bots={bots} to={to} onTo={(n) => (setGoal(n), setPref("home.to", n))} />}
             <div class="ns-compose">
               <Composer
-                placeholder={
-                  noProject
-                    ? `Add a project, then ask ${ag} to…`
-                    : proj
-                      ? `Ask ${ag} to work on ${proj}…`
-                      : `What should ${ag} work on?`
-                }
+                placeholder={ask}
                 skills={skills}
                 paths={setup?.paths}
                 descs={setup?.descs}
-                agent={cur?.name ?? ""}
+                agent={to ? "" : (cur?.name ?? "")}
                 shimmer={shimmer}
                 draft={draft}
-                canSend={!!cur && !!dir}
+                canSend={to ? !!(chat || dir) : !!cur && !!dir}
                 pills={picks}
                 onSend={send}
                 onAction={onAction}
               />
             </div>
-            {!!needs.length && (
-              <section class="ns-sect" aria-labelledby="ns-needs">
-                <h3 class="ns-h">
-                  <span id="ns-needs">Needs you</span>
-                  <span class="n">{waiting}</span>
-                  <span class="sp" />
-                  <a href="#/decisions">All decisions</a>
-                </h3>
-                {needs.map((d) => {
-                  const q = split(d.question);
-                  return (
-                    <a class="ns-r" href={d.href} key={d.id}>
-                      <St s="needs_you" />
-                      <span class="t">
-                        {q.title}
-                        {q.code && <code>{q.code}</code>}
-                      </span>
-                      {d.where && <span class="c w">{d.where}</span>}
-                      <span class="c">{d.age}</span>
-                    </a>
-                  );
-                })}
-              </section>
-            )}
-            {!!recent.length && (
-              <section class="ns-sect" aria-labelledby="ns-recent">
-                <h3 class="ns-h">
-                  <span id="ns-recent">Recent</span>
-                  <span class="sp" />
-                  <a href="#/sessions">All sessions</a>
-                </h3>
-                {recent.map((r) => (
-                  <a class="ns-r" href={r.href} key={r.id}>
-                    <St s={r.status} />
-                    <span class="t">{r.title}</span>
-                    <span class="c w">{r.project}</span>
-                    <span class="c">{r.age}</span>
-                  </a>
-                ))}
-              </section>
-            )}
-            {!!starters.length && (
-              <section class="ns-sect" aria-labelledby="ns-skills">
-                <h3 class="ns-h" id="ns-skills">
-                  Start from a skill
-                </h3>
-                {starters.slice(0, HOME_ROWS).map((k) => (
-                  <button class="ns-r" title={`/${k} ${STARTERS[k]}`} onClick={() => setDraft(`/${k} ${STARTERS[k]}`)}>
-                    <span class="t">{STARTERS[k]}</span>
-                    <span class="c k">/{k}</span>
-                  </button>
-                ))}
-              </section>
-            )}
           </div>
+          {(!!needs.length || !!recent.length || !!starters.length) && (
+            <div class="ns-lists">
+              {!!needs.length && (
+                <section aria-labelledby="ns-needs">
+                  <h3 class="ns-h">
+                    <span id="ns-needs">Waiting on you</span>
+                    <span class="n">{waiting}</span>
+                    <span class="sp" />
+                    <a href="#/decisions">All decisions</a>
+                  </h3>
+                  {needs.map((d) => (
+                    <div class="ns-need" key={d.id}>
+                      <Who bot={d.bot} agent={d.agent} />
+                      <a class="q" href={d.href} title={d.question}>
+                        <strong>{d.title}</strong>
+                        <span>{d.more}</span>
+                      </a>
+                      <span class="btns">
+                        {d.options.length ? (
+                          d.options.map((o, i) => (
+                            <Button
+                              size="sm"
+                              variant={i ? "secondary" : "primary"}
+                              onClick={() =>
+                                decide(d.id, o)
+                                  .then((e) => e && Promise.reject(new Error(e)))
+                                  .catch(fails("Not answered"))
+                              }
+                            >
+                              {label(o)}
+                            </Button>
+                          ))
+                        ) : (
+                          <Button size="sm" onClick={() => void (location.hash = d.href)}>
+                            Answer
+                          </Button>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </section>
+              )}
+              {!!recent.length && (
+                <section aria-labelledby="ns-recent">
+                  <h3 class="ns-h">
+                    <span id="ns-recent">Recent</span>
+                    <span class="sp" />
+                    <a href="#/sessions">All sessions</a>
+                  </h3>
+                  {recent.map((r) => (
+                    <a class="ns-r" href={r.href} key={r.id}>
+                      <Who bot={r.bot} agent={r.agent} />
+                      <span class="t">{r.title}</span>
+                      {r.status !== "done" && <St s={r.status} />}
+                      <span class="c w">{r.project}</span>
+                      <span class="c age">{r.age}</span>
+                    </a>
+                  ))}
+                </section>
+              )}
+              {!recent.length && !!starters.length && (
+                <section aria-labelledby="ns-skills">
+                  <h3 class="ns-h" id="ns-skills">
+                    Start from a skill
+                  </h3>
+                  {starters.slice(0, HOME_ROWS).map((k) => (
+                    <button
+                      class="ns-r"
+                      title={`/${k} ${STARTERS[k]}`}
+                      onClick={() => (setGoal(""), setDraft(`/${k} ${STARTERS[k]}`))}
+                    >
+                      <span class="t">{STARTERS[k]}</span>
+                      <span class="c k">/{k}</span>
+                    </button>
+                  ))}
+                </section>
+              )}
+            </div>
+          )}
         </section>
         {Bg && <Bg />}
       </div>
-      {browse && (
-        <Suspense fallback={null}>
-          <FolderPicker
-            open={browse}
-            host={host}
-            start={dir ? dir.replace(/[\\/][^\\/]+$/, "") || "/" : ""}
-            onPick={add}
-            onClose={() => setBrowse(false)}
-          />
-        </Suspense>
-      )}
+      {project.sheet}
     </>
   );
 }

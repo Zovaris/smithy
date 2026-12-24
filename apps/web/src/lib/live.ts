@@ -141,13 +141,9 @@ export function useLive(): Live {
   return l;
 }
 
-export const startSession = (b: {
-  agent: string;
-  model: string;
-  effort?: string;
-  dir: string;
-  message: string;
-}): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
+export const startSession = (
+  b: { dir: string; message: string } & ({ agent: string; model: string; effort?: string } | { bot: string }),
+): Promise<Sess> => send<Sess>("POST", "/v1/sessions", b);
 export const sendMessage = (id: string, text: string) =>
   send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
 export const archiveSession = (id: string, archived: boolean) =>

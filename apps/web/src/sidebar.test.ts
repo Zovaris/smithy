@@ -31,9 +31,9 @@ describe("sidebar layout", () => {
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
-  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Bots, Stats, Projects, then More", () => {
+  it("lists the pages as rows with their counts and keys: Decisions, Sessions, Stats, Projects, then More", () => {
     expect(side).toMatch(
-      /\{row\("decisions"\)\} \{row\("sessions"\)\} \{row\("bots"\)\} \{row\("stats"\)\} <a href="#\/projects"[\s\S]*?<Suspense fallback=\{<span class="more-btn" \/>\}> <MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
+      /\{row\("decisions"\)\} \{row\("sessions"\)\} \{row\("stats"\)\} <a href="#\/projects"[\s\S]*?<Suspense fallback=\{<span class="more-btn" \/>\}> <MoreMenu v=\{v\} onPalette=\{onPalette\} \/>/,
     );
     const link = flat(new URL("./components/navlink.tsx", import.meta.url));
     expect(link).toContain('<span class="nl">{i.label}</span>');
@@ -41,6 +41,16 @@ describe("sidebar layout", () => {
     expect(link).toContain('aria-keyshortcuts={"Alt+Shift+" + i.key}');
     expect(link).toMatch(/<span class="k" aria-hidden="true">\s*\{keys\("alt\+shift\+" \+ i\.key\)\}\s*<\/span>/);
     expect(app).toContain(".nav a:is(:hover, :focus-visible) .k { opacity: 1; }");
+  });
+  it("lists the bots over the sessions, a few of them, and leaves their conversations out of the sessions", () => {
+    const at = side.indexOf("<SideBots");
+    expect(at).toBeGreaterThan(side.indexOf('<div class="side-list">'));
+    expect(at).toBeLessThan(side.indexOf("<SideSessions"));
+    expect(main).toContain('lazy(() => import("./components/sidebots"))');
+    const bots = flat(new URL("./components/sidebots.tsx", import.meta.url));
+    expect(bots).toContain("bots.slice(0, SIDE_BOTS)");
+    expect(bots).toContain("All {bots.length} bots");
+    expect(list).toContain("!s.bot ||");
   });
   it("has no compact icon rail and no layout choice", () => {
     for (const gone of ["compact", "sidebarMode", "mark-top", "side-main", "SlideNav"])

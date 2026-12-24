@@ -115,40 +115,9 @@ export default function MemoryPage() {
   };
   const empty = !adding && bare(data.memories.length, data.proposals.length, f);
   return (
-    <section class="page" aria-label="Memory">
+    <section class="page narrow" aria-label="Memory">
       <PageHead title="Memory" sub={summary(data.memories.length, data.proposals.length, f.q)} onReload={reload}>
         <Scope all={all} onChange={setAll} />
-      </PageHead>
-
-      <div class="mem-bar">
-        {!empty && (
-          <>
-            <Input
-              size="sm"
-              className="mem-search"
-              type="search"
-              aria-label="Search memory"
-              placeholder="Search memory"
-              value={q}
-              onInput={(e) => setQ(e.currentTarget.value)}
-              spellcheck={false}
-            />
-            <Select
-              size="sm"
-              ariaLabel="Scope"
-              value={f.scope}
-              onValueChange={(v) => setF({ ...f, scope: v as Filter["scope"] })}
-              options={[
-                { value: "", label: "All scopes" },
-                { value: "user", label: "User" },
-                { value: "project", label: "Project" },
-              ]}
-            />
-            <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-              {adding ? "Close" : "Add"}
-            </Button>
-          </>
-        )}
         <Menu
           label="Export or import memories"
           align="end"
@@ -171,7 +140,36 @@ export default function MemoryPage() {
           onChange={onImport}
           tabIndex={-1}
         />
-      </div>
+      </PageHead>
+
+      {!empty && (
+        <div class="mem-bar">
+          <Input
+            size="sm"
+            className="mem-search"
+            type="search"
+            aria-label="Search memory"
+            placeholder="Search memory"
+            value={q}
+            onInput={(e) => setQ(e.currentTarget.value)}
+            spellcheck={false}
+          />
+          <Select
+            size="sm"
+            ariaLabel="Scope"
+            value={f.scope}
+            onValueChange={(v) => setF({ ...f, scope: v as Filter["scope"] })}
+            options={[
+              { value: "", label: "All scopes" },
+              { value: "user", label: "User" },
+              { value: "project", label: "Project" },
+            ]}
+          />
+          <Button variant="primary" size="sm" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+            {adding ? "Close" : "Add"}
+          </Button>
+        </div>
+      )}
 
       {err && <Notice variant="danger">{err}</Notice>}
       {data.pinnedOver && (

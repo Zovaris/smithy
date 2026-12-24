@@ -6,6 +6,7 @@ import { live } from "../lib/live";
 import { go, NAV, PAGES } from "../lib/router";
 import { open, sessions, STATUS_WORD, type Dec, type Sess } from "../lib/store";
 import { THEMES } from "../lib/theme";
+import { botPath, useBots } from "../lib/bots";
 import { split } from "./ui";
 import { current, focus, other, show, WIDE, without } from "../lib/split";
 
@@ -21,6 +22,7 @@ export function items(
   theme = "steel",
   hash = location.hash,
   wide = matchMedia(WIDE).matches,
+  bots: { name: string; about?: string }[] = [],
 ): Item[] {
   const l = live();
   const ids = wide ? current(hash) : [];
@@ -32,6 +34,14 @@ export function items(
       label: split(d.question).code || d.question,
       hint: decisionHint(d, sessions(l.store)),
       run: () => (d.session ? go({ name: "session", id: d.session }) : go({ name: "decisions" })),
+    })),
+    ...bots.map((b) => ({
+      id: "b:" + b.name,
+      group: "Bots",
+      icon: "@",
+      label: "Talk to " + b.name,
+      hint: b.about,
+      run: () => void (location.hash = "#" + botPath(b.name)),
     })),
     ...ACTIONS.filter(
       (a) =>
@@ -130,7 +140,8 @@ export default function Palette({
   onAction: (a: string) => void;
   theme?: string;
 }) {
-  const all = items(onAction, theme);
+  const { list } = useBots();
+  const all = items(onAction, theme, undefined, undefined, list?.bots);
   return (
     <CommandPalette
       open={isOpen}

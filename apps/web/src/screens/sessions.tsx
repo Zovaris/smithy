@@ -31,7 +31,13 @@ const STATUSES = [
 export default function Sessions() {
   const l = useLive();
   const live = sessions(l.store);
-  const [f, setF] = useState<Filter>(() => ({ q: "", status: "", agent: "", project: scopeAll() ? "" : current() }));
+  // The project in use, unless nothing was ever started in it: an empty page would hide the others.
+  const [f, setF] = useState<Filter>(() => ({
+    q: "",
+    status: "",
+    agent: "",
+    project: scopeAll() || !live.some((s) => s.dir === current()) ? "" : current(),
+  }));
   const [pg, setPg] = useState(firstPage);
   const [gen, setGen] = useState(0);
   const [res, setRes] = useState<SessionList | null>(null);
@@ -63,7 +69,7 @@ export default function Sessions() {
   const agents = [...new Set(live.map((s) => s.agent))].sort();
   const working = live.filter((s) => s.status === "working" || s.status === "needs_you").length;
   return (
-    <section class="page sess-page" aria-label="Sessions">
+    <section class="page narrow sess-page" aria-label="Sessions">
       <PageHead
         title="Sessions"
         sub={
@@ -124,7 +130,7 @@ export default function Sessions() {
             <span class={"mk " + (STATUS_CLASS[s.status] ?? "idle")} />
             <span class="title">{s.title}</span>
             <span class="meta">
-              <span class="w">{STATUS_WORD[s.status] ?? s.status}</span> · {place(s)} · {agentName(s.agent)}
+              <span class="w">{STATUS_WORD[s.status] ?? s.status}</span> · {place(s)} · {s.bot || agentName(s.agent)}
               {s.model ? " · " + s.model : ""}
             </span>
             <span class="age">{ageShort(s.updated)}</span>

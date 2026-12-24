@@ -249,8 +249,13 @@ can read it. Making one takes a permission that nothing else needs:
 
 Without it the bot is created with no channel, and the conversation says what is missing.
 
-The Bots page of the web and desktop app, and `/bots` in the TUI, list them with what each one is doing. The
-page also writes and deletes the files.
+The web and desktop app list them in the sidebar and on the Bots page, with what each one is doing, and
+`/bots` does in the TUI. The page also writes and deletes the files.
+
+A bot needs no chat app. In the web and desktop app, pick it in the sidebar, or in "To" on the home screen,
+and write: the conversation goes on until you start a new topic. It has the same tools and rules there as in a
+channel, and a routine you ask for there answers there. Conversations are never copied from one place to
+another: a Discord thread is one, and the conversation in the app is another.
 
 The header may be left out. A mistake in it is said in the chat when somebody writes to the bot. A change
 counts for new threads; a running one keeps the instructions it started with, but its skills and autonomy

@@ -97,7 +97,7 @@ export default function Projects() {
       (e) => String(e.message ?? e),
     );
   return (
-    <section class="page" aria-label="Projects">
+    <section class="page narrow" aria-label="Projects">
       <PageHead
         title="Projects"
         sub={
