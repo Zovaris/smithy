@@ -312,7 +312,8 @@ When it wants a change, keep the rest of the plan as it is and end`
 When the message only asks something, or wants nothing changed, give no plan and end with exactly:
 ANSWER: <your answer, for a chat: at most 5 short sentences, in the language of the message>
 When it wants something changed, fixed or added, plan only that: what is built already is no task
-again, and everything is one pull request. End`
+again, and everything is one pull request. You can't merge: when they want that, tell them to write only
+"merge" here. End`
 	}
 	return `Plan the idea below for this repository. The author approves the plan once, and then every task is
 built from it with no other question, so the plan must be complete and right.

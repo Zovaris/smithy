@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
 type showing struct {
@@ -177,5 +178,57 @@ func TestWithoutCITheTestsThatRanDecide(t *testing.T) {
 		if kinds(t) != want {
 			t.Fatalf("tested %v: %s", tested, kinds(t))
 		}
+	}
+}
+
+// Without CI and without tests that passed, a person who was told so may still merge it.
+func TestAPersonMergesWithoutTestsOnceTold(t *testing.T) {
+	c := onShow(t, "manual")
+	if err := config.Set(config.UserFile(), "ci.none", "true"); err != nil {
+		t.Fatal(err)
+	}
+	c.block = "pending: ci.none: no passing test receipt for head"
+	c.cycle()
+	yes := func() {
+		t.Helper()
+		sh := Waiting(Shown("https://pr/9").Idea)
+		if sh == nil {
+			t.Fatal("nothing waits")
+		}
+		if err := Ship(sh.PR, sh.Head); err != nil {
+			t.Fatal(err)
+		}
+		c.cycle()
+	}
+	yes()
+	if c.merges != 0 || Shown("https://pr/9").Stuck != Untested {
+		t.Fatalf("merged without a word about the tests: %+v", Shown("https://pr/9"))
+	}
+	c.block = "checks red: test"
+	yes()
+	if c.merges != 0 {
+		t.Fatal("merged with a red check")
+	}
+	c.block = "pending: ci.none: no passing test receipt for head"
+	yes()
+	if c.merges != 1 || Waiting(Shown("https://pr/9").Idea) != nil {
+		t.Fatalf("%d merges", c.merges)
+	}
+}
+
+func TestUntestableIsAProjectWithNoTestAtAll(t *testing.T) {
+	for file, want := range map[string]bool{"index.html": true, "a.test.ts": false, "go.mod": false, "Makefile": false, "tests/run.sh": false} {
+		dir := t.TempDir()
+		testkit.Git(t, dir, "init", "-q")
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		testkit.CommitFile(t, dir, file, "module x\n")
+		if got := untestable(dir); got != want {
+			t.Errorf("%s: %v", file, got)
+		}
+	}
+	if untestable(t.TempDir()) {
+		t.Error("a folder git can't list proves nothing")
 	}
 }

@@ -141,3 +141,17 @@ func TestShipIDsNameOnePullRequestAtOneCommit(t *testing.T) {
 		}
 	}
 }
+
+// Where smithy merges by itself there is no button, but a person's word counts the same.
+func TestWritingMergeMergesInAutoMode(t *testing.T) {
+	for _, said := range []string{"merge", "Mergéalo."} {
+		_, ch, asked, _ := builtAndShown(t, auto.MergeMain)
+		ch.see("t1", "It opens on a phone.")
+		n := len(*asked)
+		ch.say("3", "t1", said)
+		ch.see("t1", "Merging it as soon as its checks pass.")
+		if sh := auto.Shown(shownPR); !sh.Ship || len(*asked) != n {
+			t.Fatalf("%q: %+v, planner asked %d times", said, sh, len(*asked)-n)
+		}
+	}
+}

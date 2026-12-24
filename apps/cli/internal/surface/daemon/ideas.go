@@ -321,7 +321,11 @@ func (sv *Server) tellBuild(e events.Event) (mine bool) {
 		said = "Merged: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200) + "\nWrite here if you want something changed."
 	case "idea_unshipped":
 		key += "|" + e.T.Format(time.RFC3339)
-		said = "Not merged yet: " + line1(e.Detail, 300) + "\n" + line1(e.PR, 200) + "\nI merge it when that is fixed. Write here to sort it out with me."
+		next := "I merge it when that is fixed. Write here to sort it out with me."
+		if e.Detail == auto.Untested {
+			next = "Write \"merge\" to merge it as it is, or tell me what to change."
+		}
+		said = "Not merged yet: " + line1(e.Detail, 300) + "\n" + line1(e.PR, 200) + "\n" + next
 	case "idea_pr":
 		key += "|" + e.T.Format(time.RFC3339)
 		said = "Pull request ready: " + line1(e.Detail, 120) + "\n" + line1(e.PR, 200) + trying

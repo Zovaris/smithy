@@ -22,6 +22,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/gitx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/plan"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/proof"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 )
@@ -45,6 +46,8 @@ type Show struct {
 	Tested bool      `json:"tested,omitempty"`
 	At     time.Time `json:"at,omitzero"`
 	Ship   bool      `json:"ship,omitempty"` // a person said to merge Head
+	// Anyway says the person who said to merge it had been told that its tests did not pass or run.
+	Anyway bool `json:"anyway,omitempty"`
 	// Shipped is set once smithy merged it, Stuck is why it could not, as it was told.
 	Shipped bool   `json:"shipped,omitempty"`
 	Stuck   string `json:"stuck,omitempty"`
@@ -78,6 +81,23 @@ func Shown(pr string) *Show {
 	return st.Shows[pr]
 }
 
+// Waiting is what was shown last of idea id and is not merged yet, nil when there is none.
+func Waiting(id string) (sh *Show) {
+	st, err := Load()
+	if err != nil {
+		return nil
+	}
+	for _, x := range st.Shows {
+		if x.Idea == id && x.Done && !x.Shipped && (sh == nil || x.At.After(sh.At)) {
+			sh = x
+		}
+	}
+	return sh
+}
+
+// Untested is why a pull request of a repo without CI is not merged; a person may merge it all the same.
+const Untested = "the project's tests were not run on it, or did not pass"
+
 // ErrOutdated: the pull request changed, or was dealt with, since the answer was asked for.
 var ErrOutdated = errors.New("that pull request changed since; look at the latest message")
 
@@ -88,6 +108,7 @@ func Ship(pr, head string) error {
 		if sh == nil || !sh.Done || sh.Head != head || sh.Shipped {
 			return ErrOutdated
 		}
+		sh.Anyway = sh.Anyway || sh.Stuck == Untested
 		sh.Ship, sh.Stuck, sh.At = true, "", now()
 		return nil
 	})
@@ -193,16 +214,7 @@ func (sv *Server) showAgain(pr string) {
 // LastShown is the open pull request of idea id that a person saw last, nil when there is none, with its
 // branch.
 func LastShown(id string) (sh *Show, branch string) {
-	st, err := Load()
-	if err != nil {
-		return nil, ""
-	}
-	for _, x := range st.Shows {
-		if x.Idea == id && x.Done && !x.Shipped && (sh == nil || x.At.After(sh.At)) {
-			sh = x
-		}
-	}
-	if sh == nil {
+	if sh = Waiting(id); sh == nil {
 		return nil, ""
 	}
 	var v struct {
@@ -244,7 +256,7 @@ func (sv *Server) ship(sh Show) {
 		return
 	}
 	if strings.HasPrefix(why, "pending") && gitx.NoCI() {
-		if why = "the project's tests were not run on it, or did not pass"; sh.Tested {
+		if why = Untested; sh.Tested || sh.Ship && sh.Anyway {
 			why = ""
 		}
 	}
@@ -391,7 +403,24 @@ func (sv *Server) showAgent(ctx context.Context, p pull, head string) (said stri
 	if said, err = showText(out.String(), nonce); err != nil {
 		return "", nil, false, err
 	}
-	return said, showFiles(filepath.Join(dir, "files")), gitx.ReceiptPasses(tree, head), nil
+	return said, showFiles(filepath.Join(dir, "files")), gitx.ReceiptPasses(tree, head) || untestable(tree) && untestable(sv.Opt.Cwd), nil
+}
+
+// untestable reports whether the project at dir has neither a test command nor a test file, a page of
+// plain HTML for example: then what was shown is all the proof there can be.
+func untestable(dir string) bool {
+	for _, l := range plan.Stack(dir) {
+		if (l.Key == "test" || l.Key == "single" || l.Key == "e2e") && l.Value != "" {
+			return false
+		}
+	}
+	files, err := ghx.Git(ghx.Exec{}, dir, "ls-files")
+	if err != nil {
+		return false
+	}
+	return !slices.ContainsFunc(strings.Split(files, "\n"), func(f string) bool {
+		return plan.IsTestFile(f) || strings.EqualFold(filepath.Base(f), "Makefile")
+	})
 }
 
 // showText is the message between the last pair of markers.

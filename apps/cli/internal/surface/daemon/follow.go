@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -82,13 +83,24 @@ func (sv *Server) answerShip(d Decision, o Outcome) {
 	if o.Answer != mergeButton {
 		return
 	}
-	said := "Merging it as soon as its checks pass."
-	if err := auto.Ship(pr, head); err != nil {
-		said = "Not merged: " + line1(err.Error(), 300)
-	}
+	said := shipSaid(pr, head)
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	sv.tellIdea(ideaOf(d.ID), "ship|"+d.ID, said)
+}
+
+// shipSaid records a person's yes to merge pr and is what to tell them.
+func shipSaid(pr, head string) string {
+	if err := auto.Ship(pr, head); err != nil {
+		return "Not merged: " + line1(err.Error(), 300)
+	}
+	return "Merging it as soon as its checks pass."
+}
+
+// saysMerge reports whether said is a plain yes to merge, with nothing else to read in it.
+func saysMerge(said string) bool {
+	return slices.ContainsFunc([]string{mergeButton, "merge it", "merge anyway", "haz merge", "haz el merge", "mergealo", "mergéalo", "fusiónalo", "fusionalo"},
+		func(w string) bool { return is(said, w) })
 }
 
 // shownInput is a message in the thread of an idea after something of it was shown. The planner reads it:
@@ -97,18 +109,23 @@ func (sv *Server) shownInput(id, said, by string) (taken bool, err error) {
 	if !auto.WasShown(id) {
 		return false, nil
 	}
+	waiting := auto.Waiting(id)
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	it := sv.ideas[id]
 	if it == nil || it.State != ideaDone || it.Rev == 0 {
 		return false, nil
 	}
-	if is(said, mergeButton) {
+	if saysMerge(said) {
 		for d, x := range sv.decisions {
 			if _, _, ok := shipOf(d); ok && x.Outcome == nil && ideaOf(d) == id {
 				go func() { _, _ = sv.Answer(d, mergeButton, by) }()
 				return true, nil
 			}
+		}
+		if waiting != nil { // no button is open: smithy merges by itself, or could not
+			sv.tellIdea(id, "ship|"+strconv.FormatInt(time.Now().UnixNano(), 36), shipSaid(waiting.PR, waiting.Head))
+			return true, nil
 		}
 	}
 	return true, sv.replyLocked(it, said)
