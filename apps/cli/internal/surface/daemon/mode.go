@@ -49,7 +49,7 @@ func answerMode(d Decision, o Outcome) error {
 }
 
 // RouteChat returns a Route that carries out what a person answered to a chat session's own questions, a
-// model for everything, a merge or a routine, and gives next the rest.
+// model for everything, a merge, a routine or a bot, and gives next the rest.
 func (sv *Server) RouteChat(next func(Decision, Outcome) error) func(Decision, Outcome) error {
 	return func(d Decision, o Outcome) error {
 		switch {
@@ -61,6 +61,9 @@ func (sv *Server) RouteChat(next func(Decision, Outcome) error) func(Decision, O
 			return nil
 		case strings.HasPrefix(d.ID, "routine:"):
 			sv.answerRoutine(d, o)
+			return nil
+		case strings.HasPrefix(d.ID, "bot:"):
+			go sv.answerBot(d, o)
 			return nil
 		case next == nil:
 			return nil
