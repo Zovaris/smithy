@@ -5,6 +5,7 @@ import { Badge, Box, Btn, Empty, Harness, I, Page, Row } from "../kit/kit";
 import { Confirm, Pick, type Choice } from "../components/pick";
 import { Read } from "../components/read";
 import {
+  apart,
   cost,
   deltas,
   headline,
@@ -15,6 +16,7 @@ import {
   startBench,
   taskName,
   took,
+  when,
   type Compare,
   type Result,
   type Run,
@@ -70,6 +72,7 @@ export default function Bench() {
   const A = runs?.find((r) => r.id === a);
   const B = runs?.find((r) => r.id === b);
   const two = !!A && !!B && A.id !== B.id;
+  const names = two ? apart(A, B) : (["", ""] as [string, string]);
   const rows = cmp?.rows ?? [];
   const tasks = runs?.[0]?.total;
   const starter = (
@@ -85,18 +88,13 @@ export default function Bench() {
   const chosen = rows[at];
   const hint = chosen
     ? `${taskName(chosen.id)} (${chosen.kind}): ` +
-      (two ? `first run ${said(chosen.a)}, second ${said(chosen.b)}` : said(chosen.b))
+      (two ? `${names[0]} ${said(chosen.a)}, ${names[1]} ${said(chosen.b)}` : said(chosen.b))
     : "Each square is a task. Choose one to see which.";
-  const line = (r: Run, side: "a" | "b", tag: string) => (
+  const line = (r: Run, side: "a" | "b") => (
     <div class="bench-line">
       <span class="tx">
-        <b>
-          {agentName(r.agent)}
-          {two && <Badge>{tag}</Badge>}
-        </b>
-        <span class="d">
-          {[r.model, r.skills && "skills " + r.skills, cost(r.usage), took(r.seconds)].filter(Boolean).join(", ")}
-        </span>
+        <b>{two ? names[side === "a" ? 0 : 1] : agentName(r.agent)}</b>
+        <span class="d">{[who(r), cost(r.usage), took(r.seconds)].join(", ")}</span>
       </span>
       <div class="bench-marks" aria-hidden="true">
         {rows.map((t, i) => {
@@ -124,7 +122,14 @@ export default function Bench() {
 
   return (
     <Page t="Bench" tools={runs && !runs.length ? undefined : starter}>
-      {(err || st.error) && (
+      {err && !runs && (
+        <Empty i="warn" t="Could not read the runs" d={err}>
+          <Btn i="turn" on={() => (setErr(""), void load())}>
+            Try again
+          </Btn>
+        </Empty>
+      )}
+      {((err && runs) || st.error) && (
         <p class="bench-bad-note" role="alert">
           {err || "The last run failed: " + st.error}
         </p>
@@ -167,9 +172,9 @@ export default function Bench() {
         </p>
       )}
       {cmp && B && A && (
-        <Box t={two ? headline(cmp) : `${B.passed} of ${B.total} tasks passed`} pad>
-          {two && line(A, "a", "First")}
-          {line(B, "b", "Second")}
+        <Box t={two ? headline(cmp, names) : `${B.passed} of ${B.total} tasks passed`} pad>
+          {two && line(A, "a")}
+          {line(B, "b")}
           <Read n={rows.length} at={at} set={setAt} text={hint} label="Tasks of the run" cls="bench-hint">
             {hint}
           </Read>
@@ -177,20 +182,20 @@ export default function Bench() {
             <div class="bench-pick">
               {(
                 [
-                  ["First", a, setA],
-                  ["Second", b, setB],
+                  ["Compare", b, setB],
+                  ["with", a, setA],
                 ] as const
               ).map(([t, v, set]) => (
                 <span>
                   {t}
                   <Pick
                     v={v}
-                    label={t + " run"}
+                    label={t === "with" ? "Run to compare with" : "Run to compare"}
                     w={300}
                     set={set}
                     of={runs!.map((r): Choice => [
                       r.id,
-                      `${agentName(r.agent)}, ${r.started.slice(5)}`,
+                      `${agentName(r.agent)}, ${when(r.started)}`,
                       `${r.passed} of ${r.total}`,
                     ])}
                   />
@@ -203,11 +208,11 @@ export default function Bench() {
       )}
       {two && cmp && (!!cmp.fixed.length || !!cmp.regressed.length) && (
         <div class="two2">
-          <Box t="Passed only in the second">
+          <Box t={`Passed: ${names[1]}, not ${names[0]}`}>
             {only(cmp.fixed)}
             {!cmp.fixed.length && <p class="bench-nil">None.</p>}
           </Box>
-          <Box t="Passed only in the first">
+          <Box t={`Passed: ${names[0]}, not ${names[1]}`}>
             {only(cmp.regressed)}
             {!cmp.regressed.length && <p class="bench-nil">None.</p>}
           </Box>
@@ -228,8 +233,8 @@ export default function Bench() {
               }}
               right={
                 <>
-                  {r.id === b ? <Badge>{two ? "Second" : "Shown"}</Badge> : r.id === a ? <Badge>First</Badge> : null}
-                  <span class="t3">{r.started}</span>
+                  {(r.id === a || r.id === b) && <Badge>{two ? "Compared" : "Shown"}</Badge>}
+                  <span class="t3">{when(r.started)}</span>
                 </>
               }
             />
