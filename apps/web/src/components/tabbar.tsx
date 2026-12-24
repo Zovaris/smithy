@@ -4,7 +4,7 @@ import { ICON, NavLink } from "./navlink";
 import { GROUPS, NAV, navActive, type NavId, type View } from "../lib/router";
 
 // TABS are the phone's bottom bar; More opens the rest of the navigation.
-const TABS: NavId[] = ["sessions", "decisions", "board", "usage"];
+const TABS: NavId[] = ["sessions", "decisions", "bots", "usage"];
 
 // Tabs is the phone's bottom bar: Sessions opens the session list, More the rest of the pages.
 export function Tabs({
