@@ -109,6 +109,18 @@ func TestChannelNames(t *testing.T) {
 	}
 }
 
+// last is the form of the newest call of method, nil for none. The hub reacts to messages meanwhile.
+func (b *botAPI) last(method string) map[string]string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i, m := range slices.Backward(b.calls) {
+		if m == method {
+			return b.forms[i]
+		}
+	}
+	return nil
+}
+
 // A topic can be a channel of its own: what is written in it is that channel's, and all of it is one conversation.
 func TestATelegramTopicIsAChannel(t *testing.T) {
 	t.Parallel()
@@ -142,23 +154,22 @@ func TestATelegramTopicIsAChannel(t *testing.T) {
 		t.Fatalf("%q", did)
 	}
 	h.Reply(ctx, "s-reviewer", "1", "looks good")
-	i := slices.Index(api.calls, "sendMessage")
-	if f := api.forms[i]; f["chat_id"] != "-100500" || f["message_thread_id"] != "77" || slices.Contains(api.calls, "createForumTopic") {
-		t.Fatalf("%v %v", f, api.calls)
+	if f := api.last("sendMessage"); f["chat_id"] != "-100500" || f["message_thread_id"] != "77" {
+		t.Fatalf("%v", f)
 	}
-	for name, do := range map[string]func() error{
-		"typing":  func() error { return c.Typing(ctx, topic.ID, "") },
-		"update":  func() error { return c.Update(ctx, topic.ID, "9", Note{Title: "x"}) },
-		"buttons": func() error { return c.Buttons(ctx, topic.ID, "9", nil) },
-		"react":   func() error { return c.React(ctx, topic.ID, "9", MarkNone, MarkDone) },
+	for method, do := range map[string]func() error{
+		"sendChatAction":         func() error { return c.Typing(ctx, topic.ID, "") },
+		"editMessageText":        func() error { return c.Update(ctx, topic.ID, "9", Note{Title: "x"}) },
+		"editMessageReplyMarkup": func() error { return c.Buttons(ctx, topic.ID, "9", nil) },
+		"setMessageReaction":     func() error { return c.React(ctx, topic.ID, "9", MarkNone, MarkDone) },
 	} {
-		if err := do(); err != nil || api.forms[len(api.forms)-1]["chat_id"] != "-100500" {
-			t.Errorf("%s: %v %v", name, api.forms[len(api.forms)-1], err)
+		if err := do(); err != nil || api.last(method)["chat_id"] != "-100500" {
+			t.Errorf("%s: %v %v", method, api.last(method), err)
 		}
 	}
 	// What the bot opens by itself, such as a routine's answer, is written in the topic too.
-	if err := h.Open(ctx, "telegram/-100500/77", "s-routine", "digest"); err != nil || slices.Contains(api.calls, "createForumTopic") {
-		t.Fatalf("%v %v", err, api.calls)
+	if err := h.Open(ctx, "telegram/-100500/77", "s-routine", "digest"); err != nil || api.last("createForumTopic") != nil {
+		t.Fatalf("%v: a topic was made", err)
 	}
 	// Another bot that has the whole group leaves the topic alone.
 	group.Bot = "other"
