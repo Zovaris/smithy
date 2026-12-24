@@ -172,13 +172,12 @@ The web does what the TUI does:
   sets each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`7`:
   runs, comparisons, start a run); Automate: **Automations** (`8`: Workflows and Cron for now,
   [workflows.md](workflows.md)), **Memory** (`9`); Configure: **Settings** (`0`, with the build
-  version). On a phone the first four and More sit in a bottom tab bar.
+  version). On a phone Home, Code, Decisions and Bots sit in a bottom tab bar, and the grid at the top holds the rest.
 - The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.
-- A side panel on every page shows running agents, what waits on you and the cost. Agents spawned
-  by agents show as a tree under their parent, at any depth, live; the TUI agents panel
-  (`/agents`) draws the same tree.
+- Agents spawned by agents show as a tree in the Team part of the panel beside the chat, at any
+  depth, live; the TUI agents panel (`/agents`) draws the same tree.
 - **Settings → Roster** edits the models (tier, roles, fallbacks), the roles and what each may
   spawn, the limits (spawn depth 1-5, default 3; running agents) and the custom providers. Changes
   keep on Save roster ([roster.md](roster.md)).

@@ -35,7 +35,8 @@ thousand other apps. It is optional, and what an app sends and returns goes thro
 3. Choose who may use it. Until you do, nobody can.
 
 **Ask me before it changes something** is on for each app: any action that Composio does not mark as only
-reading waits for your answer, for 10 minutes at most. GitHub, Linear, Discord, Slack and Telegram are
+reading waits for your answer, for 10 minutes at most. In a chat app, a long one comes with a file that has all of it.
+A session that a bot starts has the apps of that bot. GitHub, Linear, Discord, Slack and Telegram are
 built into smithy and need no Composio.
 
 Some apps need a sign-in of your own made in Composio first; the page marks them. How it works and

@@ -19,6 +19,14 @@ func TestCLIVersionReadsTheNumber(t *testing.T) {
 	if v := cliVersion(context.Background(), p); v != "2.4.1" {
 		t.Fatalf("version %q", v)
 	}
+	t.Setenv("COMPOSIO_API_KEY", "9.9.9")
+	spy := filepath.Join(t.TempDir(), "spy")
+	if err := os.WriteFile(spy, []byte("#!/bin/sh\necho \"1.0.0${COMPOSIO_API_KEY:+ leaked}$COMPOSIO_API_KEY\" | grep -v leaked\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if v := cliVersion(context.Background(), spy); v != "1.0.0" {
+		t.Fatalf("the CLI got smithy's key: %q", v)
+	}
 	if v := cliVersion(context.Background(), p+"-gone"); v != "" {
 		t.Fatalf("version of a missing CLI %q", v)
 	}

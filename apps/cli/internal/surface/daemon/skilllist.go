@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
@@ -110,6 +111,8 @@ func (sv *Server) readSkill(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, api.SkillText{Name: s.Name, Path: s.Path, Text: strings.ToValidUTF8(string(b), "")})
 }
 
+var skillsMu sync.Mutex
+
 // changeSkill is PUT /v1/skills/{name}. It only changes two settings, kit.skills_off and kit.skills: the
 // next session gets the skill or not, and no skill file is written, moved or linked anywhere.
 func (sv *Server) changeSkill(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +127,8 @@ func (sv *Server) changeSkill(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	skillsMu.Lock() // the lists are read, changed and written: two switches at once keep both
+	defer skillsMu.Unlock()
 	list := skillList(&sv.uses)
 	s := list.Skills[slices.IndexFunc(list.Skills, func(s api.SkillInfo) bool { return s.Name == f.Name })]
 	if q.On != nil && !s.Switch {

@@ -47,6 +47,7 @@ func cliVersion(ctx context.Context, path string) string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "--version")
+	cmd.Env = agents.Scrub(os.Environ()) // smithy's own keys are not the agent's
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if err != nil {

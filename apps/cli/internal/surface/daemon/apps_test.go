@@ -316,3 +316,69 @@ func TestTurnEnvTellsOnlyWhetherThereAreApps(t *testing.T) {
 		t.Fatal("not told of its apps")
 	}
 }
+
+// A session that a bot starts has that bot's apps, however deep, and not the ones of coding sessions.
+func TestASessionOfABotHasItsApps(t *testing.T) {
+	sv, _, _, id, key := opened(t)
+	open(t, "gmail", api.AppUse{Sessions: true})
+	set := func(do func(*Session)) {
+		sv.mu.Lock()
+		defer sv.mu.Unlock()
+		do(&sv.sessions[id].s)
+	}
+	sv.mu.Lock()
+	sv.sessions["bot"] = &live{s: Session{ID: "bot", Bot: "ada", Instructions: "x"}}
+	sv.sessions["mid"] = &live{s: Session{ID: "mid", Parent: "bot"}}
+	sv.mu.Unlock()
+	set(func(s *Session) { s.Parent = "mid" })
+	if sv.hasApps(key) {
+		t.Fatal("a bot reaches an app of the coding sessions through one it started")
+	}
+	if _, err := sv.UseApps(context.Background(), key, api.AppsReq{Work: "mail"}); err == nil || !strings.Contains(err.Error(), "no app is open") {
+		t.Fatalf("used: %v", err)
+	}
+	open(t, "gmail", api.AppUse{Bots: []string{"ada"}})
+	if !sv.hasApps(key) {
+		t.Fatal("the bot's own app is closed to the session it started")
+	}
+	open(t, "gmail", api.AppUse{Sessions: true, AllBots: true})
+	set(func(s *Session) { s.Parent = "gone" })
+	if sv.hasApps(key) {
+		t.Fatal("a session whose parent is gone has apps")
+	}
+}
+
+func TestADeletedBotLeavesItsApps(t *testing.T) {
+	opened(t)
+	open(t, "gmail", api.AppUse{Bots: []string{"ada", "mail"}, Ask: true})
+	if err := closeApps("mail"); err != nil {
+		t.Fatal(err)
+	}
+	if u := readApps()["gmail"]; !slices.Equal(u.Bots, []string{"ada"}) || !u.Ask {
+		t.Fatalf("left %+v", u)
+	}
+}
+
+func TestAppsFileThatCannotBeReadIsKept(t *testing.T) {
+	_, url, _, _, _ := opened(t)
+	bad := `{"gmail":{"bots":"ada"},"notion":{"all_bots":true}}`
+	if err := os.WriteFile(appsFile(), []byte(bad), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := put(t, url+"/v1/apps/gmail", `{"all_bots":true}`); code != 500 {
+		t.Fatalf("saved over it: %d", code)
+	}
+	if b, _ := os.ReadFile(appsFile()); string(b) != bad {
+		t.Fatalf("the file is now %s", b)
+	}
+}
+
+func TestAnAppAsksUnlessToldNotTo(t *testing.T) {
+	_, url, _, _, _ := opened(t)
+	if code, _ := put(t, url+"/v1/apps/gmail", `{"all_bots":true}`); code != 200 || !readApps()["gmail"].Ask {
+		t.Fatalf("%d %+v", code, readApps()["gmail"])
+	}
+	if code, _ := put(t, url+"/v1/apps/gmail", `{"all_bots":true,"ask":false}`); code != 200 || readApps()["gmail"].Ask {
+		t.Fatalf("%d %+v", code, readApps()["gmail"])
+	}
+}

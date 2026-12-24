@@ -265,3 +265,9 @@ func TestApplyRefusesAStatusWithTwoJobs(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillsOffIsSetAsAList(t *testing.T) {
+	if v, _, err := Normalize("kit.skills_off", "hush,pdf"); err != nil || v != "hush,pdf" {
+		t.Fatalf("%q %v", v, err)
+	}
+}

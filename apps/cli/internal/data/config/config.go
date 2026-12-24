@@ -647,7 +647,7 @@ func drop(m map[string]any, key string) bool {
 
 // Normalize returns the value to save for key and a note for the user.
 func Normalize(key, value string) (string, string, error) {
-	if key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") {
+	if key == "roster" || strings.HasPrefix(key, "roster.") {
 		if key != "roster" {
 			return "", "", fmt.Errorf("%s: edit the roster as a whole (smithy roster, or smithy config set roster '<json>')", key)
 		}

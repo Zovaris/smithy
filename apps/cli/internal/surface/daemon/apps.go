@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,8 +60,11 @@ func changeApps(do func(appBook)) error {
 	defer appsMu.Unlock()
 	if b, err := os.ReadFile(appsFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
-	} else if err == nil && !json.Valid(b) {
-		return errors.New("apps.json is not valid JSON")
+	} else if err == nil {
+		// One that cannot be read is not written over: it holds every other app's entry.
+		if err := json.Unmarshal(b, new(appBook)); err != nil {
+			return fmt.Errorf("apps.json cannot be read: %w", err)
+		}
 	}
 	l := readApps()
 	do(l)
@@ -71,6 +75,19 @@ func changeApps(do func(appBook)) error {
 	return fsx.WriteAtomic(appsFile(), b, 0o600)
 }
 
+// closeApps takes a bot out of every app.
+func closeApps(bot string) error {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(readApps())), func(u api.AppUse) bool { return slices.Contains(u.Bots, bot) }) {
+		return nil
+	}
+	return changeApps(func(l appBook) {
+		for slug, u := range l {
+			u.Bots = slices.DeleteFunc(u.Bots, func(n string) bool { return n == bot })
+			l[slug] = u
+		}
+	})
+}
+
 // newUse is an app nobody may use yet, that asks before it writes.
 func newUse() api.AppUse { return api.AppUse{Bots: []string{}, Ask: true} }
 
@@ -79,6 +96,25 @@ func may(u api.AppUse, s Session) bool {
 		return u.Sessions
 	}
 	return u.AllBots || slices.Contains(u.Bots, cmp.Or(s.Bot, bots.Main))
+}
+
+// appUserLocked is s with the bot it works for: a session that a bot started, or one of those started, has
+// that bot's apps and no other. False when a session above it is gone, so nobody can tell. sv.mu is held.
+func (sv *Server) appUserLocked(s Session) (Session, bool) {
+	for up := s; ; {
+		if up.Instructions != "" {
+			s.Bot, s.Instructions = up.Bot, up.Instructions
+			return s, true
+		}
+		if up.Parent == "" {
+			return s, true
+		}
+		l := sv.sessions[up.Parent]
+		if l == nil {
+			return s, false
+		}
+		up = l.s
+	}
 }
 
 func (l appBook) any() bool {
@@ -157,11 +193,12 @@ func (sv *Server) hasApps(key string) bool {
 	sv.mu.Lock()
 	l, err := sv.senderLocked(key)
 	var s Session
+	ok := false
 	if err == nil {
-		s = l.s
+		s, ok = sv.appUserLocked(l.s)
 	}
 	sv.mu.Unlock()
-	return err == nil && len(readApps().allowed(s)) > 0 && hasAppsKey()
+	return ok && len(readApps().allowed(s)) > 0 && hasAppsKey()
 }
 
 // UseApps searches or runs the actions of the apps that the session holding key may use. What it may
@@ -170,15 +207,19 @@ func (sv *Server) UseApps(ctx context.Context, key string, q api.AppsReq) (strin
 	sv.mu.Lock()
 	l, err := sv.senderLocked(key)
 	var s Session
+	ok := false
 	if err == nil {
-		s = l.s
+		s, ok = sv.appUserLocked(l.s)
 	}
 	sv.mu.Unlock()
 	if err != nil {
 		return "", err
 	}
 	book := readApps()
-	apps := book.allowed(s)
+	var apps []string
+	if ok {
+		apps = book.allowed(s)
+	}
 	if len(apps) == 0 {
 		return "", fmt.Errorf("%w: no app is open to this conversation. The person picks who may use each app in smithy's Apps page", errBusDenied)
 	}
@@ -437,7 +478,7 @@ func (sv *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var u api.AppUse
+	u := newUse()
 	if !readBody(w, r, &u, `{"all_bots":…,"bots":[…],"sessions":…,"ask":…}`) {
 		return
 	}

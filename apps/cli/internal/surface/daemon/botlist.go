@@ -142,6 +142,12 @@ func (sv *Server) putBot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
+	if !bots.Ships(name) { // a later bot with this name does not get its apps
+		if err := closeApps(name); err != nil {
+			writeJSON(w, 500, map[string]string{"error": "the bot is deleted, but its apps are still open to that name: " + text.Clean(err.Error())})
+			return
+		}
+	}
 	writeJSON(w, 200, sv.botList(r, nil))
 }
 
