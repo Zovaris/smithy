@@ -12,7 +12,25 @@ const subs = new Set<(s: Shared) => void>();
 let at0 = 0;
 const put = (s: Shared) => ((shared = s), subs.forEach((f) => f(s)));
 
-export const setBots = (list: BotList) => put({ list, error: "" });
+// The faces of the last list, so the first picture of a bot is its own and not the one its name alone gives.
+const FACES = "smithy.faces";
+export type Faced = Pick<BotInfo, "name" | "face">;
+export const facedBefore = (): Faced[] | null => {
+  try {
+    const l: unknown = JSON.parse(localStorage.getItem(FACES) ?? "null");
+    return Array.isArray(l) ? l.filter((x) => typeof x?.name === "string") : null;
+  } catch {
+    return null;
+  }
+};
+export const setBots = (list: BotList) => {
+  try {
+    localStorage.setItem(FACES, JSON.stringify(list.bots.map((b) => ({ name: b.name, face: b.face }))));
+  } catch {
+    // A private window: the faces wait for the list each time.
+  }
+  put({ list, error: "" });
+};
 export const reloadBots = () => (
   (at0 = Date.now()),
   get("/v1/bots").then(setBots, (e) => put({ ...shared, error: String((e as Error)?.message ?? e) }))

@@ -2869,6 +2869,9 @@
   }
 }
 @media (max-width: 720px) {
+  .page header {
+    min-height: 44px;
+  }
   .rich.two {
     grid-template-columns: 1fr;
   }

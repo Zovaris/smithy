@@ -76,3 +76,14 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+/* On a phone the title, the two parts and this fit on one line. */
+@media (max-width: 720px) {
+  .bots-edit {
+    padding: 0;
+    width: 40px;
+    justify-content: center;
+  }
+  .bots-edit span {
+    display: none;
+  }
+}

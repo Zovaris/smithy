@@ -185,9 +185,9 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
         <>
           <Seg v={tab} of={["Talk", "About"]} set={setTab} />
           {edit && (
-            <a class="btn" href={editBot(b.name)}>
+            <a class="btn bots-edit" href={editBot(b.name)} aria-label={"Edit " + b.name}>
               <I n="edit" z={16} />
-              Edit
+              <span>Edit</span>
             </a>
           )}
         </>

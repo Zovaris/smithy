@@ -1,6 +1,6 @@
 // The question over the composer: who asks, what, and its answers. One question at a time; what you
 // type below is an answer too. The composer decides which question shows and brings back the skipped.
-// On Decisions it stands alone (solo), under its row, with a field of its own for what you type.
+// On Decisions it stands alone (solo), under the row that says who asks and what, with a field of its own for what you type.
 import { useEffect, useRef, useState } from "preact/hooks";
 import Preview from "../../components/askpreview";
 import { label, split } from "../../components/ui";
@@ -149,31 +149,33 @@ export default function Ask({ d: whole, later, typed, solo }: P) {
           ))}
         </div>
       )}
-      <div class="hd">
-        {!solo && (
-          <span class="em2">
-            <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
-            <i>
-              <I n={kindIcon(d)} z={12} />
-            </i>
-          </span>
-        )}
-        <div class="tx">
-          <b>{head}</b>
-          {(under || from) && (
-            <span class="d">
-              {from && <a href={href({ name: "session", id: from.id })}>{originLabel(from)}</a>}
-              {from && under ? " · " : ""}
-              {under}
+      {(!solo || qs) && (
+        <div class="hd">
+          {!solo && (
+            <span class="em2">
+              <Who bot={s?.bot || (s ? undefined : "smithy")} agent={s?.agent} z={40} />
+              <i>
+                <I n={kindIcon(d)} z={12} />
+              </i>
+            </span>
+          )}
+          <div class="tx">
+            <b>{head}</b>
+            {(under || from) && (
+              <span class="d">
+                {from && <a href={href({ name: "session", id: from.id })}>{originLabel(from)}</a>}
+                {from && under ? " · " : ""}
+                {under}
+              </span>
+            )}
+          </div>
+          {qs && (
+            <span class="ask-n" aria-label={`Question ${at + 1} of ${qs.length}`}>
+              {at + 1} of {qs.length}
             </span>
           )}
         </div>
-        {qs && (
-          <span class="ask-n" aria-label={`Question ${at + 1} of ${qs.length}`}>
-            {at + 1} of {qs.length}
-          </span>
-        )}
-      </div>
+      )}
       {code && <pre class="ask-code">{code}</pre>}
       {work && (
         <div class="facts">
@@ -274,9 +276,11 @@ export default function Ask({ d: whole, later, typed, solo }: P) {
                 {d.multi ? `Send ${many.length || ""}`.trim() : "Choose this one"}
               </Btn>
             )}
-        <Btn k="g" i={qs ? "fwd" : "clock"} off={!!busy} on={skip}>
-          {qs ? "Skip this one" : "Later"}
-        </Btn>
+        {(!solo || qs) && (
+          <Btn k="g" i={qs ? "fwd" : "clock"} off={!!busy} on={skip}>
+            {qs ? "Skip this one" : "Later"}
+          </Btn>
+        )}
       </div>
       {err && (
         <p class="ask-err" role="alert">

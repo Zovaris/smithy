@@ -114,7 +114,8 @@ function look(min) {
     const ys = a.map((k) => (k.top + k.bottom) / 2);
     const off = Math.max(...ys) - Math.min(...ys);
     if (off > 1.01) out.push(`${name(e)} not on one line, ${off.toFixed(1)}px`);
-    if (e.matches(".btn,.badge")) {
+    // A spinner's box grows as it turns.
+    if (e.matches(".btn:not(.load),.badge")) {
       const l = a[0].left - q.left;
       const r = q.right - a.at(-1).right;
       if (Math.abs(l - r) > 2)

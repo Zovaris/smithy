@@ -195,10 +195,13 @@ export default function Components() {
             <Btn off i="check">
               Not available
             </Btn>
+            <Btn i="turn" label="Again" />
+          </div>
+          <div class="fl">
             <Btn s i="plus">
               Small
             </Btn>
-            <Btn i="turn" label="Again" />
+            <Btn s i="turn" label="Again, small" />
           </div>
         </Pc>
         <Pc t="Choices">

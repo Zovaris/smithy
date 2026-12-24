@@ -1,7 +1,7 @@
 // Who is who: a bot is a drawn face (faces.ts), a session the mark of its harness on a tile.
 import { useId, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import Mark from "../components/marks";
-import { useBots } from "../lib/bots";
+import { facedBefore, useBots } from "../lib/bots";
 import { draw, facesOf, type Mood, parse, type Parts, pick } from "./faces";
 import { still } from "./move";
 import "./face.css";
@@ -18,7 +18,7 @@ export const Harness = ({ a, z = 36, state = "" }: { a: string; z?: number; stat
 export function useFaces(): Record<string, Parts> {
   const { list } = useBots();
   return useMemo(() => {
-    const l = list?.bots ?? [];
+    const l = list?.bots ?? facedBefore() ?? [];
     const own = Object.fromEntries(l.flatMap((b) => (b.face ? [[b.name, parse(b.face, b.name)] as const] : [])));
     return facesOf(l.map((b) => b.name).sort(), own);
   }, [list]);

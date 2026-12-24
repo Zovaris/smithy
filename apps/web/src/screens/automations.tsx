@@ -85,7 +85,8 @@ export default function Automations() {
     if (!ready) return;
     const part = loc.split("/")[2] ?? loc.split("/")[1];
     const to = part === "workflows" ? flowsAt : part === "cron" || part === "schedules" ? routinesAt : null;
-    to?.current?.scrollIntoView({ block: "start" });
+    if (part === "workflows" ? flows?.workflows.length : cron?.cron.length)
+      to?.current?.scrollIntoView({ block: "start" });
   }, [ready, loc]);
 
   const by: Record<string, string> = {};
