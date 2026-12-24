@@ -77,8 +77,15 @@
     scrollbar-width: none;
   }
   .calm:has(> .calm-ask) .crew a {
-    flex: none;
+    flex: 1 0 104px;
     min-width: 0;
-    padding: 8px 12px;
+    max-width: 170px;
+    padding: 8px 6px;
+  }
+  .calm:has(> .calm-ask) .crew :is(b, span:last-child) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
@@ -195,18 +196,42 @@ func pullOf(id string) (pr, head string, ok bool) {
 	return pr, f[1], err == nil && mergeRe.MatchString(pr) && commitRe.MatchString(f[1])
 }
 
-// pullOverLocked closes the open questions about merging pull request pr, which somebody merged or closed
-// already: there is nothing left to answer, so nothing is handed to who asked.
-func (sv *Server) pullOverLocked(pr, state string) {
+// pullAsked is the pull request an open question about merging waits on, "" for any other question.
+func pullAsked(d *Decision) string {
+	if d.Outcome != nil {
+		return ""
+	}
+	if pr, _, ok := pullOf(d.ID); ok {
+		return pr
+	}
+	if f := strings.Fields(d.Question); strings.HasPrefix(d.ID, "merge:") && len(f) > 1 {
+		if pr := strings.TrimSuffix(f[1], "?"); mergeRe.MatchString(pr) {
+			return pr
+		}
+	}
+	return ""
+}
+
+// pullsAsked lists the pull requests that questions wait on.
+func (sv *Server) pullsAsked() []string {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	var out []string
+	for _, d := range sv.decisions {
+		if pr := pullAsked(d); pr != "" && !slices.Contains(out, pr) {
+			out = append(out, pr)
+		}
+	}
+	return out
+}
+
+// pullOver closes the questions about merging pull request pr, which somebody merged or closed already:
+// there is nothing left to answer, so nothing is handed to who asked.
+func (sv *Server) pullOver(pr, state string) {
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
 	for id, d := range sv.decisions {
-		if d.Outcome != nil {
-			continue
-		}
-		of, _, ok := pullOf(id)
-		if f := strings.Fields(d.Question); strings.HasPrefix(id, "merge:") && len(f) > 1 {
-			of, ok = strings.TrimSuffix(f[1], "?"), true
-		}
-		if !ok || of != pr {
+		if pullAsked(d) != pr {
 			continue
 		}
 		if _, err := sv.recordLocked(d, "already "+strings.ToLower(state), "smithy"); err != nil {

@@ -9,12 +9,10 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
 
-// A pull request that somebody merged or closed on GitHub leaves nothing to ask.
+// A pull request that somebody merged or closed on GitHub leaves nothing to ask, whether or not a session links it.
 func TestAMergeQuestionClosesWithItsPullRequest(t *testing.T) {
 	const gone, still = "https://github.com/acme/app/pull/9", "https://github.com/acme/app/pull/8"
-	sv, base, _ := sessionTest(t, func(context.Context, string, []Exchange, Emit) (string, error) {
-		return "opened " + gone + " and " + still, nil
-	})
+	sv, base, _ := sessionTest(t, func(context.Context, string, []Exchange, Emit) (string, error) { return "ok", nil })
 	f := &fakeLinks{prs: map[string]ghx.PRLink{gone: {URL: gone, Number: 9, State: "CLOSED"}, still: {URL: still, Number: 8, State: "OPEN"}}}
 	sv.Links = f.linker()
 	_, m := post(t, base+"/v1/sessions", `{"agent":"claude","dir":"`+t.TempDir()+`","message":"go"}`)
@@ -31,7 +29,7 @@ func TestAMergeQuestionClosesWithItsPullRequest(t *testing.T) {
 	if err := sv.Ask(c, "Merge "+gone+" (batch/01)?", []string{"merge", "hold"}); err != nil {
 		t.Fatal(err)
 	}
-	sv.refreshLinks(id)
+	sv.Links.Tick(sv)
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	for _, q := range []string{a, c} {

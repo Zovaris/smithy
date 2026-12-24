@@ -170,11 +170,24 @@ func (k *Linker) setMissing(key string) {
 	k.missing[key] = true
 }
 
-// Tick refreshes every session whose backoff ran out.
+// Tick refreshes every session, and every pull request a question waits on, whose backoff ran out.
 func (k *Linker) Tick(sv *Server) {
 	for _, s := range sv.Sessions() {
 		if k.due(s.ID) {
 			sv.refreshLinks(s.ID)
+		}
+	}
+	for _, pr := range sv.pullsAsked() {
+		if _, paused := k.ghLimited(); paused || !k.due(pr) {
+			continue
+		}
+		p, err := k.PR(pr)
+		if err != nil && rateLimited(err) {
+			k.pauseGH()
+		}
+		k.schedule(pr, false)
+		if err == nil && (p.State == "MERGED" || p.State == "CLOSED") {
+			sv.pullOver(pr, p.State)
 		}
 	}
 }
@@ -290,11 +303,6 @@ func (sv *Server) refreshLinks(id string) (SessionLinks, bool) {
 		l.links = &v
 	} else if l.links != nil {
 		l.links.Checked = out.Checked
-	}
-	for _, p := range out.PRs {
-		if p.State == "MERGED" || p.State == "CLOSED" {
-			sv.pullOverLocked(p.URL, p.State)
-		}
 	}
 	sv.mu.Unlock()
 	return out, changed
