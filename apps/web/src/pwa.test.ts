@@ -74,7 +74,7 @@ describe("manifest and metadata", () => {
 });
 
 import favicon from "../public/favicon.svg?raw";
-import icons from "./components/icons.tsx?raw";
+import icons from "./components/mark.tsx?raw";
 
 describe("mark", () => {
   const paths = [

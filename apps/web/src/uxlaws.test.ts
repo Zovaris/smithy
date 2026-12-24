@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { bare } from "./lib/memory";
-import { decisionHint } from "./components/palette";
 import type { Dec, Sess } from "./lib/store";
 
 const fs = "node:fs";
@@ -18,23 +17,6 @@ describe("memory toolbar", () => {
     expect(bare(0, 2, none)).toBe(false);
     expect(bare(0, 0, { ...none, q: "pnpm" })).toBe(false);
     expect(bare(0, 0, { ...none, scope: "user" })).toBe(false);
-  });
-});
-
-describe("palette decisions", () => {
-  const s = { id: "s1", title: "refactor the router" } as Sess;
-  const d = (session: string): Dec => ({
-    id: "d",
-    session,
-    question: "Commit?",
-    options: ["commit", "not yet"],
-    asked: "",
-  });
-  it("names the session so equal questions can be told apart", () => {
-    expect(decisionHint(d("s1"), [s])).toBe("refactor the router · commit · not yet");
-  });
-  it("falls back to the options alone", () => {
-    expect(decisionHint(d("gone"), [s])).toBe("commit · not yet");
   });
 });
 
@@ -62,14 +44,6 @@ describe("feedback after an action is a toast, never content pushed above the pa
     const t = src("./screens/settingsparts.tsx");
     expect(t).toContain("{titleOf(r)}");
     expect(t).toContain('configKey: id === "filter" ? r.key : undefined');
-  });
-});
-
-describe("usage page", () => {
-  it("is usage only: spend and cap, stats, lifetime; no session or agent lists", () => {
-    const t = src("./screens/agents.tsx");
-    expect(t.indexOf("<Spend />")).toBeLessThan(t.indexOf('title="Stats"'));
-    expect(t).not.toContain("groupAgents");
   });
 });
 

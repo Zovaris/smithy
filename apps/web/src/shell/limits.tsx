@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { loadLimits, none, when } from "../components/limits";
 import { Dial, Harness } from "../kit/kit";
 import type { Live } from "../lib/live";
-import { agentName, type AgentLimits, usageAgents, windowName } from "../lib/shellbar";
+import { type AgentLimits, usageAgents, windowName } from "../lib/shellbar";
+import { agentName } from "../lib/store";
 
 /** useLimits is every agent's limits, read again each minute and when a turn ends. */
 export function useLimits(live: Live): AgentLimits[] {
@@ -38,7 +39,9 @@ export const Limits = ({ of }: { of: AgentLimits[] }) => (
         <div class="tx">
           <b>{agentName(a.agent)}</b>
           <span class="d">
-            {a.limited_until ? `Limited until ${when(a.limited_until)}` : `${a.turns} runs in 7 days`}
+            {a.limited_until
+              ? `Limited until ${when(a.limited_until)}`
+              : `${a.turns} run${a.turns === 1 ? "" : "s"} in 7 days`}
           </span>
         </div>
         {a.windows.length ? (

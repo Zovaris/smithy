@@ -453,7 +453,7 @@ export default function Frame() {
       )}
       <Stay on={pal} ms={130} out={FADE}>
         <Suspense fallback={null}>
-          <Palette open={pal} onOpenChange={setPal} onAction={onAction} theme={accent} />
+          <Palette onOpenChange={setPal} onAction={onAction} theme={accent} />
         </Suspense>
       </Stay>
     </div>
