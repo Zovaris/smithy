@@ -248,7 +248,7 @@ func mergeBlock(ref, cwd string) (why string, none bool) {
 	required, pushed := Required(repo, v.BaseRefName), PushedAt(cwd, v.HeadRefName, head)
 	seen := Evaluate(v.StatusCheckRollup, required)
 	ci := WithNoCI(InGrace(seen, pushed, time.Now()), cwd, head)
-	none = len(required) == 0 && (NoCI() || seen.State == "none" && !pushed.IsZero() && time.Since(pushed) >= Grace)
+	none = len(required) == 0 && seen.State == "none" && (NoCI() || !pushed.IsZero() && time.Since(pushed) >= Grace)
 	switch {
 	case ci.State == "red":
 		return "checks red: " + strings.Join(ci.Failed, ","), false
