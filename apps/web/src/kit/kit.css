@@ -1202,6 +1202,10 @@ a.btn.p {
     font-size: 12px;
     color: var(--t-text-3);
   }
+  .seg button {
+    height: 36px;
+    padding: 0 13px;
+  }
   .tabs a {
     position: relative;
   }

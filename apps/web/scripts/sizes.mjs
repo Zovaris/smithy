@@ -73,7 +73,7 @@ function look(min) {
   for (const e of document.querySelectorAll('button,a.btn,select,input:not([type="hidden"]),[role="tab"]')) {
     if (
       !seen(e) ||
-      e.closest("[data-chart],.sw,label.chk,p,.prose") ||
+      e.closest("[data-chart],.seg,.sw,label.chk,p,.prose") ||
       e.matches('.sw,[type="checkbox"],[type="radio"],[type="range"],[type="color"],[data-mark]')
     )
       continue;
@@ -221,11 +221,17 @@ const pages =
       cols[w].set(k, [...(cols[w].get(k) ?? []), p]);
     }
   };
+// The list of sections stands beside the page only in a wide window: read it there, then measure at w.
 const settings = async ({ page, open, measure }) => {
-  await open("setup", ".view .page h1");
-  const secs = await page
-    .locator('a[href^="#/setup/"]')
-    .evaluateAll((l) => [...new Set(l.map((a) => a.getAttribute("href").slice(2)))]);
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open("setup", ".secs button");
+  const secs = [];
+  for (const b of await page.locator(".secs button").all()) {
+    await b.click();
+    secs.push(await page.evaluate(() => location.hash.slice(2)));
+  }
+  await page.setViewportSize(size);
   for (const x of secs) {
     await open(x, ".view .page h1");
     await measure(x);
