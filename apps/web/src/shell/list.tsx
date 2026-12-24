@@ -6,13 +6,13 @@ import { Harness, I, Row, Search } from "../kit/kit";
 import { enter } from "../kit/move";
 import { keys } from "../lib/keys";
 import { useLive } from "../lib/live";
-import { ago, filterSessions, place, type Sess, sessions, type Store } from "../lib/store";
+import { ago, background, filterSessions, place, type Sess, sessions, type Store } from "../lib/store";
 
-/** codes is every session that is yours to look at: not a bot's, not a child, not archived. The ones that need you first, then who works. */
+/** codes is every session that is yours to look at: not a bot's, not a child, not a background run, not archived. The ones that need you first, then who works. */
 export function codes(st: Store): Sess[] {
   const rank = (s: Sess) => (s.status === "needs_you" ? 0 : s.status === "working" ? 1 : 2);
   return sessions(st)
-    .filter((s) => !s.bot && !s.parent && !s.archived && !s.cut_to)
+    .filter((s) => !s.bot && !s.parent && !background(s) && !s.archived && !s.cut_to)
     .sort((a, b) => rank(a) - rank(b) || (b.active || b.updated).localeCompare(a.active || a.updated));
 }
 /** look is a session's state as its picture shows it. */

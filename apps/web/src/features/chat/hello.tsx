@@ -2,7 +2,8 @@
 import { Face, Harness, I, type Icon } from "../../kit/kit";
 import { botPath, useBots } from "../../lib/bots";
 import { useLive } from "../../lib/live";
-import { agentName, place, type Sess } from "../../lib/store";
+import { agentName, background, place, type Sess, sessionModel, STATUS_WORD } from "../../lib/store";
+import { dur } from "../../lib/timeline";
 
 const CODE: [string, Icon][] = [
   ["Fix the failing checks on this branch", "pulse"],
@@ -22,6 +23,26 @@ export default function Hello({ s, send }: { s: Sess; send: (t: string) => void 
         ["What changed since we last spoke?", "cal"],
       ]
     : CODE;
+  if (background(s)) {
+    const busy = s.status === "working";
+    const word = s.status === "cancelled" ? "stopped" : (STATUS_WORD[s.status] ?? s.status);
+    return (
+      <div class="hello">
+        <Harness a={s.agent} z={84} state={busy ? "work" : ""} />
+        <h2>{s.title}</h2>
+        <p>{busy ? "It runs in the background and keeps" : "It ran in the background and kept"} no conversation.</p>
+        <div class="facts">
+          <span>
+            <I n={busy ? "clock" : s.status === "done" ? "check" : "warn"} z={14} />
+            {busy ? "Working" : `${word.replace(/^./, (c) => c.toUpperCase())} after ${dur(Date.parse(s.updated) - Date.parse(s.created))}`}
+          </span>
+          {[s.role, sessionModel(s.agent, s.model) || agentName(s.agent), place(s)].filter(Boolean).map((x) => (
+            <span key={x}>{x}</span>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div class="hello">
       {s.bot ? <Face n={s.bot} z={104} cls="in" fly="work" /> : <Harness a={s.agent} z={84} />}

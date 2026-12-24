@@ -3,7 +3,6 @@
 // decision with the session it belongs to.
 import type { Wake } from "./api.gen";
 import type { Question } from "./api.gen";
-import type { Ev } from "./model";
 import type { Links } from "./links";
 
 export type Status = "working" | "needs_you" | "done" | "failed" | "cancelled";
@@ -138,6 +137,7 @@ export type Store = {
   compacting?: Record<string, boolean>;
 };
 
+export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
 export type Note = { at: string; workflow: string; title: string; text: string };
 
 export const blank = (): Store => ({
@@ -279,6 +279,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         own("sessions")[sid] = {
           ...(d as Sess),
           id: sid,
+          title: background({ id: sid }) && /\.md$/.test(str(d.title)) ? "Background run" : str(d.title),
           status: STATUSES.includes(d.status) ? d.status : "done",
           created: at,
           updated: at,
@@ -645,6 +646,9 @@ export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: 
 
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+/** background is a run made outside a chat: it has a state, and no conversation. */
+export const background = (s: { id: string }) => s.id.startsWith("h-");
 
 // filterSessions keeps the sessions whose title, project or agent holds q.
 export function filterSessions(list: Sess[], q: string): Sess[] {

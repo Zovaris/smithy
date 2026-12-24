@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Ev } from "./model";
+import type { Ev } from "./store";
 import {
   agentName,
   sessionModel,
