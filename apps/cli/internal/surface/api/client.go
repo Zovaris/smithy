@@ -677,6 +677,13 @@ func (c *Client) Sessions(ctx context.Context) (SessionList, error) {
 	return l, err
 }
 
+// Session is GET /v1/sessions/{id}.
+func (c *Client) Session(ctx context.Context, id string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "GET", "/v1/sessions/"+url.PathEscape(id), nil, &s)
+	return s, err
+}
+
 // SessionPage is GET /v1/sessions?limit=&cursor=&status=&agent=&project=&q=: one page, newest
 // first; status "archived" lists the archived ones.
 func (c *Client) SessionPage(ctx context.Context, q url.Values) (SessionList, error) {

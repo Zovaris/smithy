@@ -349,6 +349,9 @@ func foreground(ctx context.Context, o runOpts) int {
 	}
 	defer st.Close()
 	_ = os.Setenv(harness.DaemonChild, "1")
+	for _, k := range []string{"SMITHY_SESSION", "SMITHY_SESSION_KEY"} {
+		_ = os.Unsetenv(k) // a daemon started from a session is not that session
+	}
 	tok, err := LoadToken(TokenFile(), true)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: token: %v\n", name, err)
