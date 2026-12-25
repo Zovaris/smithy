@@ -78,6 +78,11 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
     return () => removeEventListener(HOME_VIS_EVENT, f);
   }, []);
   useEffect(() => {
+    // The lines draw themselves: what was behind them goes, and is painted again when it is back.
+    if (on && kind === "lines") {
+      box.current!.querySelectorAll("canvas:not(.dots)").forEach((c) => c.remove());
+      seen.current = "";
+    }
     if (!on || seen.current === key || kind === "lines" || (kind === "painting" && art < 0)) return;
     const had = seen.current;
     seen.current = key;

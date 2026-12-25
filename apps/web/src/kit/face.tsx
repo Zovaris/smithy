@@ -1,5 +1,5 @@
 // Who is who: a bot is a drawn face (faces.ts), a session the mark of its harness on a tile.
-import { useId, useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import Mark from "../components/marks";
 import { facedBefore, useBots } from "../lib/bots";
 import { usePref } from "../lib/prefs";
@@ -25,6 +25,9 @@ export function useFaces(): Record<string, Parts> {
   }, [list]);
 }
 
+// Each drawing names its own gradients. useId starts over in every window drawn outside the page (a portal),
+// and two faces with one name take the colours of the first.
+let drawn = 0;
 type P = { n: string; parts?: Parts; z: number; mood?: Mood | "busy" | ""; cls?: string; fly?: string };
 /** Face draws a bot. The drawing changes only when its expression does; working or blinking is a class on it. */
 export function Face({ n, parts, z, mood = "", cls = "", fly }: P) {
@@ -32,7 +35,7 @@ export function Face({ n, parts, z, mood = "", cls = "", fly }: P) {
   const moves = usePref("faces", "on") !== "off";
   const p = parts ?? faces[n] ?? pick(n);
   const ref = useRef<HTMLSpanElement>(null);
-  const id = useId().replace(/\W/g, "");
+  const [id] = useState(() => "face" + ++drawn);
   const look: Mood | "" = mood === "glad" || mood === "off" ? mood : "";
   const key = Object.values(p).join();
   const html = useMemo(() => draw(p, z, look, id), [key, z, look, id]);

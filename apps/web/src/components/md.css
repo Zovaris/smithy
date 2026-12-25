@@ -52,8 +52,10 @@
   text-decoration-color: var(--t-text-3);
   text-underline-offset: 3px;
 }
-.md a:hover {
-  text-decoration-color: var(--t-text);
+@media (hover: hover) {
+  .md a:hover {
+    text-decoration-color: var(--t-text);
+  }
 }
 .md blockquote {
   padding: 2px 0 2px 14px;

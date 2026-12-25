@@ -13,9 +13,9 @@ export function Cold() {
     return () => clearTimeout(t);
   }, [busy]);
   return (
-    <div class="coldb" role="status">
+    <div class="coldb">
       <Face n="smithy" z={38} mood="off" />
-      <div class="tx">
+      <div class="tx" role="status">
         <b>{host()} is not answering</b>
         <span class="d">What was running keeps going. Trying again by itself</span>
       </div>

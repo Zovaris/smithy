@@ -1,7 +1,7 @@
 // The forge at both sides of a chat: it burns in the colours of who is working, throws sparks at
 // each step they take, and burns low when nobody is. It can be put out, or fill the screen.
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { forge, type Heat, rgb } from "../kit/bg";
 import { colorsOf, type Parts, pick } from "../kit/faces";
 import { Btn, I, useFaces, Who } from "../kit/kit";
@@ -115,6 +115,18 @@ export function CalmView({ live, w }: { live: Live; w: number }) {
     addEventListener("smithy:calm", open);
     return () => removeEventListener("smithy:calm", open);
   }, []);
+  // It covers the page, so the page takes no key meanwhile and gets the focus back after.
+  useLayoutEffect(() => {
+    if (!on) return;
+    const from = document.activeElement as HTMLElement | null;
+    const rest = [...(document.querySelector(".app")?.children ?? [])].filter((c) => !c.querySelector(".calm"));
+    rest.forEach((c) => ((c as HTMLElement).inert = true));
+    document.querySelector<HTMLElement>(".calm")?.focus({ preventScroll: true });
+    return () => {
+      rest.forEach((c) => ((c as HTMLElement).inert = false));
+      from?.isConnected && from.focus({ preventScroll: true });
+    };
+  }, [on]);
   return (
     <Stay on={on} ms={260} out={[{ opacity: 1 }, { opacity: 0 }]}>
       <Calm live={live} w={w} close={() => set(false)} />
@@ -143,7 +155,6 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const full = () => void toggleFull(document.documentElement, document);
   useEffect(() => {
     enter(r.current, 0, 0, 0, 500);
-    r.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     const i = setInterval(() => setT(new Date()), 1000);
     const k = (e: KeyboardEvent) => {
       const typing = !!(e.target as HTMLElement).closest?.("input, textarea");
@@ -163,7 +174,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   }, []);
   const d = all[n % (all.length || 1)];
   return (
-    <div class="calm" ref={r} role="dialog" aria-modal="true" aria-label="Calm view">
+    <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
       <Dots key={mode + w} make={(cv) => forge(cv, h, still(), true)} />
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
@@ -182,7 +193,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
       <div class="crew">
         {l.slice(0, 8).map((c) => (
           <a key={c.id} href={"#/s/" + encodeURIComponent(c.id)} onClick={close}>
-            <Who bot={c.bot} agent={c.agent} z={d ? (w < 720 ? 44 : 64) : 92} state="work" />
+            <Who bot={c.bot} agent={c.agent} z={d ? (w <= 720 ? 44 : 64) : 92} state="work" />
             <b>{c.bot || c.title}</b>
             <span>{now(live.store, c)}</span>
           </a>

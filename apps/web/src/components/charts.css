@@ -52,8 +52,10 @@
 .charts-shares a {
   line-height: 32px;
 }
-.charts-shares a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .charts-shares a:hover {
+    text-decoration: underline;
+  }
 }
 .charts-shares i {
   height: 8px;

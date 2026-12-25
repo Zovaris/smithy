@@ -1,5 +1,5 @@
 .calm > .ib.calm-full {
-  right: 70px;
+  right: calc(70px + env(safe-area-inset-right, 0px));
 }
 .calm-done {
   display: flex;
@@ -35,7 +35,7 @@
 }
 /* A question takes the room the clock and the crew leave, and scrolls inside its card. */
 .calm:has(> .calm-ask) {
-  padding: 58px 0 max(14px, env(safe-area-inset-bottom));
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(14px, env(safe-area-inset-bottom));
 }
 .calm:has(> .calm-ask) > :not(.calm-ask) {
   flex: none;
