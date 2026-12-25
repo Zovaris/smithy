@@ -66,7 +66,6 @@ func TestReviewHintUsesTheGatedMerge(t *testing.T) {
 }
 
 func TestHistoryGroupsPastDays(t *testing.T) {
-	time.Local = time.UTC
 	cost := 1.25
 	day := func(d, h int) time.Time {
 		return fixedNow.AddDate(0, 0, -d).Truncate(24 * time.Hour).Add(time.Duration(h) * time.Hour)
@@ -81,7 +80,7 @@ func TestHistoryGroupsPastDays(t *testing.T) {
 		{T: day(0, 10), Kind: "merged", Batch: "c", Item: "03", PR: "https://github.com/o/r/pull/4"},
 	}
 	var got []string
-	for _, r := range historyRows(Snapshot{At: fixedNow, History: es}) {
+	for _, r := range historyRows(Snapshot{At: fixedNow, Events: es}) {
 		got = append(got, strings.Join(r.Cells, "|"))
 	}
 	want := []string{
@@ -129,18 +128,18 @@ func TestEmptyViewsSendRowsAsAnEmptyList(t *testing.T) {
 
 func TestOverviewCountsCarryThePreviousDay(t *testing.T) {
 	h := func(n int) time.Time { return fixedNow.Add(-time.Duration(n) * time.Hour) }
-	s := Snapshot{At: fixedNow, Events: []events.Event{
-		{T: h(30), Kind: "launched"}, {T: h(40), Kind: "launched"}, {T: h(30), Kind: "merged"},
-		{T: h(2), Kind: "launched"}, {T: h(60), Kind: "launched"},
+	s := Snapshot{At: fixedNow, First: h(60), Events: []events.Event{
+		{T: h(60), Kind: "launched"}, {T: h(40), Kind: "launched"}, {T: h(30), Kind: "launched"}, {T: h(30), Kind: "merged"},
+		{T: h(2), Kind: "launched"},
 	}}
 	got := map[string][2]string{}
 	for _, r := range overviewRows(s) {
 		got[r.Cells[0]] = [2]string{r.Cells[1], r.Prev}
 	}
-	if g := got["launched, last 24 h"]; g != [2]string{"1", "2"} {
+	if g := got["launched, last 24 hours"]; g != [2]string{"1", "2"} {
 		t.Errorf("launched: %q, want 1 now and 2 the day before", g)
 	}
-	if g := got["done, last 24 h"]; g != [2]string{"0", "1"} {
+	if g := got["done, last 24 hours"]; g != [2]string{"0", "1"} {
 		t.Errorf("done: %q, want 0 now and 1 the day before", g)
 	}
 	if g := got["working"]; g[1] != "" {
@@ -174,7 +173,7 @@ func TestSpecsAreNotShownAsBuilds(t *testing.T) {
 	for _, r := range overviewRows(s) {
 		got[r.Cells[0]] = r
 	}
-	if got["launched today"].Cells[1] != "1 / 2" || got["launched today"].Tone != "warn" || got["specs today"].Cells[1] != "1, in the same daily cap" || got["launched, last 24 h"].Cells[1] != "0" {
+	if got["launched today"].Cells[1] != "1 / 2" || got["launched today"].Tone != "warn" || got["specs today"].Cells[1] != "1, in the same daily cap" || got["launched, last 24 hours"].Cells[1] != "0" {
 		t.Errorf("overview = %+v", got)
 	}
 	if r := activityRows(s); r[0].Cells[2] != "TK-7 Fix login" {

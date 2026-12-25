@@ -143,6 +143,28 @@ func appendTo(f string, e Event) error {
 	return err
 }
 
+// First is when the log's oldest event happened, zero when it holds none: the log rotates, so what
+// came before is no longer known.
+func First() time.Time {
+	for _, f := range []string{File() + ".1", File()} {
+		fh, err := os.Open(f)
+		if err != nil {
+			continue
+		}
+		sc := bufio.NewScanner(fh)
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			var e Event
+			if json.Unmarshal(sc.Bytes(), &e) == nil && !e.T.IsZero() {
+				fh.Close()
+				return e.T
+			}
+		}
+		fh.Close()
+	}
+	return time.Time{}
+}
+
 // Read returns the events at or after since, oldest first, at most max (the newest kept).
 func Read(since time.Time, max int) ([]Event, error) {
 	var out []Event

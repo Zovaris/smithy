@@ -14,9 +14,38 @@ type statsSessions struct {
 	calls int
 }
 
-func (f *statsSessions) Stats(context.Context) (stats.Report, error) {
+func (f *statsSessions) Stats(_ context.Context, p stats.Period) (stats.Report, error) {
 	f.calls++
-	return stats.Build(stats.Demo(time.Date(2026, 11, 23, 15, 0, 0, 0, time.UTC))), nil
+	s := stats.Demo(time.Date(2026, 11, 23, 15, 0, 0, 0, time.UTC))
+	s.Period = p
+	if p == stats.Month {
+		s.First = s.At.AddDate(0, 0, -3)
+	}
+	return stats.Build(s), nil
+}
+
+func TestStatsPeriodKeyCountsFurtherBack(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height = 160, 44
+	m.cfg = &statsSessions{}
+	m = typeIn(m, "/stats")
+	m = cpress(m, ckey("enter"))
+	if out := screen(m); !strings.Contains(out, "launched, last 24 hours") {
+		t.Fatalf("starts on a day:\n%s", out)
+	}
+	m = cpress(m, ckey("p"))
+	if out := screen(m); !strings.Contains(out, "launched, last 7 days") || strings.Contains(out, "The record starts") {
+		t.Fatalf("7 days:\n%s", out)
+	}
+	m = cpress(m, ckey("p"))
+	if out := screen(m); !strings.Contains(out, "launched, last 30 days") || !strings.Contains(out, "The record starts on 20 November 2026") {
+		t.Fatalf("30 days, with where the record starts:\n%s", out)
+	}
+	m = cpress(m, ckey("p"))
+	if out := screen(m); !strings.Contains(out, "launched, last 24 hours") {
+		t.Fatalf("back to a day:\n%s", out)
+	}
 }
 
 func TestStatsOverlayShowsEveryViewAndItsRows(t *testing.T) {

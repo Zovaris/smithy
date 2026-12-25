@@ -1,9 +1,11 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,17 +17,19 @@ import (
 
 // statsAPI is the daemon's GET /v1/stats: the forge's views as tables.
 type statsAPI interface {
-	Stats(ctx context.Context) (stats.Report, error)
+	Stats(ctx context.Context, p stats.Period) (stats.Report, error)
 }
 
-// statsPanel is /stats: the report, the open view, the selected row and whether its detail shows.
+// statsPanel is /stats: the report, the period it counts, the open view, the selected row and whether
+// its detail shows.
 type statsPanel struct {
-	rep  *stats.Report
-	err  string
-	tab  int
-	sel  int
-	open bool
-	seq  int
+	rep    *stats.Report
+	period stats.Period
+	err    string
+	tab    int
+	sel    int
+	open   bool
+	seq    int
 }
 
 type statsMsg struct {
@@ -45,7 +49,7 @@ func (m chatView) openStats() (chatView, tea.Cmd) {
 		m.system("/stats needs a daemon this chat can reach")
 		return m, nil
 	}
-	m.forge = statsPanel{seq: m.forge.seq + 1, tab: m.forge.tab}
+	m.forge = statsPanel{seq: m.forge.seq + 1, tab: m.forge.tab, period: m.forge.period}
 	m.overlay = overlayStats
 	return m, m.loadStats()
 }
@@ -55,11 +59,11 @@ func (m chatView) loadStats() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	seq := m.forge.seq
+	seq, p := m.forge.seq, cmp.Or(m.forge.period, stats.Day)
 	return func() tea.Msg {
 		ctx, cancel := daemonCtx()
 		defer cancel()
-		r, err := a.Stats(m.scopeCtx(ctx))
+		r, err := a.Stats(m.scopeCtx(ctx), p)
 		return statsMsg{seq: seq, r: r, err: err}
 	}
 }
@@ -124,6 +128,11 @@ func (m chatView) statsKey(msg tea.KeyPressMsg) (chatView, tea.Cmd) {
 	case "o":
 		return m.statsOpenURL()
 	case "r":
+		m.forge.seq++
+		return m, m.loadStats()
+	case "p":
+		i := slices.Index(stats.Periods, cmp.Or(m.forge.period, stats.Day))
+		m.forge.period = stats.Periods[(i+1)%len(stats.Periods)]
 		m.forge.seq++
 		return m, m.loadStats()
 	default:
@@ -226,7 +235,7 @@ func (m chatView) statsBox(screen []string, w, h int) []string {
 			sub += " " + t.G.Dot + " demo"
 		}
 	}
-	title := "  " + t.Fg(t.Strong).Bold(true).Render("Stats") + t.Fg(t.Muted).Render("   "+kit.Clean(sub)+" · "+m.scopeTag())
+	title := "  " + t.Fg(t.Strong).Bold(true).Render("Stats") + t.Fg(t.Muted).Render("   "+kit.Clean(sub)+" · "+m.scopeTag()+" · "+m.forge.period.Words())
 	out := []string{top, fill(focus, bw, spread(title, t.Fg(t.Dim).Render("esc")+"  ", bw))}
 	chips := "  "
 	for i, n := range stats.Names {
@@ -238,7 +247,7 @@ func (m chatView) statsBox(screen []string, w, h int) []string {
 		chips += bg.Render(" ")
 	}
 	out = append(out, row(ansi.Truncate(chips, bw, "…")))
-	foot := fill(on(t.Overlay), bw, "  "+keyHints(t, "←→", "view", "↑↓", "row", "enter", "details", "o", "open link", "r", "reload", "esc", "close"))
+	foot := fill(on(t.Overlay), bw, "  "+keyHints(t, "←→", "view", "↑↓", "row", "enter", "details", "o", "open link", "p", "period", "r", "reload", "esc", "close"))
 	v, ok := m.statsView()
 	switch {
 	case m.forge.err != "" && !ok:
@@ -248,7 +257,11 @@ func (m chatView) statsBox(screen []string, w, h int) []string {
 		out = append(out, row(""), row("  "+t.Fg(t.Muted).Render("reading the forge…")))
 		return m.overBox(screen, append(out, row(""), foot), w)
 	}
-	out = append(out, row("  "+t.Fg(t.Muted).Render(ansi.Truncate(v.Meaning, bw-4, "…"))), row(""))
+	out = append(out, row("  "+t.Fg(t.Muted).Render(ansi.Truncate(v.Meaning, bw-4, "…"))))
+	if n := m.forge.rep.Note; n != "" {
+		out = append(out, row("  "+t.Fg(t.Warn).Render(ansi.Truncate(kit.Clean(n), bw-4, "…"))))
+	}
+	out = append(out, row(""))
 	body := max(bh-len(out)-2, 3)
 	rs := v.Rows
 	if m.forge.open && m.forge.sel < len(rs) {

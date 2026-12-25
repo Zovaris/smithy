@@ -7,26 +7,24 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
-// throughput is issues launched and PRs ready or merged per hour over the last 24 h, oldest first.
-func throughput(es []events.Event, now time.Time) (launched, done []int) {
-	launched, done = make([]int, 24), make([]int, 24)
-	start := now.Truncate(time.Hour).Add(-23 * time.Hour)
+// doneIn is how many items got ready or merged in es, one that did both counted once.
+func doneIn(es []events.Event) int {
+	done := map[string]bool{}
 	for _, e := range es {
-		if e.T.Before(start) || e.T.After(now) {
-			continue
-		}
-		i := int(e.T.Sub(start).Hours())
-		if i < 0 || i > 23 {
-			continue
-		}
-		switch {
-		case e.Kind == "launched":
-			launched[i]++
-		case e.Kind == "merged" || (e.Kind == "stage" && e.Detail == "ready"):
-			done[i]++
+		if e.Kind == "merged" || (e.Kind == "stage" && e.Detail == "ready") {
+			done[e.Batch+"/"+e.Item] = true
 		}
 	}
-	return
+	return len(done)
+}
+
+func launches(es []events.Event) (n int) {
+	for _, e := range es {
+		if e.Kind == "launched" {
+			n++
+		}
+	}
+	return n
 }
 
 type ciRun struct {
@@ -34,8 +32,9 @@ type ciRun struct {
 	took  time.Duration
 }
 
-// ciRuns is the last n CI results, oldest first, with how long each took since its pending.
-func ciRuns(es []events.Event, n int) []ciRun {
+// ciRuns is the CI results since from, oldest first, with how long each took since its pending,
+// which may be older.
+func ciRuns(es []events.Event, from time.Time) []ciRun {
 	started := map[string]time.Time{}
 	var out []ciRun
 	for _, e := range es {
@@ -52,17 +51,16 @@ func ciRuns(es []events.Event, n int) []ciRun {
 				r.took = e.T.Sub(s)
 				delete(started, k)
 			}
-			out = append(out, r)
+			if !e.T.Before(from) {
+				out = append(out, r)
+			}
 		}
-	}
-	if len(out) > n {
-		out = out[len(out)-n:]
 	}
 	return out
 }
 
-// leadTimes is queued → ready and ready → merged, per item that got there.
-func leadTimes(es []events.Event) (toReady, toMerge []time.Duration) {
+// leadTimes is queued → ready and ready → merged, per item that got there since from.
+func leadTimes(es []events.Event, from time.Time) (toReady, toMerge []time.Duration) {
 	queued := map[string]time.Time{}
 	itemQueued := map[string]time.Time{}
 	ready := map[string]time.Time{}
@@ -82,12 +80,14 @@ func leadTimes(es []events.Event) (toReady, toMerge []time.Duration) {
 				continue
 			}
 			ready[k] = e.T
-			if q, ok := itemQueued[k]; ok {
+			if q, ok := itemQueued[k]; ok && !e.T.Before(from) {
 				toReady = append(toReady, e.T.Sub(q))
 			}
 		case e.Kind == "merged":
 			if r, ok := ready[k]; ok {
-				toMerge = append(toMerge, e.T.Sub(r))
+				if !e.T.Before(from) {
+					toMerge = append(toMerge, e.T.Sub(r))
+				}
 				delete(ready, k)
 			}
 		}

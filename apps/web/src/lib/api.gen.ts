@@ -666,6 +666,21 @@ export type SessionSlots = {
   queued: number;
 };
 
+export type SessionUse = {
+  id: string;
+  title: string;
+  value: number;
+};
+
+export type Sessions = {
+  started: Slot[];
+  cost?: number;
+  input: number;
+  output: number;
+  by_cost: SessionUse[];
+  by_tokens: SessionUse[];
+};
+
 export type Setup = {
   agents: Ready[];
   default: AgentChoice;
@@ -714,6 +729,12 @@ export type SkillText = {
   text: string;
 };
 
+export type Slot = {
+  at: string;
+  n: number;
+  failed?: number;
+};
+
 export type State = {
   pid: number;
   started: string;
@@ -735,6 +756,11 @@ export type StatsReport = {
   repo: string;
   watch: string;
   demo?: boolean;
+  period: string;
+  from: string;
+  note?: string;
+  launched: Slot[];
+  sessions: Sessions;
   views: StatsView[];
   errors?: string[];
 };

@@ -16,7 +16,7 @@ type scopeStats struct {
 	asked []string
 }
 
-func (f *scopeStats) Stats(ctx context.Context) (stats.Report, error) {
+func (f *scopeStats) Stats(ctx context.Context, _ stats.Period) (stats.Report, error) {
 	f.asked = append(f.asked, api.ProjectOf(ctx))
 	return stats.Build(stats.Demo(time.Date(2026, 11, 23, 15, 0, 0, 0, time.UTC))), nil
 }
