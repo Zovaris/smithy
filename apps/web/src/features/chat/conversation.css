@@ -68,6 +68,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.did:not(.bad):has(> .cv-q) {
+  align-items: flex-start;
+}
+.did:not(.bad):has(> .cv-q) > svg {
+  margin-top: calc((1lh - 15px) / 2);
+}
+.did:not(.bad):has(> .cv-q) + .did:not(.bad):has(> .cv-q) {
+  margin-top: 6px;
+}
+.cv-q b {
+  margin-left: 6px;
+}
 .did > :is(svg, .btn) {
   flex: none;
 }
@@ -100,8 +112,10 @@
   padding: 0 8px;
   margin: 0 -8px;
 }
-.cv-t summary:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .cv-t summary:hover {
+    background: var(--hover);
+  }
 }
 .cv-t summary b {
   width: auto;
@@ -149,8 +163,10 @@
 :is(.cv-w, .cv-why) summary::-webkit-details-marker {
   display: none;
 }
-.cv-w summary:hover {
-  color: var(--t-text);
+@media (hover: hover) {
+  .cv-w summary:hover {
+    color: var(--t-text);
+  }
 }
 .cv-w[open] summary > svg:last-child {
   rotate: 180deg;
@@ -182,8 +198,10 @@
     var(--shadow);
   transition: translate 0.14s var(--out);
 }
-.cv-down:hover {
-  translate: 0 2px;
+@media (hover: hover) {
+  .cv-down:hover {
+    translate: 0 2px;
+  }
 }
 .cv-load {
   margin: auto 0 26px;
@@ -228,5 +246,11 @@
     width: 44px;
     height: 44px;
     margin-left: -22px;
+  }
+}
+@media (max-width: 720px) {
+  .tools summary {
+    height: 44px;
+    margin-block: -7px;
   }
 }

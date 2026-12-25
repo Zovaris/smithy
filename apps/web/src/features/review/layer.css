@@ -68,8 +68,10 @@
   text-align: start;
   color: var(--t-text-2);
 }
-.ly-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ly-row:hover {
+    background: var(--hover);
+  }
 }
 .ly-row.on {
   background: var(--sel);

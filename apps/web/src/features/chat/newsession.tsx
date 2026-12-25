@@ -157,7 +157,13 @@ function Home({
   const chips = (
     <>
       <span class="an">
-        <button type="button" class="ch" aria-label="Who to write to" aria-expanded={pop === "to"} onClick={flip("to")}>
+        <button
+          type="button"
+          class="ch"
+          aria-label={`Who to write to: ${to === "code" ? "Coding session" : to}`}
+          aria-expanded={pop === "to"}
+          onClick={flip("to")}
+        >
           {to === "code" ? <Harness a={pick} z={20} /> : <Face n={to} z={20} />}
           <span class="cut">{to === "code" ? "Coding session" : to}</span>
           <I n="chev" z={13} />
@@ -225,7 +231,7 @@ function Home({
           <button
             type="button"
             class="ch"
-            aria-label="Model and effort"
+            aria-label={`Model and effort: ${[model || "Default model", effort].filter(Boolean).join(", ")}`}
             aria-expanded={pop === "model"}
             onClick={flip("model")}
           >

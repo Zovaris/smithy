@@ -88,9 +88,11 @@
   border-radius: 9px;
   color: var(--t-text-2);
 }
-.cnote > button:not(.btn):hover {
-  background: var(--hover);
-  color: var(--t-text);
+@media (hover: hover) {
+  .cnote > button:not(.btn):hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
 }
 .grp .tl > p {
   margin-top: 5px;

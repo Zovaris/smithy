@@ -48,9 +48,11 @@
   color: var(--t-text-3);
   user-select: none;
 }
-.pr-ln:hover {
-  color: var(--t-text);
-  text-decoration: underline;
+@media (hover: hover) {
+  .pr-ln:hover {
+    color: var(--t-text);
+    text-decoration: underline;
+  }
 }
 .pr-indent {
   padding-left: calc(10ch + 12px);

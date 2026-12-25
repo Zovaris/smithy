@@ -96,7 +96,18 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
   const r = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const was = useRef(n);
-  useLayoutEffect(() => enter(r.current, 22, 0, 0, 280), []);
+  useLayoutEffect(() => {
+    const a = r.current!;
+    enter(a, 22, 0, 0, 280);
+    // On top of the chat it takes the focus, so that Escape closes it; beside it you go on writing.
+    if (!over && !matchMedia("(max-width: 999px)").matches) return;
+    const from = document.activeElement as HTMLElement | null;
+    a.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      if (!now || now === document.body || a.contains(now)) from?.isConnected && from.focus({ preventScroll: true });
+    };
+  }, []);
   // The next part comes in from the side its tab is on.
   useLayoutEffect(() => {
     const d = Math.sign(n - was.current);
@@ -109,6 +120,7 @@ function Panel({ s, over }: { s: Sess; over: boolean }) {
     <aside
       class={"float right" + (over ? " over" : "")}
       ref={r}
+      tabIndex={-1}
       aria-label="Beside the chat"
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented) return;

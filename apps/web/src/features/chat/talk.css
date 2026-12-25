@@ -18,10 +18,12 @@
   color: var(--t-text-2);
   max-width: 180px;
 }
-.tk-up a:hover {
-  color: var(--t-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .tk-up a:hover {
+    color: var(--t-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .tk-up a::after {
   content: "/";

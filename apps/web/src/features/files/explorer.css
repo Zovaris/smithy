@@ -40,8 +40,10 @@
   padding: 0;
   color: var(--t-text-3);
 }
-.fx-tab button + button:hover {
-  color: var(--t-text);
+@media (hover: hover) {
+  .fx-tab button + button:hover {
+    color: var(--t-text);
+  }
 }
 .fx-line {
   display: flex;
