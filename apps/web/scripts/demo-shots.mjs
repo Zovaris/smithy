@@ -40,7 +40,17 @@ try {
   );
   await page.evaluate(() => (location.hash = "#/new"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  const box = page.locator("textarea").first();
+  // The first questions, answered as somebody new does.
+  await page.getByLabel("Your name").waitFor();
+  await shot("web-welcome-1440");
+  await page.getByLabel("Your name").fill("Sam");
+  await page.keyboard.press("Enter");
+  await page.getByRole("radio").first().click();
+  await shot("web-talk-1440");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("What you work on").waitFor();
+  await page.getByRole("button", { name: "Skip" }).click();
+  const box = page.locator(".comp textarea").first();
   await box.waitFor();
   await shot("web-new-1440");
   await box.fill("add a health endpoint with a test");

@@ -11,9 +11,9 @@ import { botChat, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
-import { sendMessage, startSession, useLive } from "../../lib/live";
+import { loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { setPref } from "../../lib/prefs";
+import { pref, setPref } from "../../lib/prefs";
 import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { ageShort } from "../../lib/sesslist";
@@ -41,7 +41,33 @@ const modelOf = (r: Ready, s: Setup) =>
       ? s.default.agent.split("/").slice(1).join("/")
       : (s.default.model ?? "");
 
-export function NewSession({
+const Welcome = lazy(() => import("../you/welcome"));
+
+/** NewSession is the home, after the first questions when nobody asked them yet. The very first time on a
+ * device it waits for that answer (a moment at most), so that the home does not show and go. */
+export function NewSession(p: Parameters<typeof Home>[0]) {
+  const [met] = useState(() => pref("met", "") === "1");
+  const [done, setDone] = useState(false);
+  const [late, setLate] = useState(false);
+  const { setup } = p;
+  const asks = !!setup?.welcome && !done;
+  useEffect(() => {
+    if (setup) setPref("met", setup.welcome ? "" : "1");
+  }, [setup]);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  if (asks)
+    return (
+      <Suspense fallback={null}>
+        <Welcome done={() => (setDone(true), void loadSetup())} />
+      </Suspense>
+    );
+  return setup || met || late ? <Home {...p} /> : null;
+}
+
+function Home({
   setup,
   recent: all,
   host,

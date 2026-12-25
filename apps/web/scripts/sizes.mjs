@@ -209,6 +209,21 @@ const frame = async ({ page, open, measure }) => {
     await open(c, ".view textarea");
     await measure(c === CHATS[0] ? "session" : "bot");
   }
+  // What somebody new sees before the home.
+  await page.route("**/v1/setup", async (r) => {
+    const a = await r.fetch();
+    await r.fulfill({ response: a, json: { ...(await a.json()), welcome: true } });
+  });
+  await page.evaluate(() => (location.hash = "#/new"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  for (const [i, has] of [".inp.big", ".talks .ro", ".inp.what"].entries()) {
+    await page
+      .locator(".met " + has)
+      .first()
+      .waitFor({ timeout: 6000 });
+    await measure("first question " + (i + 1));
+    if (i < 2) await page.locator(".met").getByRole("button", { name: "Skip" }).click();
+  }
 };
 const pages =
   (list) =>

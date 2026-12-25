@@ -25,9 +25,21 @@ const Models = lazy(() => import("./settings/models"));
 const Notifications = lazy(() => import("./settings/notifications"));
 const Servers = lazy(() => import("./settings/servers"));
 const Storage = lazy(() => import("./settings/storage"));
+const You = lazy(() => import("./settings/you"));
 
 // These sections are the settings themselves: without them there is nothing to draw.
-const NEEDS = ["appearance", "models", "sessions", "keys", "workflow", "tend", "serve", "notifications", "advanced"];
+const NEEDS = [
+  "you",
+  "appearance",
+  "models",
+  "sessions",
+  "keys",
+  "workflow",
+  "tend",
+  "serve",
+  "notifications",
+  "advanced",
+];
 
 type Hosts = { host: string; added: boolean }[];
 
@@ -223,6 +235,7 @@ export default function Setup() {
     if (sec === "agents") return <Agents s={s!} reload={load} />;
     if (sec === "kit") return <SessionKit s={s!} reload={load} />;
     if (sec === "keys") return <Keys st={st!} saved={loadSt} />;
+    if (sec === "you") return <You st={st!} saved={load} />;
     if (sec === "devices") return <Devices />;
     if (sec === "appearance") return <Appearance st={st!} ctx={ctx} />;
     if (sec === "servers") return <Servers />;

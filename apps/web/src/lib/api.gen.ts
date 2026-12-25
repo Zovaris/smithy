@@ -673,6 +673,7 @@ export type Setup = {
   descs?: Record<string, string>;
   harnesses: HarnessInventory[];
   effort: EffortRules;
+  welcome?: boolean;
 };
 
 export type ShellLine = {

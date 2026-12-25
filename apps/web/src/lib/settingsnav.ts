@@ -12,6 +12,7 @@ const sec = (group: string, id: string, label: string, icon: string, about: stri
   about,
 });
 export const SECTIONS: Section[] = [
+  sec("Personal", "you", "You", "user", "What to call you and how to talk to you, in every conversation."),
   sec("This device", "appearance", "Appearance", "palette", "How smithy looks on this device."),
   sec("This device", "servers", "Servers", "server", "The machines where smithy runs, and how to move between them."),
   sec("Agents and models", "agents", "Agents", "terminal", "The programs that do the work."),
@@ -214,6 +215,14 @@ const OWN = [
   "ui.sounds_bot",
   "ui.sounds_volume",
   "tend.offered",
+  "you.name",
+  "you.language",
+  "you.talk",
+  "you.words",
+  "you.work",
+  "you.accounts",
+  "you.asked",
+  "people",
   "kit.skills_off",
   "ui.theme",
   "ui.home_art",
@@ -229,6 +238,7 @@ const OWN = [
   "git.worktree_auto_remove",
 ];
 const GROUPS: Record<string, string> = {
+  You: "you",
   Appearance: "appearance",
   Agent: "sessions",
   Models: "models",
@@ -296,6 +306,12 @@ export type Found = { sec: string; id: string; t: string; d: string; more?: bool
 // PANELS are the settings that are not one config key each, for the search.
 const found = (sec: string, id: string, t: string, d: string): Found => ({ sec, id, t, d });
 export const PANELS: Found[] = [
+  found("you", "set-name", "Your name", "What smithy and your bots call you."),
+  found("you", "set-language", "Answer me in", "The language you are answered in."),
+  found("you", "set-work", "What you work on", "What smithy should know of your work."),
+  found("you", "set-talk", "How to talk to you", "Tone and style: short, warm, explaining or challenging."),
+  found("you", "set-people", "People in your channels", "Your chat accounts, and what smithy knows of others."),
+  found("you", "set-forget", "Your data", "Delete your name and the rest."),
   found("appearance", "set-mode", "Light or dark", "Mode: system, light or dark."),
   found("appearance", "set-theme", "Colours", "The colour theme, shared with the terminal."),
   found("appearance", "set-home", "Behind the home", "Background: glow, painting, lines or none."),
