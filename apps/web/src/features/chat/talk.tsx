@@ -207,6 +207,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
   const detail = usePref("detail", "expandable") as Detail;
   const notes = notesOf(s.id);
   const [back, setBack] = useState<string>();
+  const [sent, setSent] = useState(0);
   const two = ids.length > 1;
   const asks = store.decisions.filter((d) => d.answer == null && d.session === s.id);
   const toggle = (n: string) => (o: boolean) => setPop(o ? n : "");
@@ -245,6 +246,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
   const send = async (text: string) => {
     const mine = notesOf(s.id);
     setBack(undefined);
+    setSent((n) => n + 1);
     await sendMessage(s.id, mine.length ? (await import("../../lib/diff")).withComments(text, mine) : text);
     if (mine.length) clearNotes(s.id);
     return "";
@@ -285,6 +287,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
         items={items}
         detail={detail}
         retry={say}
+        sent={sent}
         find={find && { ...find, found: setFound }}
         hello={
           <Suspense fallback={null}>

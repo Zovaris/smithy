@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { Known, Md } from "../../components/md";
 import { label, split } from "../../components/ui";
 import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
+import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
 import { option } from "../../lib/askview";
 import { itself, ownWork, said } from "../../lib/bots";
@@ -281,6 +282,22 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
   );
 }
 
+const spots = new Map<string, { row: number; top: number }>();
+/** mark keeps which row is at the top of the view, and how far into it you are. */
+function mark(b: HTMLElement, id: string) {
+  const y = b.getBoundingClientRect().top;
+  for (const e of b.querySelectorAll<HTMLElement>(".cv-r[data-index]")) {
+    const r = e.getBoundingClientRect();
+    if (r.bottom > y) return spots.set(id, { row: Number(e.dataset.index), top: r.top - y });
+  }
+}
+
+// The line folds when the turn ends, so what you read comes down with it and does not jump.
+const FOLD = [
+  { height: "32px", minHeight: "0", marginTop: "20px", opacity: 1, overflow: "clip" },
+  { height: "0px", minHeight: "0", marginTop: "0px", opacity: 0, overflow: "clip" },
+];
+
 type P = {
   s: Sess;
   store: Store;
@@ -289,10 +306,12 @@ type P = {
   // hello is what an empty chat shows.
   hello: ComponentChildren;
   retry: (text: string) => void;
+  // sent counts the messages that left from here.
+  sent?: number;
   find?: { q: string; n: number; found: (n: number) => void };
 };
 
-export function Conversation({ s, store, items: all, detail = "expandable", hello, retry, find }: P) {
+export function Conversation({ s, store, items: all, detail = "expandable", hello, retry, find, sent = 0 }: P) {
   const n = taken(all);
   const items = useMemo(() => (n < all.length ? all.slice(0, n) : all), [all]);
   const waits = all.slice(n) as You[];
@@ -310,18 +329,31 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
   const stick = useRef(true);
   const [away, setAway] = useState(false);
   const top = useRef(0);
+  // Where you were reading is kept while you look at another chat.
+  const spot = useRef(spots.get(s.id));
   const down = () => {
     const b = box.current;
     if (!b) return;
     b.scrollTop = b.scrollHeight;
     top.current = b.scrollTop;
   };
+  // The way back to the newest shows once it is out of sight, also when it went there by itself.
+  const see = () => {
+    const b = box.current;
+    if (b) setAway(!stick.current && b.scrollHeight - b.scrollTop - b.clientHeight > 260);
+  };
+  // What you send is what you look at next.
+  const was = useRef(sent);
+  if (was.current !== sent) {
+    was.current = sent;
+    stick.current = true;
+  }
   useLayoutEffect(() => void (stick.current && down()));
   // What grows without a render here (a card or an image loading, a measured row) keeps the end in view,
   // and so does the composer when it takes room.
   useEffect(() => {
     const b = box.current!;
-    const o = new ResizeObserver(() => stick.current && down());
+    const o = new ResizeObserver(() => (stick.current ? down() : see()));
     o.observe(b);
     o.observe(b.firstElementChild!);
     return () => o.disconnect();
@@ -339,6 +371,30 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
   const paths = useMemo(() => sessionPaths(items), [items]);
   // It keeps its identity while the paths are the same, so a token renders none of the rows for it.
   const known = useMemo(() => (p: string) => knownPath(paths, p), [[...paths].sort().join("\n")]);
+
+  // Rows take their real height as they come in, so the place is looked for until it stays.
+  useLayoutEffect(() => {
+    const to = spot.current;
+    if (!to || !items.length) return;
+    spot.current = undefined;
+    stick.current = false;
+    if (rows.on) rows.v.scrollToIndex(to.row, { align: "start" });
+    // Until then, or until you move it.
+    const until = performance.now() + 500;
+    let frame = 0;
+    const put = () => {
+      const b = box.current;
+      const e = b?.querySelector(`[data-index="${to.row}"]`);
+      const off = b && e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top - to.top : 0;
+      if (b && Math.abs(off) > 1) b.scrollTop += off;
+      if (performance.now() < until) frame = requestAnimationFrame(put);
+    };
+    put();
+    const free = () => cancelAnimationFrame(frame);
+    const by = ["wheel", "touchstart", "pointerdown", "keydown"];
+    by.forEach((k) => addEventListener(k, free, { once: true, passive: true }));
+    return () => (free(), by.forEach((k) => removeEventListener(k, free)));
+  }, [!items.length]);
 
   const got = useMemo(() => (find ? hits(items, find.q) : []), [items, find?.q]);
   const target = got.length ? got[(((find?.n ?? 0) % got.length) + got.length) % got.length] : -1;
@@ -371,7 +427,11 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
       />
     );
   };
-  const cls = (k: number) => (k === target ? "cv-r hit" : "cv-r");
+  // A long chat has only some rows on the page, so what a row looks like cannot depend on the one over it.
+  const cls = (k: number) =>
+    "cv-r" +
+    (k === target ? " hit" : "") +
+    (items[k - 1]?.kind === "agent" && items[k].kind !== "agent" ? " clear" : "");
   const failed = s.status === "failed" && !!s.detail;
   const why = failure(s.detail);
   const end = items.at(-1);
@@ -390,10 +450,9 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
           if (atBottom(e.currentTarget)) stick.current = true;
           else if (y < top.current) stick.current = false;
           top.current = y;
-          setAway(
-            !stick.current &&
-              e.currentTarget.scrollHeight - e.currentTarget.scrollTop > e.currentTarget.clientHeight + 260,
-          );
+          if (stick.current) spots.delete(s.id);
+          else mark(e.currentTarget, s.id);
+          see();
         }}
         onMouseOver={(e) => {
           const h = codeAt(e);
@@ -445,7 +504,9 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
                 <Refined s={s} items={items} />
               </Suspense>
             )}
-            {(s.status === "working" || store.compacting?.[s.id]) && <Busy s={s} store={store} items={items} />}
+            <Stay on={s.status === "working" || !!store.compacting?.[s.id]} ms={200} out={FOLD}>
+              <Busy s={s} store={store} items={items} />
+            </Stay>
             {waits.map((it) => (
               <Mine
                 key={it.seq}

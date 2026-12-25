@@ -23,7 +23,8 @@
   position: relative;
 }
 /* What a turn can do shows under it, so what comes next keeps clear of it. */
-.cv-r:has(> .cv-turn) + :is(.did, .busyline, .cv-r:not(:has(> .cv-turn, > .say))) {
+.cv-r.clear,
+.cv-r:has(> .cv-turn) + :is(.did, .busyline, .me) {
   padding-top: 16px;
 }
 .cv-turn > .acts.on,
