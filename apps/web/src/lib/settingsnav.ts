@@ -319,6 +319,7 @@ export const PANELS: Found[] = [
   found("channels", "set-bots", "Channel bots", "Replace or remove a bot's token."),
   found("notifications", "set-device", "Notify this device", "Browser and desktop notifications."),
   found("notifications", "set-sounds", "Sounds", "Which moments make a sound, and how loud."),
+  found("devices", "set-signout", "Sign out", "Forget this browser: it stays signed in until you do."),
   found("devices", "set-devices", "Paired devices", "Revoke a phone or a computer."),
   found("devices", "set-pair", "Pair a device", "Full access or read only, with a QR code."),
   found("advanced", "set-hosts", "Suggested sites", "Sites the guard may let agents open."),

@@ -158,7 +158,8 @@ Set them with `/set` or `smithy config set`. Every setting: [settings.md](settin
 ## Web
 
 `smithy web` prints the link to the web UI the daemon serves and `smithy web open` opens it; the
-token rides in the URL fragment. Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
+token rides in the URL fragment. The browser stays signed in until you sign out in Settings > Devices.
+Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
 The web does what the TUI does:
 
 - **New session**: pick a project (added with a folder browser on the daemon's machine), the

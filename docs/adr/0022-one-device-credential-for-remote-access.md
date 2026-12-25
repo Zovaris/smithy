@@ -64,6 +64,24 @@ desktop app. A device gets its token by redeeming a one-time pairing code.
   `*.key_env`, `guard.*`, `kit.*`, `auto.sandbox*`, `stack.*`, `files.show_sensitive`): a device
   gets 403 on them, so it cannot widen its own access.
 
+- **Amendment (2026-12-24): the browser remembers its token.** The web UI used to keep the token of
+  its link in `sessionStorage`, so a new tab was "Not signed in". It now moves to `localStorage`
+  once the daemon has taken it. Settings > Devices > Sign out drops it in every tab and ends this
+  browser's notifications. A token the daemon refuses is forgotten, and the page says "Not signed in"
+  without asking again. The daemon did not change: it still reads only the `Authorization` header.
+  - A cookie (`HttpOnly`, `SameSite=Strict`) was the other choice. It is worse on loopback: cookies
+    ignore the port, so the browser would send the daemon's credential to every other program that
+    serves a page on `127.0.0.1`, two daemons on one machine would overwrite each other's, and a page
+    on another local port is same-site, so each read and write would need its own forgery check.
+    `localStorage` belongs to one scheme, host and port, and is never sent by itself, so a foreign or
+    DNS-rebound page has nothing to use.
+  - What it costs: the token stays in the browser's profile, readable by the same user who can read
+    `daemon.token`, and a script running in the page could read it, as it could before (the page's
+    Content-Security-Policy allows only its own scripts). While the daemon is stopped, another program
+    on its port gets the same origin and could read it: on a machine shared with people you do not
+    trust, sign out. Signing out does not change the daemon's token; to end one device for good,
+    revoke it.
+
 ### Considered and rejected
 
 - **Keep the login header without verification.** Local users can forge it.

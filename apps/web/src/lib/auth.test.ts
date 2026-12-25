@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, authHeaders, serverPath, takeToken, UNREACHABLE } from "./auth";
+import {
+  api,
+  authHeaders,
+  getTarget,
+  onOtherTab,
+  serverPath,
+  setTarget,
+  settleToken,
+  takeToken,
+  TOKEN,
+  UNREACHABLE,
+} from "./auth";
+import { DENIED_EVENT } from "./transport";
 
 function mem() {
   const m = new Map<string, string>();
@@ -11,20 +23,109 @@ function mem() {
 }
 
 describe("takeToken", () => {
-  it("reads the token from the fragment, stores it and returns the hash without it", () => {
-    const s = mem();
-    const r = takeToken("#token=abc123&/decisions", s);
-    expect(r.token).toBe("abc123");
-    expect(r.hash).toBe("#/decisions");
-    expect(s.getItem("smithy.token")).toBe("abc123");
+  it("reads the token from the link, holds it in this tab only and returns the hash without it", () => {
+    const [tab, kept] = [mem(), mem()];
+    const r = takeToken("#token=abc123&/decisions", tab, kept);
+    expect(r).toEqual({ token: "abc123", hash: "#/decisions" });
+    expect(tab.getItem(TOKEN)).toBe("abc123");
+    expect(kept.getItem(TOKEN)).toBeNull();
   });
-  it("falls back to the stored token when the fragment has none", () => {
-    const s = mem();
-    s.setItem("smithy.token", "kept");
-    expect(takeToken("#/board", s)).toEqual({ token: "kept", hash: "#/board" });
+  it("falls back to this tab's token, then to the remembered one", () => {
+    const [tab, kept] = [mem(), mem()];
+    kept.setItem(TOKEN, "kept");
+    expect(takeToken("#/board", tab, kept)).toEqual({ token: "kept", hash: "#/board" });
+    tab.setItem(TOKEN, "tab");
+    expect(takeToken("#/board", tab, kept).token).toBe("tab");
   });
   it("returns no token when there is none (Tailscale login carries auth)", () => {
-    expect(takeToken("", mem())).toEqual({ token: "", hash: "" });
+    expect(takeToken("", mem(), mem())).toEqual({ token: "", hash: "" });
+  });
+});
+
+describe("settleToken", () => {
+  it("remembers a token the daemon took, for the next tab", () => {
+    const [tab, kept] = [mem(), mem()];
+    takeToken("#token=good", tab, kept);
+    expect(settleToken("good", true, tab, kept)).toBe("");
+    expect(tab.getItem(TOKEN)).toBeNull();
+    expect(takeToken("", mem(), kept).token).toBe("good");
+  });
+  it("forgets one it refused, and there is nothing left to try: no loop", () => {
+    const [tab, kept] = [mem(), mem()];
+    kept.setItem(TOKEN, "old");
+    expect(settleToken("old", false, tab, kept)).toBe("");
+    expect(takeToken("", mem(), kept).token).toBe("");
+    expect(settleToken("", false, tab, kept)).toBe("");
+  });
+  it("keeps the good one when a link brings a bad one", () => {
+    const [tab, kept] = [mem(), mem()];
+    kept.setItem(TOKEN, "good");
+    takeToken("#token=bad", tab, kept);
+    expect(settleToken("bad", false, tab, kept)).toBe("good");
+    expect(tab.getItem(TOKEN)).toBeNull();
+    expect(kept.getItem(TOKEN)).toBe("good");
+  });
+  it("leaves the token in this tab when the browser cannot store it", () => {
+    const [tab, kept] = [mem(), mem()];
+    kept.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    takeToken("#token=good", tab, kept);
+    settleToken("good", true, tab, kept);
+    expect(tab.getItem(TOKEN)).toBe("good");
+  });
+});
+
+describe("another tab", () => {
+  const was = getTarget();
+  afterEach(() => (setTarget(was), vi.unstubAllGlobals()));
+  const listen = (base = "") => {
+    const on: Record<string, (e: unknown) => void> = {};
+    vi.stubGlobal("addEventListener", (t: string, f: (e: unknown) => void) => void (on[t] = f));
+    vi.stubGlobal("removeEventListener", () => {});
+    setTarget({ base, token: "mine" });
+    const [gone, came] = [vi.fn(), vi.fn()];
+    onOtherTab(gone, came);
+    return { on, gone, came };
+  };
+  it("signs this one out when it forgets this page's token", () => {
+    const { on, gone, came } = listen();
+    on.storage({ key: TOKEN, oldValue: "other", newValue: null });
+    on.storage({ key: "smithy.theme", oldValue: "mine", newValue: null });
+    expect(gone).not.toHaveBeenCalled();
+    on.storage({ key: TOKEN, oldValue: "mine", newValue: null });
+    on.storage({ key: null, oldValue: null, newValue: null });
+    expect(gone).toHaveBeenCalledTimes(2);
+    expect(came).not.toHaveBeenCalled();
+  });
+  it("says when it signs in", () => {
+    const { on, gone, came } = listen();
+    on.storage({ key: TOKEN, oldValue: null, newValue: "new" });
+    expect(came).toHaveBeenCalledOnce();
+    expect(gone).not.toHaveBeenCalled();
+  });
+  it("a page shown again from the browser's cache looks whether it was signed out", () => {
+    const { on, gone } = listen();
+    on.pageshow({ persisted: false });
+    expect(gone).not.toHaveBeenCalled();
+    on.pageshow({ persisted: true });
+    expect(gone).toHaveBeenCalledOnce();
+  });
+  it("does not touch the app build, whose daemon comes from its target", () => {
+    const { on, gone } = listen("https://box.example");
+    on.storage({ key: TOKEN, oldValue: "mine", newValue: null });
+    expect(gone).not.toHaveBeenCalled();
+  });
+});
+
+describe("a 401 while the page is in use", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("tells the page to check its session", async () => {
+    const say = vi.fn();
+    vi.stubGlobal("dispatchEvent", say);
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("unauthorized", { status: 401 })));
+    await api("/v1/state");
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ type: DENIED_EVENT }));
   });
 });
 

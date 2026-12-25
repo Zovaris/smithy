@@ -319,7 +319,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   kind to a connector's kinds.
 - `smithy web [open]` prints (or opens) the link to the web UI the daemon serves: sessions,
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
-  browser.
+  browser. The browser stays signed in after it closes (for that address and port only) until
+  Settings > Devices > Sign out ([ADR 0022](adr/0022-one-device-credential-for-remote-access.md)).
 
 ### A bot in a chat
 
