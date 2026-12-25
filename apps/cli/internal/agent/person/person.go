@@ -172,6 +172,12 @@ const (
 	close = "\n</smithy-person>"
 )
 
+// plain is s as a note holds it, up to n characters.
+func plain(s string, n int) string {
+	r := []rune(config.Plain(s))
+	return strings.TrimSpace(string(r[:min(n, len(r))]))
+}
+
 // Gone is the note that takes an earlier one back.
 const Gone = open + "This message is from somebody else, or what you were told of this person was deleted. Do not use the name or the way of talking from before." + close
 
@@ -180,7 +186,12 @@ const AskNote = open + "You do not know what to call this person. First do what 
 
 // Note is what a model is told of p with a message of theirs, "" when nothing is known. shown is how their
 // chat app shows them and app its name, "" outside one.
+//
+// Everything in it was written by somebody, at times straight into the settings or as the name in a chat app,
+// so it is made plain here whatever was done before: no value can add a line, or end the note or open another.
 func (p Person) Note(shown, app string) string {
+	p = Person{Name: plain(p.Name, 60), Language: plain(p.Language, 40), Talk: p.Talk, Words: plain(p.Words, 300), Work: plain(p.Work, 300)}
+	shown = plain(shown, 60)
 	var l []string
 	switch {
 	case p.Name != "":

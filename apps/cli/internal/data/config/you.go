@@ -33,6 +33,11 @@ func Personal(key string) bool {
 	return key == "you" || strings.HasPrefix(key, YouPrefix) || key == PeopleKey || strings.HasPrefix(key, PeopleKey+".")
 }
 
+// Plain is what a person wrote as it can stand in the note an agent is told: one line, without the marks of a tag.
+func Plain(s string) string {
+	return text.Clean(strings.NewReplacer("<", " ", ">", " ").Replace(s))
+}
+
 // normalizePersonal gives a Personal key's value as saved: one line, with no markup that could pass for the
 // frame it is told in, and short, since it goes along with the messages.
 func normalizePersonal(key, value string) (string, error) {
@@ -60,7 +65,7 @@ func normalizePersonal(key, value string) (string, error) {
 	case youMax[field] == 0:
 		return "", fmt.Errorf("there is no setting %s", key)
 	}
-	v := strings.Join(strings.Fields(text.Clean(strings.NewReplacer("<", "", ">", "", "\n", " ").Replace(value))), " ")
+	v := Plain(value)
 	if n := utf8.RuneCountInString(v); n > youMax[field] {
 		return "", fmt.Errorf("%s takes up to %d characters, not %d", key, youMax[field], n)
 	}
