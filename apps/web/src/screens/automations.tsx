@@ -4,15 +4,18 @@ import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
 import { Badge, Box, Btn, Empty, Face, Harness, I, Page, Row, Search, Seg, useFaces } from "../kit/kit";
+import { Loading } from "../components/loading";
 import { Pick } from "../components/pick";
+import { ProjScope, useScope } from "../components/projscope";
 import { clock, routines, today, type Sort, type State } from "../lib/automations";
 import { cancelWake, useBots, wakeWhen } from "../lib/bots";
 import { later } from "../lib/later";
+import { useWide } from "../lib/wide";
 import { useLive, watch } from "../lib/live";
 import { fails, notify, tell } from "../lib/notify";
-import { loadProjects, type ProjectList } from "../lib/projects";
+import { loadProjects, startDir, type ProjectList } from "../lib/projects";
 import { href } from "../lib/router";
-import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
+import { current } from "../lib/scope";
 import {
   addExamples,
   loadCron,
@@ -26,7 +29,9 @@ import {
   type WorkflowList,
 } from "../lib/workflows";
 import { blank } from "./blank";
-import { fromTask, fromTemplate } from "./newautomation";
+import { near, percent } from "./day";
+import { Failed } from "./failed";
+import { fromTask, fromTemplate, HERE } from "./newautomation";
 import Routines, { Templates, Who } from "./cronpage";
 import "./automations.css";
 
@@ -36,7 +41,7 @@ const NewAutomation = lazy(() => import("./newautomation").then((m) => ({ defaul
 const say = (e: unknown) => String((e as Error)?.message ?? e);
 
 export default function Automations() {
-  const [all, setAll] = useState(scopeAll);
+  const [all, setAll] = useScope();
   const loc = useHashLocation()[0];
   const [cron, setCron] = useState<CronList | null>(null);
   const [flows, setFlows] = useState<WorkflowList | null>(null);
@@ -92,14 +97,24 @@ export default function Automations() {
   const by: Record<string, string> = {};
   for (const b of bots) for (const r of b.routines) by[r.name] = b.name;
 
+  // New work starts in the project in front of you, else the default one.
+  const folder = () => (projects ? startDir(projects, current()) : "");
   const create = (d?: Draft) => {
-    setDraft(d ?? blank(projects?.default ?? "", "daily"));
+    setDraft(d ?? blank(folder(), "daily"));
     setShown((n) => n + 1);
     setForm(true);
   };
-  const use = (t: Template) => create(fromTemplate(t, projects?.default ?? ""));
+  // A bot's page sends here to give it something to do by itself (#/automations?bot=<name>).
+  const giveTo = new URLSearchParams(loc.split("?")[1] ?? "").get("bot");
+  useEffect(() => {
+    if (!giveTo || !projects) return;
+    create({ ...blank(folder(), "daily"), bot: giveTo, channel: HERE });
+    // Reloading the page does not open the form again.
+    window.history.replaceState(null, "", "#/automations");
+  }, [giveTo, !projects]);
+  const use = (t: Template) => create(fromTemplate(t, folder()));
   const once = (t: Template) =>
-    runNow({ workflow: t.id, dir: projects?.default ?? "" }).then(
+    runNow({ workflow: t.id, dir: folder() }).then(
       (r) => (r.session ? navigate(href({ name: "session", id: r.session })) : void notify(t.title + " started")),
       fails("Could not run " + t.title),
     );
@@ -124,7 +139,7 @@ export default function Automations() {
   };
 
   const now = new Date();
-  const hour = (t: Date) => ((t.getHours() + t.getMinutes() / 60) / 24) * 100;
+  const wide = useWide();
   const day = cron ? today(cron.cron, history, now) : [];
   const next = day.find((m) => !m.past);
   const notes = live.store.notes.slice(-5).reverse();
@@ -145,31 +160,15 @@ export default function Automations() {
       tools={
         <>
           {!nothing && ready && <Search v={q} set={setQ} label="Search automations" />}
-          {here && (
-            <Seg
-              v={all ? "Every project" : projectName(here)}
-              of={[projectName(here), "Every project"]}
-              set={(v) => {
-                setScopeAll(v === "Every project");
-                setAll(v === "Every project");
-              }}
-            />
-          )}
+          <ProjScope all={all} set={setAll} />
           <Btn k="p" i="plus" on={() => create()}>
             New automation
           </Btn>
         </>
       }
     >
-      {err && (
-        <p class="auto-bad auto-err" role="alert">
-          {err}{" "}
-          <button class="lk" onClick={reload}>
-            Try again
-          </button>
-        </p>
-      )}
-      {!ready && !err && <p class="auto-nil">Reading what runs by itself…</p>}
+      {err && <Failed what="the automations" err={err} again={reload} />}
+      {!ready && !err && <Loading page={false} label="Reading the automations" />}
       {notes.length > 0 && (
         <Box t="Notifications">
           {notes.map((n) => (
@@ -199,28 +198,34 @@ export default function Automations() {
         >
           <div class="day">
             <div class="track">
-              <u style={{ width: hour(now) + "%" }} />
-              <b style={{ left: hour(now) + "%" }} />
+              <u style={{ width: percent(now) + "%" }} />
+              <b style={{ left: percent(now) + "%" }} />
             </div>
-            {day.map((m) => {
+            {near(day, wide ? 4 : 10).map((g) => {
+              const m = g.find((x) => x.bad) ?? g[0];
               const t = cron!.cron.find((x) => x.name === m.name)!;
               const bot = by[m.name] ?? t.task?.bot;
-              const label = `${m.name}, ${m.past ? (m.bad ? "failed at " : "ran at ") : "runs at "}${clock(m.at)}`;
+              const label = g
+                .map((x) => `${x.name}, ${x.past ? (x.bad ? "failed at " : "ran at ") : "runs at "}${clock(x.at)}`)
+                .join("\n");
               return (
                 <button
                   type="button"
                   class={`${m.past ? "past" : ""} ${m.bad ? "auto-failed" : ""}`}
-                  style={{ left: hour(m.at) + "%" }}
+                  style={{ left: percent(g[0].at) + "%" }}
                   aria-label={label}
                   title={label}
                   onClick={() => {
                     setQ("");
                     setState("all");
-                    setOpen(m.name);
+                    // Several at once: the list, in the order they run.
+                    if (g.length > 1) setSort(m.past ? "last" : "next");
+                    else setOpen(m.name);
                     routinesAt.current?.scrollIntoView({ block: "start", behavior: "smooth" });
                   }}
                 >
                   {bot && faces[bot] ? <Face n={bot} z={34} /> : <Who t={t} z={34} />}
+                  {g.length > 1 && <span class="auto-n">{g.length}</span>}
                   {m.past && (
                     <i>
                       <I n={m.bad ? "x" : "check"} z={11} />
@@ -241,18 +246,8 @@ export default function Automations() {
         <Empty
           i="clock"
           t="Nothing runs by itself yet"
-          d={
-            <>
-              Ask a bot: "every weekday at nine, tell me what merged". From a terminal:{" "}
-              <code>smithy cron add nightly --prompt "Sum up my open PRs" --when "weekdays at 9:00"</code>
-            </>
-          }
+          d='Work that starts on a schedule, or when a pull request merges. Use a template below, or ask a bot: "every weekday at nine, tell me what merged".'
         >
-          {cron!.templates.slice(0, 3).map((t) => (
-            <Btn i="plus" on={() => use(t)}>
-              {t.title}
-            </Btn>
-          ))}
           <Btn i="layers" on={examples}>
             Add example workflows
           </Btn>

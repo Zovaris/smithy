@@ -10,9 +10,6 @@
   color: var(--t-fail-text);
   font-size: 13px;
 }
-.auto-err {
-  padding: 0 10px 14px;
-}
 .auto-next {
   width: 118px;
   text-align: end;
@@ -20,6 +17,23 @@
 }
 .auto-state {
   display: none;
+}
+/* How many runs share one place on the line of the day. */
+.auto-n {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--t-text);
+  color: var(--t-card);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--t-card);
 }
 .auto-failed > i {
   background: var(--t-fail) !important;
@@ -243,8 +257,7 @@
     overflow-wrap: anywhere;
   }
   .auto-state {
-    display: inline;
-    margin-right: 8px;
+    display: block;
     color: var(--t-text);
   }
   .auto-tmpl {

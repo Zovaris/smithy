@@ -90,6 +90,26 @@ func TestARoutineWithNothingToSayPostsNothing(t *testing.T) {
 	}
 }
 
+// A bot without a chat channel answers in smithy itself, in the folder of its routine.
+func TestARoutineAnswersInSmithy(t *testing.T) {
+	sv, _ := routineServer(t)
+	answering(sv, "Two pull requests wait for you.")
+	dir := t.TempDir()
+	st := sv.Workflows.Store
+	if err := st.SaveTask(workflow.Schedule{Name: "here", Dir: dir, Cron: "0 9 * * *", Task: &workflow.Task{Prompt: "Look.", Channel: webChannel, Bot: "smithy"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	run(t, sv, "here")
+	h, err := st.History("task-here", 1)
+	if err != nil || len(h) != 1 || h[0].Status != workflow.StatusOK {
+		t.Fatalf("%+v %v", h, err)
+	}
+	s, ok := sv.session(h[0].Steps[0].Output)
+	if !ok || s.Bot != "smithy" || s.Channel != webChannel || s.Routine != "here" {
+		t.Fatalf("%+v", s)
+	}
+}
+
 // A failure is always told, and one that goes on turns the routine off.
 func TestARoutineThatKeepsFailingIsTurnedOff(t *testing.T) {
 	sv, c := routineServer(t)

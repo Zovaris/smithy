@@ -22,8 +22,12 @@ import {
   type Template,
   type When,
 } from "../lib/workflows";
+import { nameFrom } from "./day";
 import { ModelPick } from "./settings/modelpick";
 import "./settings/settings.css";
+
+/** HERE is the channel of a bot that answers in smithy itself, not in a chat app. */
+export const HERE = "web";
 
 export const DAY: Record<string, string> = {
   sun: "Sundays",
@@ -124,20 +128,27 @@ export function NewAutomation({
   }, []);
   const set = (p: Partial<Draft>) => setF((x) => ({ ...x, ...p }));
   const setW = (p: Partial<When>) => setF((x) => ({ ...x, when: { ...x.when, ...p } }));
-  const d = draftOf(f);
+  // What no folder means: a chat channel has its own project, the rest goes to the default one, if any.
+  const own =
+    f.channel && f.channel !== HERE ? "The channel's project" : projects?.default ? "The default project" : "";
+  const d = projects && !f.dir && !own ? "Pick a project first. It works in its folder." : draftOf(f);
   const why = typeof d === "string" ? d : "";
   const now = f.kind === "now";
 
-  // A bot posts in one of its channels, so only a bot with one can have a routine.
-  const of = (b: BotInfo) =>
-    channels.filter((c) => !c.error && b.channels.some((x) => x.name === c.name && x.app === c.app));
-  const able = bots.filter((b) => of(b).length);
+  // A bot answers here, or posts in one of its channels.
+  const of = (b: BotInfo): Choice[] => [
+    ...channels
+      .filter((c) => !c.error && b.channels.some((x) => x.name === c.name && x.app === c.app))
+      .map((c): Choice => [c.key, "#" + c.name]),
+    [HERE, "Here, in smithy"],
+  ];
+  const able = bots.filter((b) => !b.error);
   const chosen = channels.find((c) => c.key === f.channel);
   const bot = f.bot || (f.channel ? (chosen?.as ?? "") : "");
   const mine = able.find((b) => b.name === bot);
   const who = (name: string) => {
     const b = able.find((x) => x.name === name);
-    set(b ? { bot: b.name, channel: of(b)[0].key } : { bot: undefined, channel: undefined });
+    set(b ? { bot: b.name, channel: of(b)[0][0] } : { bot: undefined, channel: undefined });
   };
 
   const go = async () => {
@@ -266,7 +277,13 @@ export function NewAutomation({
               placeholder="owner/name"
               onInput={(e) => set({ repo: e.currentTarget.value })}
             />
-            <small class="t3">Needs GitHub webhooks (webhooks.github_forward)</small>
+            <small class="t3">
+              Needs{" "}
+              <a class="lk" href="#/settings/advanced">
+                GitHub webhooks
+              </a>
+              , in Settings
+            </small>
           </label>
         )}
       </div>
@@ -284,21 +301,26 @@ export function NewAutomation({
           </div>
           {mine && (
             <div class="lab">
-              Posts in
-              <Pick
-                v={f.channel ?? ""}
-                label="Channel"
-                set={(channel) => set({ channel })}
-                of={of(mine).map((c): Choice => [c.key, "#" + c.name])}
-              />
+              Answers in
+              <Pick v={f.channel ?? ""} label="Channel" set={(channel) => set({ channel })} of={of(mine)} />
             </div>
           )}
         </div>
       )}
       <label class="lab">
         Name
-        <input class="inp" value={f.name} disabled={f.edit} onInput={(e) => set({ name: e.currentTarget.value })} />
-        <small class="t3">{now ? "Optional. A name keeps it as a workflow." : "a-z, 0-9 and -"}</small>
+        <input
+          class="inp"
+          value={f.name}
+          disabled={f.edit}
+          onInput={(e) => set({ name: (e.currentTarget.value = nameFrom(e.currentTarget.value)) })}
+          onBlur={() => set({ name: f.name.replace(/-$/, "") })}
+        />
+        <small class="t3">
+          {now
+            ? "Optional. With a name you can run it again later."
+            : "Small letters, numbers and hyphens, such as morning-prs"}
+        </small>
       </label>
       <div class="auto-fields">
         <div class="lab">
@@ -308,7 +330,7 @@ export function NewAutomation({
             label="Project"
             i="folder"
             set={(dir) => set({ dir })}
-            of={[["", "The default project"], ...dirs]}
+            of={own ? [["", own], ...dirs] : dirs.length ? dirs : [["", "No project yet"]]}
           />
         </div>
       </div>
@@ -321,7 +343,10 @@ export function NewAutomation({
                 v={f.agent}
                 label="Agent"
                 set={(agent) => set({ agent, model: "" })}
-                of={[["", "The default agent"], ...agents.map((a): Choice => [a, agentName(a)])]}
+                of={[
+                  ["", mine ? `As ${mine.name} is set` : "The default agent"],
+                  ...agents.map((a): Choice => [a, agentName(a)]),
+                ]}
               />
             </div>
             {runs && (

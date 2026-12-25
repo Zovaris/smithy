@@ -101,9 +101,9 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
 }
 
 const STATE: Record<string, ["wait" | "ember" | "fail", string]> = {
-  needs_you: ["wait", "Needs you"],
-  working: ["ember", "Working"],
-  off: ["fail", "Off"],
+  needs_you: ["wait", "needs you"],
+  working: ["ember", "working"],
+  off: ["fail", "off"],
 };
 
 function Card({ b }: { b: BotNow }) {
@@ -214,6 +214,16 @@ function Start({ b, edit, onAction }: { b: BotNow; edit: boolean; onAction: (a: 
                   {t}
                 </button>
               ))}
+              {b.name !== "smithy" && !b.routines.length && (
+                <button
+                  type="button"
+                  disabled={!!b.error}
+                  onClick={() => (location.hash = "#/automations?bot=" + b.name)}
+                >
+                  <I n="clock" z={17} />
+                  Give it something to do by itself
+                </button>
+              )}
               {(b.skills ?? []).slice(0, FEW - asks.length).map((k) => (
                 <button type="button" key={k} disabled={!can} onClick={() => setDraft((d) => again(d, `/${k} `))}>
                   <I n="spark" z={17} />
