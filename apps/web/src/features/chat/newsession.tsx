@@ -11,7 +11,7 @@ import { botChat, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
-import { loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
+import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
 import { pref, setPref } from "../../lib/prefs";
 import { go } from "../../lib/router";
@@ -145,6 +145,8 @@ function Home({
       if (!bot && !c) return "Pick a model first: an agent by key needs one.";
       id = (await startSession(bot ? { bot: bot.name, dir, message: text } : { ...c!, effort, dir, message: text })).id;
     }
+    // The composer travels to the chat, so the chat has to be there when it leaves.
+    await Promise.all([arrived(id), import("./talk").catch(() => {})]);
     go({ name: "session", id });
     return "";
   };

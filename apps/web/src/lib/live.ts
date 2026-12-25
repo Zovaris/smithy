@@ -146,6 +146,18 @@ export const startSession = (
     if (pref("start", "")) void import("./starttask").then((m) => m.started(b.message));
     return s;
   });
+/** arrived waits until a session just made is in the store, a moment at most: its page opens with it there. */
+export const arrived = (id: string, ms = 1500) =>
+  new Promise<void>((done) => {
+    const see = (l: Live) => {
+      if (!l.store.sessions[id]) return;
+      end();
+    };
+    const end = () => (subs.delete(see), clearTimeout(t), done());
+    const t = setTimeout(end, ms);
+    subs.add(see);
+    see(cur);
+  });
 export const sendMessage = (id: string, text: string) =>
   send("POST", `/v1/sessions/${encodeURIComponent(id)}/messages`, { text });
 export const archiveSession = (id: string, archived: boolean) =>
