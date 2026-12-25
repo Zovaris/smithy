@@ -373,8 +373,21 @@ func (sv *Server) recordLocked(d *Decision, answer, by string) (Outcome, error) 
 		return Outcome{}, err
 	}
 	d.Outcome = &o
+	if l := sv.sessions[d.Session]; l != nil && l.cut && !sv.askedLocked(d.Session) {
+		sv.setStatusLocked(d.Session, StatusFailed, cutDetail)
+	}
 	o.Won = true
 	return o, nil
+}
+
+// askedLocked reports whether a question of the session is still open.
+func (sv *Server) askedLocked(session string) bool {
+	for _, d := range sv.decisions {
+		if d.Session == session && d.Outcome == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // route sends one answer back through Route and records it; a failure is retried by Resume.
