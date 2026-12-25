@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Loading } from "../components/loading";
 import { Pick } from "../components/pick";
 import { ProjScope, useScope } from "../components/projscope";
+import { Start } from "../components/start";
 import { Btn, Empty, Glide, I, type Icon, Menu, Page, Who } from "../kit/kit";
 import { SPRING, still } from "../kit/move";
 import { get } from "../lib/client";
@@ -13,9 +14,7 @@ import { fails, tell } from "../lib/notify";
 import { addProject } from "../lib/projects";
 import { go, href } from "../lib/router";
 import { current, setCurrent } from "../lib/scope";
-import { startTask } from "../lib/starttask";
 import {
-  blocked,
   COLUMNS,
   latest,
   loadTasks,
@@ -25,6 +24,7 @@ import {
   type TaskBoard,
   type TaskCard,
   type TaskList,
+  waits,
 } from "../lib/tasks";
 import "./board.css";
 
@@ -98,12 +98,10 @@ function useFlip() {
 function Columns({
   list,
   dropped,
-  onStart,
   onMove,
 }: {
   list: TaskList;
   dropped: boolean;
-  onStart: (t: TaskCard) => void;
   onMove: (t: TaskCard, status: string, undo?: boolean) => Promise<void>;
 }) {
   const l = useLive();
@@ -247,19 +245,15 @@ function Columns({
       <section {...zone("todo", "z-next")}>
         {head("todo")}
         {of("todo").map((t, i) => {
-          const stop = blocked(list, t);
+          const stop = waits(list, t);
           return (
             <article {...card(t)} class={`nx ${drag === t.file ? "lift" : ""}`}>
               <i>{i + 1}</i>
               <div class="tx">
                 <b>{t.title}</b>
-                <span class="d">{stop ? `Waits for task ${t.blockers.join(", ")}` : "Task " + t.nn}</span>
+                <span class="d">{stop || "Task " + t.nn}</span>
               </div>
-              {!stop && (
-                <Btn i="play" on={() => onStart(t)}>
-                  Start
-                </Btn>
-              )}
+              {!stop && <Start t={t} project={list.project} />}
               {menu(t)}
             </article>
           );
@@ -438,15 +432,7 @@ export default function Board() {
           )}
         </Empty>
       )}
-      {cur && !err && (
-        <Columns
-          key={cur.dir}
-          list={cur}
-          dropped={dropped}
-          onStart={(t) => (startTask(t, cur.project), go({ name: "new" }))}
-          onMove={move}
-        />
-      )}
+      {cur && !err && <Columns key={cur.dir} list={cur} dropped={dropped} onMove={move} />}
       {browse && (
         <Suspense fallback={null}>
           <FolderPicker open={browse} host="this machine" onPick={add} onClose={() => setBrowse(false)} />
