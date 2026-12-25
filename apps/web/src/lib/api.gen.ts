@@ -25,6 +25,7 @@ export type AppLink = {
 export type AppList = {
   key?: string;
   env?: string;
+  personal?: boolean;
   error?: string;
   apps: AppInfo[];
   bots: string[];
@@ -41,6 +42,7 @@ export type AppUse = {
   bots: string[];
   sessions: boolean;
   ask: boolean;
+  always?: string[];
 };
 
 export type BotChannel = {
@@ -440,6 +442,7 @@ export type PRInfo = {
   head: string;
   merge_commit?: string;
   checks: PRCheck[];
+  unseen?: string;
   threads: PRThread[];
 };
 
@@ -502,6 +505,9 @@ export type PlanInfo = {
   repo: string;
   name: string;
   title: string;
+  why?: string;
+  session?: string;
+  project?: string;
   updated: string;
   total: number;
   counts: Record<string, number>;
@@ -663,6 +669,21 @@ export type SessionSlots = {
   queued: number;
 };
 
+export type SessionUse = {
+  id: string;
+  title: string;
+  value: number;
+};
+
+export type Sessions = {
+  started: Slot[];
+  cost?: number;
+  input: number;
+  output: number;
+  by_cost: SessionUse[];
+  by_tokens: SessionUse[];
+};
+
 export type Setup = {
   agents: Ready[];
   default: AgentChoice;
@@ -712,6 +733,12 @@ export type SkillText = {
   text: string;
 };
 
+export type Slot = {
+  at: string;
+  n: number;
+  failed?: number;
+};
+
 export type State = {
   pid: number;
   started: string;
@@ -733,6 +760,11 @@ export type StatsReport = {
   repo: string;
   watch: string;
   demo?: boolean;
+  period: string;
+  from: string;
+  note?: string;
+  launched: Slot[];
+  sessions: Sessions;
   views: StatsView[];
   errors?: string[];
 };

@@ -110,6 +110,14 @@ func TestABotMergesOnlyWhatIsReady(t *testing.T) {
 	if said, err := merge(aPull); err != nil || !strings.Contains(said, "Merged into main.") || !strings.Contains(said, "no checks") || strings.Join(g.merged, "") != aPull+"@"+aHead {
 		t.Fatalf("no checks: %q %v %v", said, err, g.merged)
 	}
+	g.why, g.none, g.ci = "", false, gitx.CI{State: "green", Unseen: "x"}
+	if said, err := merge(aPull); err != nil || !strings.Contains(said, "not the checks of other apps") || len(g.merged) != 1 {
+		t.Errorf("merged by itself without all the checks: %q %v %v", said, err, g.merged)
+	}
+	if ds := sv.Pending(); len(ds) == 0 || !strings.Contains(ds[len(ds)-1].Question, "could not see the checks of other apps") {
+		t.Errorf("the question does not say it: %+v", ds)
+	}
+	g.ci = gitx.CI{}
 	g.v.Fork = true
 	if _, err := merge(aPull); err == nil || len(g.merged) != 1 {
 		t.Errorf("a fork: %v %v", err, g.merged)

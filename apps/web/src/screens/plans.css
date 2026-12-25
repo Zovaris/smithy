@@ -19,6 +19,22 @@
   font-weight: 600;
   font-size: 16px;
 }
+.pl-list .pl-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.pl-list > a > .d {
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+.pl-sub {
+  font-size: 13px;
+  color: var(--t-text-2);
+  padding: 0 10px;
+  margin: 0 0 18px;
+}
 .segs .pl-stop {
   background: var(--t-fail-text);
 }

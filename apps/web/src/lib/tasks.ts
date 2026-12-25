@@ -39,11 +39,16 @@ export function moved(b: TaskBoard, file: string, status: string): TaskBoard {
   };
 }
 
-// blocked reports whether a todo task still waits on a blocker that is not done or dropped.
-export function blocked(l: TaskList, t: TaskCard): boolean {
-  if (t.status !== "todo") return false;
-  const closed = new Set(l.tasks.filter((x) => x.status === "done" || x.status === "dropped").map((x) => Number(x.nn)));
-  return t.blockers.some((n) => !closed.has(Number(n)));
+// waits says why a todo task cannot start yet: the tasks before it that are not done or dropped. ""
+// when it can, or when it started already.
+export function waits(l: Pick<TaskList, "tasks">, t: TaskCard): string {
+  if (t.status !== "todo") return "";
+  const of = (n: string) => l.tasks.find((x) => Number(x.nn) === Number(n));
+  const open = t.blockers.filter((n) => !/^(done|dropped)$/.test(of(n)?.status ?? ""));
+  if (!open.length) return "";
+  if (open.length > 1) return `Waits for tasks ${open.slice(0, -1).join(", ")} and ${open.at(-1)}`;
+  const one = of(open[0]);
+  return `Waits for task ${open[0]}, ` + (one ? one.title : "which is not in this list");
 }
 
 // rel is a task file's path from its project folder, how the card names its file.

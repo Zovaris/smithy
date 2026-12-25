@@ -15,7 +15,7 @@ import (
 
 // Demo is what `smithy daemon --demo` serves: a rich, deterministic fake world relative to now, built in memory
 // (no file is read or written): 3 repos, 2 sources, 14 agents across every stage, ~30 events an
-// hour for 24 h, CI history, 4 plans and 5 items that need the user.
+// hour for 24 h and two months of finished work before that, CI history, 4 plans and 5 items that need the user.
 func Demo(now time.Time) Snapshot {
 	r := rand.New(rand.NewPCG(2026, 11))
 	day0 := now.Truncate(time.Hour)
@@ -28,14 +28,24 @@ func Demo(now time.Time) Snapshot {
 	stamp := func(t time.Time) *string { s := t.UTC().Format(time.RFC3339); return &s }
 	var evs []events.Event
 	add := func(e events.Event) {
-		if !e.T.After(now) && e.T.After(now.Add(-7*24*time.Hour)) {
+		if !e.T.After(now) {
 			evs = append(evs, e)
 		}
 	}
 	// Lifecycles: queued → launched → building → PR → CI → ready → merged, ~4 an hour for a day.
+	// Before that, a few every working hour for two months.
 	n := 0
-	for h := 30; h >= 0; h-- {
-		for k := 0; k < 3+r.IntN(3); k++ {
+	for h := kept * 24; h >= 0; h-- {
+		many := 3
+		if at := ago(time.Duration(h) * time.Hour); h > 30 {
+			if many = 0; at.Weekday()%6 != 0 && at.Hour() > 7 && at.Hour() < 20 {
+				many = 1
+			}
+		}
+		if many == 0 {
+			continue
+		}
+		for k := 0; k < many+r.IntN(3); k++ {
 			n++
 			id := fmt.Sprintf("TES-%d", 1000+n)
 			src := "linear"
@@ -269,7 +279,7 @@ func Demo(now time.Time) Snapshot {
 	w.Spend = events.Spend(evs, now, 7)
 	spendCap := 120.0
 	w.SpendCap = &spendCap
-	snap := Snapshot{At: now, Watcher: w, Queue: queue, Batches: batches, Tasks: lists, Worktrees: wts, Events: evs, History: evs,
+	snap := Snapshot{At: now, Watcher: w, Queue: queue, Batches: batches, Tasks: lists, Worktrees: wts, Events: evs, First: evs[0].T,
 		Rates: map[string]int{"linear": 1342}, Repo: "smithy", Demo: true, System: demoSystem(),
 		Decisions: []string{
 			"2026-11-23 · timeout · Retry the export with backoff? → yes, 3 tries · keeps the API polite · ref: https://github.com/acme/atlas/pull/2004",

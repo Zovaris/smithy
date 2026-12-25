@@ -71,6 +71,7 @@ type pullNow struct {
 	Conflict bool   `json:"conflict,omitempty"`
 	Comments int    `json:"comments,omitempty"`
 	Reviews  int    `json:"reviews,omitempty"`
+	Unseen   string `json:"unseen,omitempty"` // what the GitHub token could not read of the checks
 }
 
 // lookPull reads a pull request on GitHub, replaced in tests.
@@ -82,11 +83,12 @@ var lookPull = func(pr string) (pullNow, error) {
 		Rollup    []gitx.Rollup     `json:"statusCheckRollup"`
 		Comments  []json.RawMessage `json:"comments"`
 		Reviews   []json.RawMessage `json:"reviews"`
+		Unseen    string            `json:"checksUnseen"`
 	}
 	if err := ghx.PRView(pr, &v); err != nil {
 		return pullNow{}, err
 	}
-	return pullNow{State: v.State, Head: v.Head, Checks: gitx.Evaluate(v.Rollup, nil).State, Conflict: v.Mergeable == "CONFLICTING", Comments: len(v.Comments), Reviews: len(v.Reviews)}, nil
+	return pullNow{State: v.State, Head: v.Head, Checks: gitx.Evaluate(v.Rollup, nil).State, Conflict: v.Mergeable == "CONFLICTING", Comments: len(v.Comments), Reviews: len(v.Reviews), Unseen: v.Unseen}, nil
 }
 
 // pullNews says what happened between two looks at a pull request, nil when nothing worth coming back for.
@@ -102,7 +104,11 @@ func pullNews(was, is pullNow) []string {
 	if is.Checks != was.Checks || is.Head != was.Head {
 		switch is.Checks {
 		case "green":
-			out = append(out, "its checks passed")
+			said := "its checks passed"
+			if is.Unseen != "" {
+				said += " (" + is.Unseen + ")"
+			}
+			out = append(out, said)
 		case "red":
 			out = append(out, "its checks failed")
 		}
@@ -258,18 +264,14 @@ func (sv *Server) cancelWake(w http.ResponseWriter, r *http.Request) {
 // WakeDue sends every session back to its conversation that is due at now, with all that is due in one
 // message. A session at work or waiting on an answer is left for later.
 func (sv *Server) WakeDue(now time.Time) {
-	type look struct {
-		id string
-		ws []api.Wake
-	}
-	var all []look
+	var all []string
 	looks := map[string]bool{}
 	sv.mu.Lock()
 	for id, l := range sv.sessions {
 		if len(l.s.Wakes) == 0 || l.s.Archived || l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
 			continue
 		}
-		all = append(all, look{id, l.s.Wakes})
+		all = append(all, id)
 		for _, w := range l.s.Wakes {
 			if w.PR != "" && now.Sub(sv.pullLooked[w.PR]) >= prLook {
 				looks[w.PR] = true
@@ -289,10 +291,12 @@ func (sv *Server) WakeDue(now time.Time) {
 			pulls[pr] = p
 		}
 	}
-	for _, s := range all {
+	for _, id := range all {
+		// GitHub can take long to answer, and somebody may have cancelled one meanwhile.
+		s, _ := sv.session(id)
 		var due []string
 		seen := map[string]string{} // by wake: "" once it is due, else how its pull request stands now
-		for _, w := range s.ws {
+		for _, w := range s.Wakes {
 			var was pullNow
 			_ = json.Unmarshal([]byte(w.Seen), &was)
 			is, looked := pulls[w.PR]
@@ -317,7 +321,7 @@ func (sv *Server) WakeDue(now time.Time) {
 			}
 		}
 		if len(seen) > 0 {
-			sv.wakeUp(s.id, due, seen)
+			sv.wakeUp(id, due, seen)
 		}
 	}
 }

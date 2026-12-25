@@ -31,6 +31,7 @@ func TestEvaluateEmptyIsNeverGreen(t *testing.T) {
 		{"skipped only, required missing", []Rollup{{Name: "web", Conclusion: "SKIPPED"}}, []string{"go"}, "pending", "required checks not reported yet: go"},
 		{"green but a required check never registered", []Rollup{{Name: "go", Conclusion: "SUCCESS"}}, []string{"go", "web"}, "pending", "required checks not reported yet: web"},
 		{"all required green", []Rollup{{Name: "go", Conclusion: "SUCCESS"}, {Context: "web", State: "SUCCESS"}}, []string{"go", "web"}, "green", ""},
+		{"a word nobody knows", []Rollup{{Name: "go", Conclusion: "SUCCESS"}, {Name: "web", Conclusion: "NEW_WORD"}}, nil, "pending", "checks running"},
 		{"red", []Rollup{{Name: "unit tests", Conclusion: "FAILURE"}, {Name: "go", Status: "QUEUED"}}, nil, "red", "checks failed"},
 	}
 	for _, c := range cases {
@@ -138,6 +139,47 @@ func TestVerifyZeroChecksIsPendingNoChecksYet(t *testing.T) {
 	out, code := verifyOut(t, js, "b", "5")
 	if code != 1 || !strings.HasPrefix(out, "pending: no checks yet ") || !strings.Contains(out, "checks=none") {
 		t.Fatalf("exit %d: %q", code, out)
+	}
+}
+
+// A gh whose token may not read check runs: verify goes by GitHub Actions and says what it did not see.
+func TestVerifyWithATokenThatMayNotReadChecks(t *testing.T) {
+	const head = "0123456789abcdef0123456789abcdef01234567"
+	for conclusion, want := range map[string]string{"success": "green ", "failure": "red "} {
+		dir, bin := t.TempDir(), t.TempDir()
+		testkit.Exe(filepath.Join(bin, "gh"), `#!/bin/sh
+no() { echo "gh: Resource not accessible by personal access token (HTTP 403)" >&2; exit 1; }
+case "$*" in
+*statusCheckRollup*) no ;;
+"pr merge"*) echo merged >merged ;;
+"pr view"*) echo '{"url":"https://github.com/o/r/pull/5","state":"OPEN","headRefOid":"`+head+`","mergeable":"MERGEABLE","isDraft":false,"baseRefName":"main"}' ;;
+*/status*) echo '{"total_count":0,"statuses":[]}' ;;
+*/check-runs*) no ;;
+*/jobs*) echo '{"total_count":1,"jobs":[{"name":"go","status":"completed","conclusion":"`+conclusion+`"}]}' ;;
+*actions/runs*) echo '{"total_count":1,"workflow_runs":[{"id":7,"name":"CI","status":"completed","conclusion":"`+conclusion+`"}]}' ;;
+*) no ;;
+esac
+`)
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		t.Setenv("GH_TOKEN", "")
+		t.Setenv("GITHUB_TOKEN", "")
+		t.Chdir(dir)
+		out, errs := os.Stdout, os.Stderr
+		r, w, _ := os.Pipe()
+		os.Stdout, os.Stderr = w, w
+		VerifyMain([]string{dir, "b", "5"})
+		os.Stdout, os.Stderr = out, errs
+		w.Close()
+		b, _ := io.ReadAll(r)
+		if s := string(b); !strings.HasPrefix(s, want) || (conclusion == "success") != strings.Contains(s, "not the checks of other apps") {
+			t.Errorf("%s: %q", conclusion, s)
+		}
+		if c := PRMain([]string{"merge", "5"}); c != 1 {
+			t.Errorf("%s: merge with checks nobody saw: exit %d", conclusion, c)
+		}
+		if _, err := os.Stat("merged"); err == nil {
+			t.Errorf("%s: it merged", conclusion)
+		}
 	}
 }
 

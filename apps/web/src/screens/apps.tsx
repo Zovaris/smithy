@@ -17,10 +17,14 @@ import {
   signedIn,
   whoUses,
 } from "../lib/reach";
+import { plural } from "../lib/text";
 import { Tabs, useLoad, Wait } from "./reachparts";
 
 const KEYS = "https://dashboard.composio.dev/~/project/settings/api-keys";
-const SETUPS = "https://dashboard.composio.dev/~/project/auth-configs";
+const setups = (slug: string, personal?: boolean) =>
+  "https://dashboard.composio.dev/~/" + (personal ? "org/connect/apps/" + slug : "project/auth-configs");
+/** about is what an app is for; a personal key gets no such text, so then how much it can do. */
+const about = (a: AppInfo) => a.about || (a.tools ? plural(a.tools, "action", "actions") : "");
 const NATIVE: [string, string][] = [
   ["GitHub", "#/settings/doctor"],
   ["Linear", "#/settings/keys"],
@@ -122,7 +126,7 @@ function Key({ open, close, done }: { open: boolean; close: () => void; done: ()
       }
     >
       <label class="lab">
-        Key of your project in Composio
+        Key
         <input
           class="inp"
           type="password"
@@ -133,12 +137,28 @@ function Key({ open, close, done }: { open: boolean; close: () => void; done: ()
           onKeyDown={(e) => e.key === "Enter" && key.trim() && save()}
         />
       </label>
+      <p class="t3">
+        The key of a project in Composio, or your personal one (it starts with ck_). Both work the same here, but only
+        with a project's key does Composio say which actions just read.
+      </p>
       <p class="t3">It is kept encrypted on this machine with your other keys. No agent, page or log gets to see it.</p>
     </Dialog>
   );
 }
 
-function Who({ app, bots, close, done }: { app?: AppInfo; bots: string[]; close: () => void; done: () => void }) {
+function Who({
+  app,
+  bots,
+  personal,
+  close,
+  done,
+}: {
+  app?: AppInfo;
+  bots: string[];
+  personal?: boolean;
+  close: () => void;
+  done: () => void;
+}) {
   const [u, set] = useState<AppUse>();
   const [busy, setBusy] = useState(false);
   const last = useRef(app);
@@ -203,18 +223,33 @@ function Who({ app, bots, close, done }: { app?: AppInfo; bots: string[]; close:
               <Switch on={u.ask} set={(ask) => set({ ...u, ask })} label="Ask me before it changes something" />
             </span>
             <span class="reach-ask">
-              {u.ask
-                ? "smithy asks you about each action that Composio does not mark as only reading, with what it is about to send. Without an answer in 10 minutes it does not run."
-                : "Whoever may use it can also write, send and delete there without asking you."}
+              {u.ask && personal
+                ? "With a personal key Composio does not say which actions only read, so smithy asks you about each one, with what it is about to send. Answer “always allow” to the ones you trust. Without an answer in 10 minutes it does not run."
+                : u.ask
+                  ? "smithy asks you about each action that Composio does not mark as only reading, with what it is about to send. Without an answer in 10 minutes it does not run."
+                  : "Whoever may use it can also write, send and delete there without asking you."}
             </span>
           </div>
+          {u.ask && !!u.always?.length && (
+            <div class="lab">
+              Runs without asking
+              {u.always.map((x) => (
+                <span class="rw" key={x}>
+                  <code class="cut">{x}</code>
+                  <Btn k="g" i="x" on={() => set({ ...u, always: u.always!.filter((y) => y !== x) })}>
+                    Ask again
+                  </Btn>
+                </span>
+              ))}
+            </div>
+          )}
         </>
       )}
     </Dialog>
   );
 }
 
-function More({ q, has, reload }: { q: string; has: Set<string>; reload: () => void }) {
+function More({ q, has, personal, reload }: { q: string; has: Set<string>; personal?: boolean; reload: () => void }) {
   const [l, setL] = useState<AppInfo[]>();
   const [next, setNext] = useState("");
   const [total, setTotal] = useState(0);
@@ -253,13 +288,13 @@ function More({ q, has, reload }: { q: string; has: Set<string>; reload: () => v
               <button
                 type="button"
                 key={a.slug}
-                onClick={() => (a.setup ? openExternal(SETUPS) : void connect(a, reload))}
+                onClick={() => (a.setup ? openExternal(setups(a.slug, personal)) : void connect(a, reload))}
                 title={a.setup ? "Make its sign-in in Composio first" : undefined}
               >
                 <Mark n={a.slug} />
                 <span class="tx">
                   <b>{a.name}</b>
-                  <span class="d">{a.setup ? "Needs setup in Composio" : a.about}</span>
+                  <span class="d">{a.setup ? "Needs setup in Composio" : about(a)}</span>
                 </span>
                 <span class="pl">
                   <I n={a.setup ? "out" : "plus"} z={17} />
@@ -333,7 +368,7 @@ function Connected({
                 key={a.slug}
                 lead={<Mark n={a.slug} />}
                 t={a.name}
-                d={nobody ? a.about : `Open to ${whoUses(u)}${u.ask ? ", asks before it changes something" : ""}`}
+                d={nobody ? about(a) : `Open to ${whoUses(u)}${u.ask ? ", asks before it changes something" : ""}`}
                 on={() => (a.state === "connected" ? pick(a.slug) : void connect(a, reload))}
                 right={
                   <>
@@ -382,8 +417,8 @@ function Connected({
         }
       >
         <p>
-          Your bots stop using it now, and Composio deletes the sign-in and takes back what the app granted. To use it
-          again you sign in again.
+          Your bots stop using it now, and Composio deletes the sign-in
+          {!d.personal && " and takes back what the app granted"}. To use it again you sign in again.
         </p>
       </Dialog>
     </>
@@ -402,7 +437,7 @@ export default function Apps() {
   }, []);
   const find = q.trim().toLowerCase();
   const app = data?.apps.find((a) => a.slug === open);
-  const badKey = /personal Composio key|did not accept the key/.test(data?.error ?? "");
+  const badKey = /did not accept the key/.test(data?.error ?? "");
   const forget = () =>
     void removeKey("composio").then(
       () => (tell({ k: "ok", t: "The key was removed", d: "The apps stay connected in Composio" }), void again()),
@@ -437,7 +472,7 @@ export default function Apps() {
             <ul>
               <li>
                 <I n="key" z={16} />
-                You need a key of a project in Composio.
+                You need a key from Composio: your personal one or that of a project.
               </li>
               <li>
                 <I n="shield" z={16} />
@@ -487,7 +522,13 @@ export default function Apps() {
               )}
             </Empty>
           ) : (
-            <More key={data.key} q={find} has={new Set(data.apps.map((a) => a.slug))} reload={again} />
+            <More
+              key={data.key}
+              q={find}
+              has={new Set(data.apps.map((a) => a.slug))}
+              personal={data.personal}
+              reload={again}
+            />
           )}
           {!data.error && (
             <Box t="Composio">
@@ -497,7 +538,7 @@ export default function Apps() {
                     <I n="key" />
                   </span>
                 }
-                t={`Key ${data.key}`}
+                t={`${data.personal ? "Personal key" : "Key"} ${data.key}`}
                 d={data.env ? `From the variable ${data.env}` : "Kept encrypted on this machine"}
                 right={
                   <>
@@ -517,7 +558,7 @@ export default function Apps() {
         </>
       )}
       <Key open={key} close={() => setK(false)} done={again} />
-      <Who app={app} bots={data?.bots ?? []} close={() => setOpen("")} done={again} />
+      <Who app={app} bots={data?.bots ?? []} personal={data?.personal} close={() => setOpen("")} done={again} />
     </Page>
   );
 }

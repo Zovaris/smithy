@@ -580,7 +580,10 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 func (sv *Server) liveCountLocked() int {
 	n := sv.starting
 	for _, l := range sv.sessions {
-		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.slot == nil && l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
+		if l.slot != nil { // it waits for a slot itself, also to be summed up
+			continue
+		}
+		if (l.compaction.State == "queued" || l.compaction.State == "running") || l.runner != nil && !l.stopped && (l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou) {
 			n++
 		}
 	}
@@ -663,7 +666,6 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		sv.mu.Unlock()
 		return errNoSession
 	}
-	wait := l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou && sv.mustWaitLocked()
 	if l.runner == nil || l.stopped {
 		snap := l.s
 		sv.mu.Unlock()
@@ -684,6 +686,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 			r.Close()
 		}
 	}
+	wait := l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou && sv.mustWaitLocked()
 	err := sv.queueLocked(l, msg, by)
 	if err == nil && wait {
 		sv.enqueueLocked(l)
@@ -707,7 +710,9 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
 	}
-	sv.setStatusLocked(l.s.ID, StatusWorking, "")
+	if l.s.Status != StatusNeedsYou && l.slot == nil { // else it still waits, for an answer or for its turn
+		sv.setStatusLocked(l.s.ID, StatusWorking, "")
+	}
 	return err
 }
 
@@ -909,6 +914,10 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	id, msg := l.s.ID, m.text
 	sv.meet(l, r, m)
 	sv.mu.Lock()
+	if ctx.Err() != nil { // stopped before it began, which the stop has said already
+		sv.mu.Unlock()
+		return
+	}
 	hist := sv.effectiveHistoryLocked(l)
 	if n := len(hist); n > 0 && hist[n-1].Role == "user" && hist[n-1].Text == msg {
 		hist = hist[:n-1]
@@ -917,8 +926,8 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 		msg = goalPrompt(l.s.Goal, msg)
 	}
 	l.resetPartial()
+	sv.setStatusLocked(id, StatusWorking, "")
 	sv.mu.Unlock()
-	sv.setStatus(id, StatusWorking, "")
 	e := &emitter{sv: sv, id: id, l: l}
 	reply, err := r.Turn(tools.WithJobs(ctx, agentJobs{sv: sv, session: id}), msg, hist, e)
 	e.flush()
@@ -946,22 +955,25 @@ func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
 	if sv.Changes != nil {
 		go sv.refreshChanges(id, true)
 	}
+	back, ended := reply, false
+	sv.mu.Lock() // so no stop comes between the look and what it decides
 	switch {
 	case ctx.Err() != nil:
-		sv.setStatus(id, StatusDone, "stopped")
+		// A message sent since the stop has a turn of its own by now, and the status is that one's.
+		if l.stopped || sv.ctx().Err() != nil {
+			sv.setStatusLocked(id, StatusDone, "stopped")
+		}
 	case err != nil:
-		sv.setStatus(id, StatusFailed, line1(text.Clean(err.Error()), 300))
-		sv.answerBack(id, "I could not answer: "+line1(text.Clean(err.Error()), 300))
-	default:
-		sv.mu.Lock()
-		ended := len(l.inbox) == 0 && !sv.goalNextLocked(l, reply)
-		if ended {
-			sv.setStatusLocked(id, StatusDone, "")
-		}
-		sv.mu.Unlock()
-		if ended {
-			sv.answerBack(id, reply)
-		}
+		why := line1(text.Clean(err.Error()), 300)
+		sv.setStatusLocked(id, StatusFailed, why)
+		back, ended = "I could not answer: "+why, true
+	case len(l.inbox) == 0 && !sv.goalNextLocked(l, reply):
+		sv.setStatusLocked(id, StatusDone, "")
+		ended = true
+	}
+	sv.mu.Unlock()
+	if ended {
+		sv.answerBack(id, back)
 	}
 }
 
@@ -1133,6 +1145,10 @@ func (e *emitter) Ask(ctx context.Context, question string, options []string) (s
 		sv.mu.Unlock()
 		return "", errNoSession
 	}
+	if ctx.Err() != nil { // a stopped turn that has not ended yet asks nobody
+		sv.mu.Unlock()
+		return "", ctx.Err()
+	}
 	l.asks++
 	id := "perm:" + e.id + "/" + strconv.Itoa(l.asks)
 	d := Decision{ID: id, Question: line1(question, MaxQuestion), Options: options, Asked: time.Now().UTC(), Session: e.id}
@@ -1143,7 +1159,11 @@ func (e *emitter) Ask(ctx context.Context, question string, options []string) (s
 	sv.decisions[id] = &d
 	sv.setStatusLocked(e.id, StatusNeedsYou, d.Question)
 	sv.mu.Unlock()
-	defer sv.backToWork(e.id)
+	defer func(turn context.Context) {
+		if turn.Err() == nil { // else the stop has set the status, and the next turn may be asking by now
+			sv.backToWork(e.id)
+		}
+	}(ctx)
 	ctx, cancel := context.WithTimeout(ctx, permitWait)
 	defer cancel()
 	for {

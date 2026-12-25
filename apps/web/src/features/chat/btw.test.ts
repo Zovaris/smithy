@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addText, ask, inSession, drop, push, settle, thread, type Item } from "./btw";
 import type { BtwAnswer } from "../../lib/api.gen";
 
@@ -40,6 +40,17 @@ describe("btw", () => {
     expect((await p).answer).toBe("it is testing");
     expect(bodies).toEqual([{ question: "what now?" }]);
     expect(t.subs.size).toBe(0);
+  });
+
+  it("says so when the answer never comes", async () => {
+    vi.useFakeTimers();
+    const t = topic();
+    const p = ask("s-1", "q", [], t, async () => ({ id: "b-3", session: "s-1", question: "q" }));
+    const said = expect(p).rejects.toThrow("did not arrive");
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    await said;
+    expect(t.subs.size).toBe(0);
+    vi.useRealTimers();
   });
 
   it("keeps an answer that arrives before the reply", async () => {

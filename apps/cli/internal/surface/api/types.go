@@ -589,11 +589,16 @@ type PlanList struct {
 }
 
 // PlanInfo is one plan: its repo and name, its spec's title, when a file in it last changed, and
-// its tasks per status; Blocked counts the todo tasks still waiting on a blocker.
+// its tasks per status; Blocked counts the todo tasks still waiting on a blocker. Why is the first
+// paragraph of its spec, "" when that opens with something else. Session is the one it was made in,
+// while the daemon still has it, and Project the folder of its repo, "" when no project has that name.
 type PlanInfo struct {
 	Repo    string         `json:"repo"`
 	Name    string         `json:"name"`
 	Title   string         `json:"title"`
+	Why     string         `json:"why,omitempty"`
+	Session string         `json:"session,omitempty"`
+	Project string         `json:"project,omitempty"`
 	Updated time.Time      `json:"updated"`
 	Total   int            `json:"total"`
 	Counts  map[string]int `json:"counts"`

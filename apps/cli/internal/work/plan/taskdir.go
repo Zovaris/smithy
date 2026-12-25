@@ -10,6 +10,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 )
 
 const taskDirUsage = `usage: smithy task-dir <slug> [--default]
@@ -111,14 +112,19 @@ func taskDir(slug string, def bool) (dir string, board bool, err error) {
 }
 
 // LocalTaskDir creates the out-of-git task dir <plans home>/<repo>/<slug> for the repo at the
-// working directory, whatever tasks.location and tasks.commit say.
+// working directory, whatever tasks.location and tasks.commit say. Made from a daemon session, the
+// dir remembers which one, so the Plans page can open that conversation.
 func LocalTaskDir(slug string) (string, error) {
 	top, err := ghx.Run("git", "rev-parse", "--show-toplevel")
 	if err != nil || top == "" {
 		return "", ErrNotRepo
 	}
 	dir := filepath.Join(layout.PlansHome(), filepath.Base(top), slug)
-	return dir, os.MkdirAll(dir, 0o755)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return dir, err
+	}
+	_ = tasks.NoteSession(dir, os.Getenv("SMITHY_SESSION")) // only a way back: the plan is fine without it
+	return dir, nil
 }
 
 // excludeRepoConfig keeps an untracked .smithy/config.json out of git via the local

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasktree"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // Param is one argument of a command: a --flag on the CLI (or a positional, in order) and a
@@ -348,20 +349,7 @@ func TaskCommands(tree func() (*tasktree.Tree, error), who Caller) []Command {
 
 // Now is t as the time tool prints it: RFC 3339 with the offset, then the zone name.
 func Now(t time.Time) string {
-	return fmt.Sprintf("time: %s\nzone: %s\n", t.Format(time.RFC3339), zoneName(t))
-}
-
-func zoneName(t time.Time) string {
-	if tz := os.Getenv("TZ"); tz != "" {
-		return tz
-	}
-	if p, err := filepath.EvalSymlinks("/etc/localtime"); err == nil {
-		if _, name, ok := strings.Cut(p, "zoneinfo/"); ok {
-			return name
-		}
-	}
-	name, _ := t.Zone()
-	return name
+	return fmt.Sprintf("time: %s\nzone: %s\n", t.Format(time.RFC3339), text.ZoneName(t))
 }
 
 // FormatTask is a task as await, get and a rejected spawn print it: key: value lines, then its result.

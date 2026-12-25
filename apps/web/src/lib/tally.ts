@@ -1,5 +1,6 @@
 // Tokens and cost as GET /v1/usage tallies them, by agent and by model.
 import { getJSON } from "./client";
+import { zoned } from "./period";
 import { scoped } from "./scope";
 
 export type Use = {
@@ -20,7 +21,7 @@ export type Tally = {
 export type HourUse = { at: string; agents: Record<string, number> };
 export type Tallies = { today: Tally; week: Tally; month: Tally; hours?: HourUse[] };
 
-export const loadTallies = (all: boolean) => getJSON<Tallies>(scoped("/v1/usage", all));
+export const loadTallies = (all: boolean) => getJSON<Tallies>(zoned(scoped("/v1/usage", all)));
 
 export const tokens = (u: Use) => u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens;
 

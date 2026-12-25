@@ -54,10 +54,24 @@ func (r Rollup) label() string {
 }
 
 // CI is the sum of a PR's checks: State is green, red, pending or none (no checks, or only
-// skipped or neutral ones), Why says why it is not green, Failed names the red checks.
+// skipped or neutral ones), Why says why it is not green, Failed names the red checks and Unseen what
+// the GitHub token could not read, "" when it read everything.
 type CI struct {
 	State, Why string
 	Failed     []string
+	Unseen     string
+}
+
+// WithUnseen is c with what could not be read of the checks (checksUnseen of ghx.PRView).
+func (c CI) WithUnseen(s string) CI {
+	switch c.Unseen = s; {
+	case s == "":
+	case c.State == "none":
+		c.Why = s
+	case c.State == "pending":
+		c.Why += "; " + s
+	}
+	return c
 }
 
 // Green reports a CI state that proves the change: never true for none.
@@ -87,6 +101,8 @@ func Evaluate(rollup []Rollup, required []string) CI {
 			pending = true
 		case strings.EqualFold(o, "SUCCESS"):
 			success = true
+		case !passRe.MatchString(o): // a word smithy does not know is no pass
+			pending = true
 		}
 	}
 	switch {

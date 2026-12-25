@@ -3,10 +3,11 @@ import { useHashLocation } from "wouter-preact/use-hash-location";
 import { Loading } from "../components/loading";
 import { Md } from "../components/md";
 import { ProjScope, useScope } from "../components/projscope";
-import { Badge, Box, Btn, Empty, Glide, I, Page, Row } from "../kit/kit";
+import { Start } from "../components/start";
+import { Badge, Box, Btn, Empty, Glide, I, Page, Row, Who } from "../kit/kit";
 import { safeHref } from "../lib/href";
 import { openPR, prSession } from "../lib/jump";
-import { live } from "../lib/live";
+import { live, useLive } from "../lib/live";
 import {
   ago,
   fieldOf,
@@ -28,7 +29,8 @@ import {
   type PlanList,
   type TaskCard,
 } from "../lib/plans";
-import { go } from "../lib/router";
+import { go, href } from "../lib/router";
+import { waits } from "../lib/tasks";
 import "./plans.css";
 
 const ADD = 'smithy tasks add "<title>"';
@@ -96,6 +98,18 @@ const Steps = ({ of }: { of: string[] }) => (
   </div>
 );
 
+// Lead is who made the plan: the bot or the agent of the session it comes from, when there is one.
+function Lead({ p }: { p: PlanInfo }) {
+  const s = useLive().store.sessions[p.session ?? ""];
+  return s ? (
+    <Who bot={s.bot} agent={s.agent} z={40} />
+  ) : (
+    <span class="ic">
+      <I n="layers" />
+    </span>
+  );
+}
+
 // The list only has the counts of a plan, so its bars go done, working, blocked, then the rest.
 const stepsOf = (p: PlanInfo) => {
   const n = (s: string) => p.counts[s] ?? 0;
@@ -154,9 +168,7 @@ function ListPage() {
           {l.plans.map((p) => (
             <a key={p.repo + "/" + p.name} href={planHref(p.repo, p.name)}>
               <div class="top">
-                <span class="ic">
-                  <I n="layers" />
-                </span>
+                <Lead p={p} />
                 <div class="tx">
                   <b>{p.title || p.name}</b>
                   <span class="d">
@@ -167,7 +179,8 @@ function ListPage() {
                   {p.counts.done ?? 0} of {p.total}
                 </span>
               </div>
-              {countsOf(p) && <p>{countsOf(p)}</p>}
+              {p.why && <p class="pl-why">{p.why}</p>}
+              {countsOf(p) && <span class="d">{countsOf(p)}</span>}
               <Steps of={stepsOf(p)} />
             </a>
           ))}
@@ -212,9 +225,11 @@ function PlanPage({ repo, plan }: { repo: string; plan: string }) {
 function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
   const [tab, setTab] = useState<"Tasks" | "Spec">("Tasks");
   const done = p.tasks.filter((t) => t.status === "done").length;
+  const ready = p.tasks.some((t) => t.status === "todo" && !waits(p, t));
   return (
     <Page t={p.info.title || plan} up={PLANS_HREF}>
-      <p class="why">
+      {p.info.why && <p class="why">{p.info.why}</p>}
+      <p class="pl-sub">
         {repo}. {done} of {p.tasks.length} done
         {p.info.blocked ? `, ${p.info.blocked} blocked` : ""}. Changed {ago(p.info.updated)}.
       </p>
@@ -229,12 +244,28 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
             </button>
           ))}
         </Glide>
+        <span class="sp" />
+        {p.info.session && (
+          <a class="btn" href={href({ name: "session", id: p.info.session })}>
+            <I n="chat" z={16} />
+            Open the conversation
+          </a>
+        )}
       </div>
+      {tab === "Tasks" && ready && !p.info.project && (
+        <p class="pl-sub">
+          No project here is called {repo}, so a task cannot start from this page.{" "}
+          <a class="lk" href="#/projects">
+            Add its folder
+          </a>
+        </p>
+      )}
       {tab === "Tasks" ? (
         <Box pad={!p.tasks.length}>
           {!p.tasks.length && <p class="nil">No task files in this plan.</p>}
           {p.tasks.map((t, i) => {
             const s = statusOf(t).label;
+            const stop = waits(p, t);
             return (
               <Row
                 key={t.file}
@@ -245,17 +276,13 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
                   </span>
                 }
                 t={t.title || fileOf(t)}
-                d={
-                  <>
-                    Task {t.nn}, {word(s)}
-                    {t.blockers.length > 0 && t.status === "todo" && `. Waits for ${t.blockers.join(", ")}`}
-                  </>
-                }
+                d={stop || `Task ${t.nn}, ${t.status === "todo" ? "ready to start" : word(s)}`}
                 right={
                   <>
                     {s === "blocked" && <Badge k="fail">blocked</Badge>}
                     {s === "doing" && <Badge k="ember">working</Badge>}
                     <PR t={t} />
+                    {t.status === "todo" && !stop && p.info.project && <Start t={t} project={p.info.project} />}
                   </>
                 }
               />
@@ -288,18 +315,24 @@ function FilePage({ at }: { at: Required<At> }) {
         {err ? <Failed what="the file" err={err} retry={retry} /> : <Loading page={false} label="Reading the file" />}
       </Page>
     );
+  const stop = p && t ? waits(p, t) : "";
   return (
     <Page t={title} up={up}>
       <p class="why">
         {at.repo}, {at.file}
+        {stop && `. ${stop}`}
       </p>
+      {t?.status === "todo" && !stop && p?.info.project && (
+        <div class="bar2">
+          <Start t={t} project={p.info.project} />
+        </div>
+      )}
       {!parts.fields.length && t && (
         <div class="bar2">
           <Badge k={t.blocked ? "fail" : t.status === "doing" ? "ember" : t.status === "done" ? "ok" : ""}>
             {word(statusOf(t).label)}
           </Badge>
           <PR t={t} />
-          {t.blockers.length > 0 && <span class="t3 s13">After {t.blockers.join(", ")}</span>}
         </div>
       )}
       {!!parts.fields.length && (

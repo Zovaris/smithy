@@ -1,48 +1,55 @@
 // Stats is what was done: the views `smithy stats` has (Overview, Agents, Incoming, Decisions, Done,
 // Activity, Worktrees, Plans, System, History), read from GET /v1/stats every few seconds, and the
-// totals of your own sessions.
+// totals of your own sessions. What it counts, it counts over the period chosen at the top.
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dialog, Page, Row, Search, Seg } from "../kit/kit";
 import { Columns, Shares } from "../components/charts";
 import { Read } from "../components/read";
-import type { StatsReport, StatsRow, StatsView } from "../lib/api.gen";
+import type { Slot, StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { change, loadForge, sections, usedCols } from "../lib/forge";
 import { openExternal, safeHref } from "../lib/href";
-import { launches, sentence, share } from "../lib/ledger";
+import { sentence, share } from "../lib/ledger";
 import { moment } from "../lib/automations";
 import { useLive } from "../lib/live";
+import { asPeriod, before, from, mark, pairs, type Period, period, PERIODS, setPeriod, total } from "../lib/period";
 import { href } from "../lib/router";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
-import { count, stats, usd } from "../lib/stats";
+import { count, speeds, usd } from "../lib/stats";
 import { open as waiting } from "../lib/store";
 import { overview, wallUnit } from "../lib/overview";
+import { useWide } from "../lib/wide";
 import "./stats.css";
 
 const Lifetime = lazy(() => import("../features/lifetime/lifetime"));
 
 const EVERY = 5000;
 const TOTALS = "Totals";
-const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
+const FAST = 24; // how many sessions the chart of tokens a second has room for
 const session = (id: string) => href({ name: "session", id });
 
 export default function Stats() {
   const [all, setAll] = useState(scopeAll);
+  const [per, setPer] = useState(period);
   const [rep, setRep] = useState<StatsReport | null>(null);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState("Overview");
   const [open, setOpen] = useState<StatsRow | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    loadForge(all).then(
-      (r) => (setRep(r), setErr("")),
-      (e) => setErr(String(e?.message ?? e)),
+  // An answer that comes after the choice changed is about the old one.
+  const want = useRef("");
+  const load = () => {
+    const k = (want.current = per + all);
+    return loadForge(all, per).then(
+      (r) => k === want.current && (setRep(r), setErr("")),
+      (e) => k === want.current && setErr(String(e?.message ?? e)),
     );
+  };
   useEffect(() => {
     void load();
     const t = setInterval(load, EVERY);
     return () => clearInterval(t);
-  }, [all]);
+  }, [all, per]);
   const view = rep?.views.find((v) => v.name === tab);
   const tabs = [...(rep?.views.map((v) => v.name) ?? ["Overview"]), TOTALS];
   const here = current();
@@ -59,6 +66,18 @@ export default function Stats() {
               set={(v) => {
                 setScopeAll(v === "Every project");
                 setAll(v === "Every project");
+              }}
+            />
+          )}
+          {/* An older daemon does not count by period. */}
+          {(!rep || rep.period) && (
+            <Seg
+              v={PERIODS[per]}
+              of={Object.values(PERIODS)}
+              set={(v) => {
+                const p = (Object.keys(PERIODS) as Period[]).find((k) => PERIODS[k] === v)!;
+                setPeriod(p);
+                setPer(p);
               }}
             />
           )}
@@ -84,15 +103,18 @@ export default function Stats() {
         </p>
       )}
       <div class="swap" key={tab}>
-        {tab === TOTALS ? (
-          <Totals all={all} />
+        {tab === TOTALS && rep ? (
+          <Totals rep={rep} all={all} />
         ) : !rep ? (
           !err && <p class="stats-nil">Reading the stats…</p>
         ) : !view ? (
           <p class="stats-nil">The daemon sent no stats views.</p>
         ) : (
           <>
-            <p class="stats-sub">{view.meaning}</p>
+            <p class="stats-sub">
+              {view.meaning}
+              {rep.note && <b>{rep.note}</b>}
+            </p>
             {view.name === "Overview" ? (
               <Overview rep={rep} view={view} goto={goto} />
             ) : (
@@ -136,46 +158,52 @@ export default function Stats() {
   );
 }
 
-// Wall is a square per worker started by itself, per 15 minutes, over the last 24 hours.
+const last = (p: Period) => "last " + PERIODS[p];
+const inLast = (p: Period) => "in the " + last(p);
+
+// Wall is a square per worker started, a column per stretch of the period: 15 minutes of a day, 2 hours
+// of a week, 8 of a month. A phone has room for half the columns, so each holds two.
 function Wall({ rep, o }: { rep: StatsReport; o: ReturnType<typeof overview> }) {
   const [at, setAt] = useState(-1);
-  const rows = rep.views.find((v) => v.name === "Activity")?.rows ?? [];
-  const now = Date.parse(rep.at) || Date.now();
-  const c = launches(rows, now);
-  const n = c.reduce((a, b) => a + b, 0);
-  const unit = wallUnit(c);
-  const from = (i: number) => hhmm(now - (96 - i) * 900000);
-  const said = at < 0 ? "" : `${c[at] || "None"} at ${from(at)}`;
-  const total = o.launched ? Number(o.launched.cells[1]) : n;
+  const wide = useWide();
+  const p = asPeriod(rep.period);
+  const l: Slot[] = wide ? rep.launched : pairs(rep.launched);
+  if (!l.length) return null; // an older daemon
+  const unit = wallUnit(l.map((s) => s.n));
+  const chosen = l[at];
+  const said = chosen ? `${chosen.n || "None"} from ${from(chosen.at, p)}` : "";
+  const n = total(l);
   return (
     <Box
       t="Workers started"
       r={
         <span class="t3">
           {said ||
-            `${total} in the last 24 hours${o.launched?.prev ? ", " + change(total, Number(o.launched.prev)).replace("prev", "the day before") : ""}`}
+            [`${n} ${inLast(p)}`, o.launched?.prev && change(n, Number(o.launched.prev), before(p))]
+              .filter(Boolean)
+              .join(", ")}
         </span>
       }
       pad
     >
-      <Read n={96} at={at} set={setAt} text={said} label="Workers started per 15 minutes" cls="stats-wall">
-        <div class="wall" aria-hidden="true">
-          {c.map((v, i) => (
+      <Read n={l.length} at={at} set={setAt} text={said} label={"Workers started " + inLast(p)} cls="stats-wall">
+        <div class="wall" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${l.length}, 1fr)` }}>
+          {l.map((s, i) => (
             <span
               class={i === at ? "on" : ""}
               onPointerEnter={(e) => e.pointerType === "mouse" && setAt(i)}
               onClick={() => setAt(i)}
             >
               {Array.from({ length: 9 }, (_, y) => (
-                <i class={9 - y <= Math.ceil(v / unit) ? (i > 91 ? "in now" : "in") : ""} />
+                <i class={9 - y <= Math.ceil(s.n / unit) ? (i === l.length - 1 ? "in now" : "in") : ""} />
               ))}
             </span>
           ))}
         </div>
       </Read>
       <div class="axis">
-        {[96, 72, 48, 24].map((i) => (
-          <span>{hhmm(now - i * 900000)}</span>
+        {[0, 1, 2, 3].map((q) => (
+          <span>{(wide ? from : mark)(l[Math.floor((q * l.length) / 4)].at, p)}</span>
         ))}
         <span>now</span>
       </div>
@@ -199,7 +227,7 @@ const Meter = ({ t, text, v }: { t: string; text: string; v: number }) => (
 );
 
 // Kv is one label and value of the daemon's, a part of a whole with its meter.
-const Kv = ({ r }: { r: StatsRow }) => {
+const Kv = ({ r, p }: { r: StatsRow; p?: Period }) => {
   const sh = share(r.cells[1] ?? "");
   const t = sentence(r.cells[0] ?? "");
   return sh ? (
@@ -209,7 +237,7 @@ const Kv = ({ r }: { r: StatsRow }) => {
       <span>{t}</span>
       <b class={r.tone ? "stats-" + r.tone : ""}>
         {r.cells[1]}
-        {r.prev && <small>{change(Number(r.cells[1].replace(/,/g, "")), Number(r.prev))}</small>}
+        {r.prev && p && <small>{change(Number(r.cells[1].replace(/,/g, "")), Number(r.prev), before(p))}</small>}
       </b>
     </div>
   );
@@ -251,11 +279,11 @@ function Overview({ rep, view, goto }: { rep: StatsReport; view: StatsView; goto
               <Kv r={r} />
             ))}
         </Box>
-        <Box t="From idea to merged">
+        <Box t="From idea to merged" r={rep.period && <span class="t3">{sentence(last(asPeriod(rep.period)))}</span>}>
           {o.lead.map((r) => (
             <Kv r={r} />
           ))}
-          {o.done && <Kv r={o.done} />}
+          {o.done && <Kv r={o.done} p={asPeriod(rep.period)} />}
           {!o.lead.length && !o.done && <p class="stats-nil">Nothing merged yet.</p>}
         </Box>
       </div>
@@ -281,8 +309,7 @@ function View({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void
   const s = q.trim().toLowerCase();
   const rows = s ? view.rows.filter((r) => r.head || r.cells.join(" ").toLowerCase().includes(s)) : view.rows;
   const all = sections(rows);
-  if (!view.rows.some((r) => !r.head))
-    return <p class="stats-none">Nothing in {view.name} yet. It fills in as work runs.</p>;
+  if (!view.rows.some((r) => !r.head)) return <p class="stats-none">Nothing here. It fills in as work runs.</p>;
   if (view.cols.every((c) => c === ""))
     return (
       <div class="stats-kvs">
@@ -382,68 +409,99 @@ function View({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void
   );
 }
 
-// Totals is your sessions here: the last 24 hours, what each cost, and everything since the start.
-function Totals({ all }: { all: boolean }) {
+// Totals is what your sessions did in the period: how many started, how fast they wrote and what their
+// turns cost, then everything since the start.
+function Totals({ rep, all }: { rep: StatsReport; all: boolean }) {
   const live = useLive();
-  const cur = current();
-  const st =
-    all || !cur
-      ? live.store
-      : {
-          ...live.store,
-          order: live.store.order.filter((id) => (live.store.sessions[id]?.dir ?? "").startsWith(cur)),
-        };
-  const s = stats(st);
-  const hour = new Date().getHours();
-  const labels = s.hourly.map((_, i) => `${String((hour + 1 + i) % 24).padStart(2, "0")}:00`);
-  const started = s.hourly.reduce((a, b) => a + b, 0);
-  const failed = s.failed.reduce((a, b) => a + b, 0);
+  const p = asPeriod(rep.period);
+  const s = rep.sessions;
+  if (!s) return <p class="stats-nil">This server runs an older smithy, which does not count its sessions.</p>;
+  const day = p === "24h";
+  const started = total(s.started);
+  const failed = s.started.map((x) => x.failed ?? 0);
+  const name = (at: string) =>
+    day
+      ? "From " + from(at, p)
+      : new Date(at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const step = day ? 4 : p === "7d" ? 1 : 5;
+  const tps = speeds(live.store, Date.parse(rep.from), all ? "" : current());
+  const of = (l: { id: string; title: string; value: number }[]) => l.map((x) => ({ ...x, label: x.title }));
   return (
     <>
-      <Box t="Your sessions, by the hour they started" r={<span class="t3">{started} in 24 hours</span>} pad>
-        {!live.synced ? (
-          <p class="stats-nil">Reading the sessions…</p>
-        ) : started ? (
+      {rep.note && (
+        <p class="stats-sub">
+          <b>{rep.note}</b>
+        </p>
+      )}
+      <Box
+        t={`Your sessions, by the ${day ? "hour" : "day"} they started`}
+        r={
+          <span class="t3">
+            {started} {inLast(p)}
+          </span>
+        }
+        pad
+      >
+        {started ? (
           <Columns
-            label="Sessions started per hour, last 24 hours"
-            labels={labels}
-            ticks={labels.map((l, i) => (i % 4 ? "" : l.slice(0, 2)))}
+            label={"Sessions started " + inLast(p)}
+            labels={s.started.map((x) => name(x.at))}
+            ticks={s.started.map((x, i) => (i % step ? "" : mark(x.at, p)))}
             series={[
-              { name: "went on", cls: "charts-1", values: s.hourly.map((v, i) => v - s.failed[i]) },
-              ...(failed ? [{ name: "failed", cls: "charts-bad", values: s.failed }] : []),
+              { name: "went on", cls: "charts-1", values: s.started.map((x, i) => x.n - failed[i]) },
+              ...(failed.some(Boolean) ? [{ name: "failed", cls: "charts-bad", values: failed }] : []),
             ]}
           />
         ) : (
-          <p class="stats-nil">None in the last 24 hours.</p>
+          <p class="stats-nil">None {inLast(p)}.</p>
         )}
       </Box>
       <Box
         t="Tokens a second, by session"
-        r={s.tps != null && <span class="t3">{s.tps.toFixed(0)} on average</span>}
+        r={
+          !!tps.length && (
+            <span class="t3">
+              {(tps.reduce((a, b) => a + b, 0) / tps.length).toFixed(0)} on average {inLast(p)}
+            </span>
+          )
+        }
         pad
       >
-        {s.tpsSeries.length ? (
+        {tps.length ? (
           <Columns
-            label="Output tokens a second of the last sessions"
-            labels={s.tpsSeries.map((_, i) => `Session ${i + 1} of ${s.tpsSeries.length}`)}
-            ticks={s.tpsSeries.map(() => "")}
-            series={[{ name: "tokens a second", cls: "charts-1", values: s.tpsSeries }]}
+            label={`Output tokens a second of the sessions started ${inLast(p)}`}
+            labels={tps.slice(-FAST).map((_, i, l) => `Session ${i + 1} of ${l.length}`)}
+            ticks={tps.slice(-FAST).map(() => "")}
+            series={[{ name: "tokens a second", cls: "charts-1", values: tps.slice(-FAST) }]}
             fmt={(n) => n.toFixed(0)}
           />
         ) : (
-          <p class="stats-nil">No session has written enough yet.</p>
+          <p class="stats-nil">
+            {live.synced ? `No session started ${inLast(p)} has written enough yet.` : "Reading the sessions…"}
+          </p>
+        )}
+        {tps.length > FAST && (
+          <p class="stats-unit">
+            The newest {FAST} of {tps.length} sessions.
+          </p>
         )}
       </Box>
       <div class="two2">
         <Box
           t="Cost by session"
-          r={s.cost != null && <span class="t3">{usd(s.cost)} in the sessions you have</span>}
+          r={
+            s.cost != null && (
+              <span class="t3">
+                {usd(s.cost)} {inLast(p)}
+              </span>
+            )
+          }
           pad
         >
-          <Shares items={s.costBy} fmt={usd} empty="No cost reported yet." href={session} />
+          <Shares items={of(s.by_cost)} fmt={usd} empty={`No cost reported ${inLast(p)}.`} href={session} />
         </Box>
         <Box t="Tokens by session" r={<span class="t3">{`${count(s.input)} in, ${count(s.output)} out`}</span>} pad>
-          <Shares items={s.tokensBy} fmt={count} empty="No tokens yet." href={session} />
+          <Shares items={of(s.by_tokens)} fmt={count} empty={`No tokens ${inLast(p)}.`} href={session} />
         </Box>
       </div>
       <p class="stats-sub">Since the start, in every project</p>

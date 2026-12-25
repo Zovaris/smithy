@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -60,19 +59,13 @@ func (sv *Server) CompactSession(id string) error {
 		}
 	}
 	if l.runner == nil || l.stopped {
-		rf := sv.Runners
-		if rf == nil {
-			rf = DefaultRunner
-		}
-		agent, model, dir, instructions, bot := l.s.Agent, l.s.Model, l.s.Dir, l.s.Instructions, l.s.Bot
+		s := l.s
 		sv.mu.Unlock()
-		fresh, err := rf(agent, model, dir, filepath.Join(SessionsDir(), id))
+		fresh, err := sv.newRunner(s) // the next turns run on it too
 		if err != nil {
-			sv.finishCompaction(id, compactionRecord{State: "failed", Detail: text.Clean(err.Error())})
+			sv.finishCompaction(id, compactionRecord{State: "failed", Detail: strings.TrimPrefix(err.Error(), errBadRequest.Error()+": ")})
 			return nil
 		}
-		sv.setBus(fresh, id)
-		instruct(fresh, instructions, bot)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
@@ -99,6 +92,9 @@ func (sv *Server) writeCompactionLocked(id string, c compactionRecord) error {
 	if l := sv.sessions[id]; l != nil {
 		l.compaction = c
 		l.compactRequested = c.State == "queued"
+	}
+	if c.State == "done" || c.State == "failed" { // it held a slot
+		sv.promoteLocked()
 	}
 	return nil
 }

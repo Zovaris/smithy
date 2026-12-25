@@ -116,8 +116,12 @@ func (sc *scope) snapshot(s stats.Snapshot) stats.Snapshot {
 	s.Tasks = slices.DeleteFunc(s.Tasks, func(t stats.TaskList) bool { return !sc.taskDir(t.Dir) })
 	s.Worktrees = slices.DeleteFunc(s.Worktrees, func(w stats.Worktree) bool { return !sc.in(w.Path) })
 	s.Waiting = slices.DeleteFunc(s.Waiting, func(w stats.Waiting) bool { return !sc.sessions[w.Session] })
-	s.Events = sc.events(s.Events)
-	s.History = sc.events(s.History)
+	s.Sessions = slices.DeleteFunc(s.Sessions, func(x stats.Session) bool { return !sc.sessions[x.ID] })
+	mine := map[string]bool{}
+	for _, b := range bs {
+		mine[b.Name] = true
+	}
+	s.Events = slices.DeleteFunc(s.Events, func(e events.Event) bool { return !sc.sessions[e.Session] && !mine[e.Batch] })
 	s.Repo = filepath.Base(sc.root)
 	return s
 }
