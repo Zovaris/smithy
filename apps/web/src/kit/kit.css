@@ -81,8 +81,17 @@ button {
   outline: 2px solid var(--t-ember);
   outline-offset: 2px;
 }
-h1:focus-visible {
+/* What takes the focus so that reading goes on from there, and is not a control, shows no ring. */
+:is(h1, main, dialog, .calm):focus-visible {
   outline: none;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 svg.i {
   fill: none;
@@ -237,6 +246,8 @@ svg.i {
   display: flex;
   flex-direction: column;
   position: relative;
+  /* a phone on its side has its notch there */
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 .back {
   position: absolute;
@@ -554,10 +565,15 @@ button.tx {
   place-items: center;
   color: var(--t-text);
 }
-.apps a:hover,
 .apps a[aria-current] {
   background: var(--hover);
   color: var(--t-text);
+}
+@media (hover: hover) {
+  .apps a:hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
 }
 .line {
   display: flex;
@@ -571,6 +587,8 @@ button.tx {
   height: 25px;
   border-radius: 13px;
   background: var(--t-line-strong);
+  /* the edge is what tells an off switch from the card */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-text-3) 85%, transparent);
   padding: 3px;
   flex: none;
   transition: background-color 0.2s;
@@ -586,6 +604,7 @@ button.tx {
 }
 .sw[aria-checked="true"] {
   background: var(--t-ok);
+  box-shadow: none;
 }
 .sw[aria-checked="true"] i {
   translate: 17px 0;
@@ -749,8 +768,10 @@ main {
   padding: 0 8px;
   border-radius: 9px;
 }
-.h2 button:hover {
-  color: var(--t-text);
+@media (hover: hover) {
+  .h2 button:hover {
+    color: var(--t-text);
+  }
 }
 .credit {
   position: absolute;
@@ -808,10 +829,15 @@ main {
   white-space: nowrap;
   transition: background-color 0.12s;
 }
-button.ch:hover,
 .ch[aria-expanded="true"] {
   background: var(--hover);
   color: var(--t-text);
+}
+@media (hover: hover) {
+  button.ch:hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
 }
 .send {
   flex: none;
@@ -902,7 +928,7 @@ pre {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 13vh 16px 16px;
+  padding: 13dvh 16px calc(16px + var(--kb, 0px));
 }
 .pal {
   width: 600px;
@@ -915,7 +941,7 @@ pre {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  max-height: 62vh;
+  max-height: min(62dvh, 100%);
 }
 .pal label {
   display: flex;
@@ -947,6 +973,9 @@ pre {
 }
 .pal .on {
   background: var(--sel);
+}
+.pal .on .palh {
+  color: var(--t-text-2);
 }
 .pal .ic {
   width: 28px;
@@ -1366,8 +1395,10 @@ a.btn.p {
   color: var(--t-fail-text);
   background: color-mix(in srgb, var(--t-fail) 13%, transparent);
 }
-.btn.d:hover {
-  background: color-mix(in srgb, var(--t-fail) 22%, transparent) !important;
+@media (hover: hover) {
+  .btn.d:hover {
+    background: color-mix(in srgb, var(--t-fail) 22%, transparent) !important;
+  }
 }
 .spin {
   display: block;
@@ -1388,6 +1419,7 @@ kbd {
   font:
     500 12px/1 "Geist Mono",
     monospace;
+  color: var(--t-text-2);
   background: var(--sel);
   border-radius: 6px;
   padding: 4px 7px;
@@ -1437,8 +1469,10 @@ button.sel {
   max-width: 220px;
   transition: background-color 0.14s;
 }
-button.sel:hover {
-  background: color-mix(in srgb, var(--t-text) 14%, transparent);
+@media (hover: hover) {
+  button.sel:hover {
+    background: color-mix(in srgb, var(--t-text) 14%, transparent);
+  }
 }
 button.sel > svg {
   color: var(--t-text-3);
@@ -1467,10 +1501,13 @@ button.sel > svg {
 .opt > svg {
   color: var(--t-text-2);
 }
-.opt:hover,
 .opt:focus-visible {
-  background: var(--hover);
-  outline: none;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .opt:hover {
+    background: var(--hover);
+  }
 }
 .opt.bad,
 .opt.bad > svg {
@@ -1558,8 +1595,10 @@ button.sel > svg {
   border-radius: 14px;
   transition: background-color 0.12s;
 }
-.dec.row1:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .dec.row1:hover {
+    background: var(--hover);
+  }
 }
 .dec.row1 .tx {
   display: block;
@@ -1849,7 +1888,7 @@ button.sel > svg {
   }
   .cb {
     height: 44px;
-    min-width: 42px;
+    min-width: 44px;
   }
   .cb .logo svg {
     width: 28px;
