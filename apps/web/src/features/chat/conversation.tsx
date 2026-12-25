@@ -1,6 +1,6 @@
 // One session's turns: your messages on the right, the agent's words, the tools it used folded in one
 // line, what was decided, and a line that says what goes on while a turn runs.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { lazy, memo, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Known, Md } from "../../components/md";
@@ -8,7 +8,7 @@ import { label, split } from "../../components/ui";
 import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
 import { enter, still } from "../../kit/move";
 import { option } from "../../lib/askview";
-import { itself, said } from "../../lib/bots";
+import { itself, ownWork, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
 import { hits } from "../../lib/find";
@@ -17,8 +17,19 @@ import { knownPath, mention, openFiles, sessionPaths } from "../../lib/jump";
 import { useLive } from "../../lib/live";
 import { verbOf } from "../../lib/loader";
 import { notify } from "../../lib/notify";
-import { agentName, type Dec, type Item, prose, type Sess, sessionModel, type Store, type Tool } from "../../lib/store";
-import { doing, toolArg, toolName } from "../../lib/toolname";
+import {
+  agentName,
+  type Dec,
+  type Item,
+  prose,
+  type Sess,
+  sessionModel,
+  type Store,
+  taken,
+  type Tool,
+} from "../../lib/store";
+import { dur } from "../../lib/timeline";
+import { doing, open, toolArg, toolName } from "../../lib/toolname";
 import { failure, liveRate, running, turnMeta, turnText } from "../../lib/turnmeta";
 import { at, atBottom, useRows } from "../../lib/virtual";
 import { MsgBar } from "./msgbar";
@@ -28,6 +39,7 @@ import "./conversation.css";
 
 const Refined = lazy(() => import("./refined"));
 
+type You = Extract<Item, { kind: "you" }>;
 const lastYou = (l: Item[]) => l.filter((x) => x.kind === "you").at(-1);
 
 // codeAt is the inline `path:line` under the pointer, jumpAt a plain-text one Md made a link.
@@ -50,7 +62,8 @@ const Did = ({ d }: { d: Dec }) =>
     </div>
   );
 
-function ToolRow({ t, open }: { t: Tool; open: boolean }) {
+function ToolRow({ t, open, live }: { t: Tool; open: boolean; live: boolean }) {
+  const runs = t.running && live;
   return (
     <details class="cv-t" open={open}>
       <summary>
@@ -58,10 +71,16 @@ function ToolRow({ t, open }: { t: Tool; open: boolean }) {
         <code class="cut">{toolArg(t)}</code>
         <span class="sp" />
         {t.is_error && <span class="bad">failed</span>}
-        {t.took && <span class="t3">{t.took}</span>}
+        {runs ? (
+          <i class="spin" role="img" aria-label="Running" />
+        ) : (
+          <span class="t3">{t.running ? "stopped" : t.took === "0.0s" ? "" : t.took}</span>
+        )}
         <I n="chev" z={13} />
       </summary>
-      <pre>{t.output || "It returned nothing"}</pre>
+      <pre>
+        {t.output || (runs ? "It still runs" : t.running ? "It was stopped before it ended" : "It returned nothing")}
+      </pre>
     </details>
   );
 }
@@ -71,12 +90,14 @@ function Tools({
   tools,
   detail,
   live,
+  busy,
   sid,
   dir,
 }: {
   tools: Tool[];
   detail: Detail;
   live: boolean;
+  busy: boolean;
   sid: string;
   dir: string;
 }) {
@@ -93,7 +114,7 @@ function Tools({
           <span class="t3 cut">{names}</span>
           {!!bad && <span class="cv-bad">{bad} failed</span>}
         </summary>
-        {open && tools.map((t) => <ToolRow key={t.id} t={t} open={detail === "verbose"} />)}
+        {open && tools.map((t) => <ToolRow key={t.id} t={t} open={detail === "verbose"} live={busy} />)}
       </details>
       <Shots sid={sid} images={[...new Set(tools.flatMap((t) => toolImages(t, dir)))]} quiet />
     </>
@@ -114,6 +135,21 @@ type RowProps = {
   decisions: Record<string, Dec>;
   from: string;
 };
+
+// Your message, and why it has no answer yet when it was sent while a turn ran.
+function Mine({ it, sid, box, why }: { it: You; sid: string; box?: RefObject<HTMLDivElement | null>; why?: string }) {
+  const a = splitAttached(it.text);
+  return (
+    <>
+      <div class={why ? "me wait" : "me"} ref={box}>
+        <Shots sid={sid} images={a.images} />
+        {a.text}
+      </div>
+      {why && <p class="cv-wait">{why}</p>}
+    </>
+  );
+}
+const LOST = "It did not read this. The session was stopped first";
 
 // Memoised on its own props: a streamed token changes the last item only, and renders only that one.
 const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, from }: RowProps) {
@@ -136,13 +172,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
           <pre>{it.text}</pre>
         </details>
       );
-    const a = splitAttached(it.text);
-    return (
-      <div class="me" ref={ref}>
-        <Shots sid={s.id} images={a.images} />
-        {a.text}
-      </div>
-    );
+    return <Mine it={it} sid={s.id} box={ref} why={it.wait === "lost" ? LOST : ""} />;
   }
   if (it.kind === "note")
     return (
@@ -160,7 +190,14 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
       {it.parts.map((p, i) => {
         if (p.kind === "tools")
           return (
-            <Tools tools={p.tools} detail={detail} live={busy && i === it.parts.length - 1} sid={s.id} dir={s.dir} />
+            <Tools
+              tools={p.tools}
+              detail={detail}
+              live={busy && i === it.parts.length - 1}
+              busy={busy}
+              sid={s.id}
+              dir={s.dir}
+            />
           );
         if (p.kind !== "text") return decisions[p.id] ? <Did d={decisions[p.id]} /> : null;
         const goal = GOAL.exec(p.text);
@@ -194,7 +231,20 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
   );
 });
 
-// What goes on now: the turn's word and its speed, or why nothing moves yet.
+// A call that ends at once is followed by the next one: its name stays a moment, so the line does not blink.
+const HOLD = 700;
+function useHeld(text: string): string {
+  const [was, setWas] = useState(text);
+  useEffect(() => {
+    if (text) return setWas(text);
+    const t = setTimeout(() => setWas(""), HOLD);
+    return () => clearTimeout(t);
+  }, [text]);
+  return text || was;
+}
+
+// What goes on now: the call that runs and for how long, else the turn's word and its speed, or why
+// nothing moves yet.
 function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -204,13 +254,16 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
   const sum = !!store.compacting?.[s.id];
   const wait = s.status === "working" && /^queued:/.test(s.detail ?? "");
   const turn = running(items, true);
-  const rate = sum || wait ? "" : liveRate(turn, now).replace(" tok/s", " tokens a second");
+  const call = useHeld(doing(items));
+  const since = Date.parse(open(items).at(-1)?.at ?? "");
+  const long = now - since >= 3000 ? dur(Math.floor((now - since) / 1000) * 1000).replace(".0s", "s") : "";
+  const rate = sum || wait ? "" : call ? long : liveRate(turn, now).replace(" tok/s", " tokens a second");
   const verb = verbOf(s.id, lastYou(items)?.at ?? s.updated);
   const text = sum
     ? "Summing up the start of this chat to free space"
     : wait
       ? "Waiting for a free place. It starts when another session ends"
-      : doing(items) || verb.replace(/^./, (c) => c.toUpperCase());
+      : call || verb.replace(/^./, (c) => c.toUpperCase());
   return (
     <div class="busyline" role="status" data-busy={sum ? "sum" : wait ? "wait" : "turn"}>
       {s.bot ? (
@@ -222,7 +275,7 @@ function Busy({ s, store, items }: { s: Sess; store: Store; items: Item[] }) {
           <Harness a={s.agent} z={30} state="work" />
         </span>
       )}
-      <span class="shim">{text}</span>
+      <span class="shim cut">{text}</span>
       {rate && <span class="t3">{rate}</span>}
     </div>
   );
@@ -239,7 +292,10 @@ type P = {
   find?: { q: string; n: number; found: (n: number) => void };
 };
 
-export function Conversation({ s, store, items, detail = "expandable", hello, retry, find }: P) {
+export function Conversation({ s, store, items: all, detail = "expandable", hello, retry, find }: P) {
+  const n = taken(all);
+  const items = useMemo(() => (n < all.length ? all.slice(0, n) : all), [all]);
+  const waits = all.slice(n) as You[];
   const [since] = useState(Date.now);
   const synced = !!useLive().synced;
   const decisions = useMemo(() => Object.fromEntries(store.decisions.map((d) => [d.id, d])), [store.decisions]);
@@ -301,7 +357,7 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
   const row = (it: Item, k: number) => {
     const last = k === items.length - 1;
     const m = it.kind === "agent" ? turnMeta(items, k, s.updated, s.status === "working") : { took: "", tps: "" };
-    const by = it.kind === "you" && /^(wake$|routine:|session:)/.test(it.by ?? "") ? it.by : undefined;
+    const by = it.kind === "you" && ownWork(it.by) ? it.by : undefined;
     return (
       <Turn
         it={it}
@@ -318,6 +374,9 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
   const cls = (k: number) => (k === target ? "cv-r hit" : "cv-r");
   const failed = s.status === "failed" && !!s.detail;
   const why = failure(s.detail);
+  const end = items.at(-1);
+  // The answer over it may have said the reason already.
+  const told = failed && !!end && turnText(end).includes(why.text);
   const mine = lastYou(items);
   return (
     <div class="cv">
@@ -387,11 +446,19 @@ export function Conversation({ s, store, items, detail = "expandable", hello, re
               </Suspense>
             )}
             {(s.status === "working" || store.compacting?.[s.id]) && <Busy s={s} store={store} items={items} />}
+            {waits.map((it) => (
+              <Mine
+                key={it.seq}
+                it={it}
+                sid={s.id}
+                why={s.status === "working" || s.status === "needs_you" ? "It reads this when it finishes" : LOST}
+              />
+            ))}
             {failed && (
               <div class="did bad" role="alert">
                 <I n="warn" z={15} />
                 <span class="cv-q">
-                  {why.more ? why.text : `The turn failed: ${why.text}`}
+                  {why.more ? why.text : told ? "The turn failed" : `The turn failed: ${why.text}`}
                   {why.more && (
                     <details class="cv-why">
                       <summary>

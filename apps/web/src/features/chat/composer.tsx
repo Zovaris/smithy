@@ -40,6 +40,8 @@ type Props = {
   focus?: boolean;
   // onSend answers "" once the message is on its way, else why not.
   onSend: (text: string) => Promise<string>;
+  // past is what you wrote here before, oldest first: ↑ in an empty box brings it back.
+  past?: () => string[];
   asks?: Dec[];
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
@@ -73,6 +75,7 @@ export function Composer({
   focus,
   asks,
   onSend,
+  past,
   onAction,
   onStop,
   onShell,
@@ -103,6 +106,7 @@ export function Composer({
   const pickr = useRef<HTMLInputElement>(null);
   const list_ = useRef<HTMLDivElement>(null);
   const on = useRef(true);
+  const back = useRef(0);
   const id = useId();
   const c = ax?.chip(text, skills);
   const it = intent(text);
@@ -282,6 +286,16 @@ export function Composer({
         if (text.startsWith("/")) setText("");
         return;
       }
+    }
+    if (past && (e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && !e.metaKey) {
+      const l = past();
+      const was = text && text === l[l.length - back.current] ? back.current : 0;
+      const to = was + (e.key === "ArrowUp" ? 1 : -1);
+      // In a text you changed, or one of many lines, the arrows move the caret.
+      if ((text && !was) || (was && text.includes("\n")) || to < 0 || to > l.length) return;
+      e.preventDefault();
+      back.current = to;
+      return write(to ? l[l.length - to] : "");
     }
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();

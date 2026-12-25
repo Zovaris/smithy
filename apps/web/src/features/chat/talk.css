@@ -96,6 +96,11 @@
   box-shadow: inset 0 0 0 2px var(--t-ember);
 }
 @media (max-width: 720px) {
+  /* The name is in the bar over it: this line says where it works. */
+  .tk .sub > .cut.t3 {
+    display: block;
+    margin-right: auto;
+  }
   .tk-up {
     max-width: 70%;
   }

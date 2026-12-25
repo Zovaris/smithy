@@ -9,7 +9,7 @@ import { toolName } from "../../lib/toolname";
 import { Pic } from "./about";
 
 const FIRST = 24;
-const WORD = { ok: "", err: "failed", run: "running" };
+const WORD = { ok: "", err: "failed", run: "running", cut: "stopped" };
 export function Steps({ store, s }: { store: Store; s: Sess }) {
   const [all, setAll] = useState(false);
   const r = run(store, s);
@@ -29,7 +29,9 @@ export function Steps({ store, s }: { store: Store; s: Sess }) {
           <code class="cut">{x.arg}</code>
           <span class="sp" />
           <span class="t3">
-            {[WORD[x.status], x.status === "run" ? "" : dur(x.end - x.start)].filter(Boolean).join(", ")}
+            {[WORD[x.status], x.status === "run" || x.status === "cut" ? "" : dur(x.end - x.start)]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         </span>
         <i>
