@@ -202,7 +202,7 @@ func (sv *Server) applySession(e store.Event) {
 			_ = json.Unmarshal(e.Data, &o)
 			s.Created, s.Updated, s.Active = e.Time, e.Time, e.Time
 			sv.sessions[s.ID] = &live{s: s, owner: o.PID, ownerStart: o.Start}
-			sv.lastAgent, sv.lastModel = s.Agent, s.Model
+			sv.usedLocked(s, s.Agent, s.Model)
 		}
 	case KindSessionModel:
 		var c struct{ Model, Effort, Agent, Provider string }
@@ -404,6 +404,27 @@ func (sv *Server) defaults() (agent, model, provider string, role bool) {
 	return agent, model, "", false
 }
 
+// usedLocked makes agent and model the last used, when s is one a person started to work in: what a bot or
+// a helper runs on is not what your next session starts with.
+func (sv *Server) usedLocked(s Session, agent, model string) {
+	if s.Bot == "" && s.Parent == "" {
+		sv.lastAgent, sv.lastModel = agent, model
+	}
+}
+
+// botDefaults is defaults for a bot whose file names no model: what the settings say, never the last
+// used, or the same bot would answer with another model after you try one in a session.
+func (sv *Server) botDefaults() (agent, model, provider string, role bool) {
+	if len(mainChain()) > 0 {
+		return sv.defaults()
+	}
+	agent, model = config.Get("session.agent", ""), config.Get("session.model", "")
+	if agent == "" {
+		agent = agents.DefaultCLI(os.Getenv)
+	}
+	return agent, model, "", false
+}
+
 // roleRunner is a runner that can follow a role's chain (cliRunner).
 type roleRunner interface {
 	SetRole(role string, chain []roles.Entry, pos int, onSwitch func(agent, model, provider, note string))
@@ -467,7 +488,7 @@ func (sv *Server) roleSwitched(id, agent, model, provider, note string) {
 	_, _ = sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": l.s.Effort, "agent": agent, "provider": provider})
 	l.s.Agent, l.s.Model, l.s.Provider = agent, model, provider
 	l.context = nil
-	sv.lastAgent, sv.lastModel = agent, model
+	sv.usedLocked(l.s, agent, model)
 	_ = events.Append(events.Event{Kind: "role_fallback", Agent: agent, Model: model, Detail: note})
 }
 
@@ -509,7 +530,11 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	}
 	role, provider := "", ""
 	if agent == "" {
-		da, dm, dp, isRole := sv.defaults()
+		def := sv.defaults
+		if in.bot != "" {
+			def = sv.botDefaults
+		}
+		da, dm, dp, isRole := def()
 		agent = da
 		if model == "" {
 			model = dm
@@ -595,7 +620,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 		_, _ = sv.appendLocked(KindSessionNotice, id, map[string]string{"text": n, "fallback": "true"})
 		_ = events.Append(events.Event{Kind: "role_fallback", Agent: agent, Model: model, Detail: n})
 	}
-	sv.lastAgent, sv.lastModel = agent, model
+	sv.usedLocked(s, agent, model)
 	var qerr error
 	if strings.TrimSpace(msg) != "" {
 		qerr = sv.queueLocked(l, msg, by)

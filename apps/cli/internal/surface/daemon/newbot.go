@@ -71,7 +71,7 @@ func (sv *Server) newBot(m api.NewBot) (bots.Bot, error) {
 	}
 	agent := b.Model.Agent
 	if agent == "" {
-		agent, _ = sv.Defaults()
+		agent, _, _, _ = sv.botDefaults()
 	}
 	return b, cmp.Or(ValidAgent(agent), ValidEffort(agent, b.Effort))
 }
