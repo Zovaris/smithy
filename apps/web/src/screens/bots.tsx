@@ -14,6 +14,7 @@ import {
   botPath,
   botWakes,
   editBot,
+  newsOf,
   newTopic,
   reloadBots,
   talkPlace,
@@ -22,7 +23,9 @@ import {
   useBotsNow,
 } from "../lib/bots";
 import { APP } from "../lib/channels";
+import { unreadBy } from "../lib/inbox";
 import { startSession, useLive } from "../lib/live";
+import { useNews } from "../lib/news";
 import { notifyError } from "../lib/notify";
 import { href } from "../lib/router";
 import { ageShort } from "../lib/sesslist";
@@ -37,6 +40,7 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
   const name = botAt(loc);
   const { list, error } = useBots();
   const bots = useBotsNow();
+  const unread = unreadBy(useNews());
   const bot = bots.find((b) => b.name === name);
   const chat = loc.split("?")[0] === newTopic(name) ? undefined : botChat(bot);
   const [q, setQ] = useState("");
@@ -88,7 +92,7 @@ export default function Bots({ onAction }: { onAction: (a: string) => void }) {
       ) : shown.length ? (
         <div class="cast bots-cast">
           {shown.map((b) => (
-            <Card b={b} key={b.name} />
+            <Card b={b} news={newsOf(b, unread).n} key={b.name} />
           ))}
         </div>
       ) : (
@@ -106,7 +110,7 @@ const STATE: Record<string, ["wait" | "ember" | "fail", string]> = {
   off: ["fail", "off"],
 };
 
-function Card({ b }: { b: BotNow }) {
+function Card({ b, news }: { b: BotNow; news: number }) {
   const wakes = botWakes(b);
   const on = b.channels.filter((c) => !c.error);
   const st = STATE[b.state];
@@ -115,7 +119,7 @@ function Card({ b }: { b: BotNow }) {
       <Face n={b.name} z={76} mood={b.state === "working" ? "busy" : b.state === "off" ? "off" : ""} />
       <b>
         {b.name}
-        {st && <Badge k={st[0]}>{st[1]}</Badge>}
+        {st ? <Badge k={st[0]}>{st[1]}</Badge> : news > 0 && <Badge>{news} new</Badge>}
       </b>
       <span class="bots-about">{b.error || b.about}</span>
       {(on.length > 0 || wakes) && (

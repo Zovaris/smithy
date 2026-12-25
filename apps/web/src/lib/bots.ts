@@ -124,6 +124,20 @@ export function itself(by: string | undefined, sessions: Record<string, Sess>): 
   if (kind === "session") return "From " + (sessions[rest]?.bot || "another session");
   return "";
 }
+/** asked is a message no person wrote without the words smithy puts around it for the agent that reads it. */
+export function asked(by: string | undefined, text: string): string {
+  const kind = (by ?? "").split(":")[0];
+  if (kind === "routine") return text.split("\n\nThis is your routine ")[0];
+  if (kind === "wake") return [...text.matchAll(/^- (.+)$/gm)].map((m) => m[1]).join("\n") || text;
+  const m = kind === "session" && /<(question|answer|bus-message)\b[^>\n]*>\n([\s\S]*)\n<\/\1>/.exec(text);
+  return m ? m[2].replaceAll(`<\\/${m[1]}`, `</${m[1]}`) : text;
+}
+/** newsOf is the conversations a bot has here with something nobody read, the newest first, and how much there is.
+ * What it says in a chat app is read there. */
+export function newsOf(b: BotNow, unread: Record<string, number>): { n: number; at?: Sess } {
+  const l = b.talks.filter((s) => (s.channel === "web" || !s.channel) && !s.parent && unread[s.id]);
+  return { n: l.reduce((n, s) => n + unread[s.id], 0), at: l[0] };
+}
 /** said is what a bot answered without the line that keeps it out of a channel. */
 export const said = (text: string) => text.replace(/(^|\n)[ `*.]*NO_REPLY[ `*.]*\s*$/, "") || "Nothing to tell.";
 

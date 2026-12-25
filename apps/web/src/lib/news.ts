@@ -67,6 +67,14 @@ export async function loadNews(): Promise<void> {
   if (quiet.length) void postJSON("/v1/notices/read", { ids: quiet.map((n) => n.id) }).then(loadNews, () => {});
 }
 
+/** seeNews marks read what came for the session you now look at, while you were elsewhere. */
+function seeNews(): void {
+  const here = document.visibilityState === "visible" && document.hasFocus();
+  const ids = list.filter((n) => !n.read && watching(n, location.hash, here)).map((n) => n.id);
+  if (ids.length) void postJSON("/v1/notices/read", { ids }).then(loadNews, () => {});
+}
+if (typeof window !== "undefined") for (const e of ["hashchange", "focus"]) addEventListener(e, seeNews);
+
 export function useNews(): Notice[] {
   const [l, set] = useState(list);
   useEffect(() => {
