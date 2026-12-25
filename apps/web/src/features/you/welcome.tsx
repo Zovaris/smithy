@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Btn, Face, Select } from "../../kit/kit";
 import { play } from "../../kit/face";
 import { enter, keep, still } from "../../kit/move";
-import { tell } from "../../lib/notify";
 import { asked, languages, saveYou, TALKS } from "../../lib/you";
 import { firstTime, opening } from "../chat/opening";
 import { TalkPick } from "./talkpick";
@@ -14,7 +13,7 @@ const AS_I_WRITE = "The language I write in";
 const LANGS = languages();
 const STEPS = 3;
 
-export default function Welcome({ done }: { done: () => void }) {
+export default function Welcome({ done }: { done: (name: string) => void }) {
   const [at, setAt] = useState(0);
   const [name, setName] = useState("");
   const [talk, setTalk] = useState("");
@@ -52,15 +51,7 @@ export default function Welcome({ done }: { done: () => void }) {
   const end = async () => {
     await asked().catch(() => {}); // it asks again next time, which is better than not letting you in
     keep("hero", root.current?.querySelector('[data-fly="hero"]'));
-    if (name.trim())
-      tell({
-        k: "ok",
-        bot: "smithy",
-        t: "Nice to meet you, " + name.trim(),
-        d: "It applies from your next message. Change it in Settings, under You.",
-        ms: 7000,
-      });
-    done();
+    done(name.trim());
   };
   const step = [{ name }, { talk, words }, { work, language: lang }][at];
   const news = Object.entries(step).filter(([f, v]) => v.trim() || saved.current.has(f));

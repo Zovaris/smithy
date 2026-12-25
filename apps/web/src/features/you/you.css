@@ -49,6 +49,18 @@
 .home.met h1 {
   margin-bottom: 6px;
 }
+.home h1 {
+  overflow-wrap: anywhere;
+}
+.home h1:has(+ .met-you) {
+  margin-bottom: 6px;
+}
+.met-you a {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.met-you,
 .wel > p {
   max-width: 60ch;
   text-align: center;
@@ -163,17 +175,21 @@
     height: 44px;
   }
   /* The painting keeps clear of the words, as it does on a wide window. */
-  .home.met {
+  .home:is(.met, :has(.met-you)) {
     position: relative;
     isolation: isolate;
   }
-  .home.met::before {
+  .home:is(.met, :has(.met-you))::before {
     content: "";
     position: absolute;
     inset: 0 -16px;
     z-index: -1;
     background: radial-gradient(ellipse 86% 56% at 50% 50%, var(--t-bg) 60%, transparent);
     pointer-events: none;
+  }
+  .home:has(.met-you)::before {
+    inset: 90px -16px auto;
+    height: 210px;
   }
   .wel-foot {
     margin-top: 20px;

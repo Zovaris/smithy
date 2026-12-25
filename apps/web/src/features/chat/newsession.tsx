@@ -45,9 +45,10 @@ const Welcome = lazy(() => import("../you/welcome"));
 
 /** NewSession is the home, after the first questions when nobody asked them yet. The very first time on a
  * device it waits for that answer (a moment at most), so that the home does not show and go. */
-export function NewSession(p: Parameters<typeof Home>[0]) {
+export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello">) {
   const [met] = useState(() => pref("met", "") === "1");
   const [done, setDone] = useState(false);
+  const [hello, setHello] = useState("");
   const [late, setLate] = useState(false);
   const { setup } = p;
   const asks = !!setup?.welcome && !done;
@@ -61,10 +62,10 @@ export function NewSession(p: Parameters<typeof Home>[0]) {
   if (asks)
     return (
       <Suspense fallback={null}>
-        <Welcome done={() => (setDone(true), void loadSetup())} />
+        <Welcome done={(name) => (setHello(name), setDone(true), void loadSetup())} />
       </Suspense>
     );
-  return setup || met || late ? <Home {...p} /> : null;
+  return setup || met || late ? <Home {...p} hello={hello} /> : null;
 }
 
 function Home({
@@ -73,12 +74,14 @@ function Home({
   host,
   shimmer,
   onAction,
+  hello,
 }: {
   setup: Setup | null;
   recent: Sess[];
   host: string;
   shimmer?: number;
   onAction: (a: string) => void;
+  hello: string; // the name of somebody who just said it: greeted this once
 }) {
   const live = useLive();
   const project = useProject(host);
@@ -255,7 +258,14 @@ function Home({
       <div class="scroll" data-scroll="h" ref={root}>
         <div class="col home">
           <Hero to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
-          <h1 data-in="1">{to === "code" ? "What are we building?" : `What should ${to} do?`}</h1>
+          <h1 data-in="1">
+            {hello ? `Nice to meet you, ${hello}` : to === "code" ? "What are we building?" : `What should ${to} do?`}
+          </h1>
+          {hello && (
+            <p class="met-you">
+              It applies from your next message. Change it in <a href="#/setup/you">Settings, under You</a>.
+            </p>
+          )}
           <div class="slot home-slot" ref={slot}>
             <Composer
               placeholder={
