@@ -131,7 +131,12 @@ export function NewAutomation({
   // What no folder means: a chat channel has its own project, the rest goes to the default one, if any.
   const own =
     f.channel && f.channel !== HERE ? "The channel's project" : projects?.default ? "The default project" : "";
-  const d = projects && !f.dir && !own ? "Pick a project first. It works in its folder." : draftOf(f);
+  const d =
+    projects && !f.dir && !own
+      ? projects.projects.length
+        ? "Pick a project first."
+        : "Add a project first, in Projects."
+      : draftOf(f);
   const why = typeof d === "string" ? d : "";
   const now = f.kind === "now";
 
