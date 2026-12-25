@@ -17,6 +17,7 @@ import {
 import { testLine } from "../../lib/settingsnav";
 import { ChannelDialog, TokenDialog } from "./channelform";
 import { Ask, type Question, say, why } from "./parts";
+import { Failed } from "../failed";
 
 export const Mark = ({ app }: { app: string }) => (
   <span class="ic">{app === "slack" ? <I n="hash" /> : <Brand n={app} />}</span>
@@ -79,6 +80,7 @@ export default function Channels({ st }: { st: Settings | null }) {
     );
   const can = !!list?.editable;
   const add = () => list && setOpen({ kind: "form", form: formOf(list, null) });
+  if (!list && lost) return <Failed what="the channels" err={lost} again={() => void read()} />;
   return (
     <>
       {restart && <p class="set-warn set-pad">Saved. It counts after you restart smithy daemon.</p>}

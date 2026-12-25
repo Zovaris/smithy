@@ -4,6 +4,7 @@ import { Box, Btn, Fold, I, Row } from "../../kit/kit";
 import { runDoctor } from "../../lib/actions";
 import { type DoctorRow, doctorRows, isBusy } from "../../lib/doctor";
 import { copy, why } from "./parts";
+import { Failed } from "../failed";
 
 const line = (r: DoctorRow, i: number) => (
   <Row
@@ -31,18 +32,19 @@ export default function Doctor() {
   const [busy, setBusy] = useState(false);
   const [passed, setPassed] = useState(false);
   const [other, setOther] = useState(false);
+  const [err, setErr] = useState("");
   const again = useRef(0);
   const gone = useRef(false);
   const run = async () => {
     setBusy(true);
     await runDoctor().then(
-      (r) => (setDoc(r.lines), setOther(false), setBusy(false)),
+      (r) => (setDoc(r.lines), setErr(""), setOther(false), setBusy(false)),
       (x) => {
         if (gone.current) return;
         // Another window started the checks: wait for them, then ask.
         setOther(isBusy(x));
         if (isBusy(x)) again.current = window.setTimeout(run, 2000);
-        else (setDoc(["fail The checks did not run: " + why(x)]), setBusy(false));
+        else (setErr(why(x)), setBusy(false));
       },
     );
   };
@@ -58,6 +60,12 @@ export default function Doctor() {
       : bad.length
         ? `${bad.length} ${bad.length === 1 ? "thing" : "things"} to fix`
         : "Everything is in place";
+  if (err)
+    return (
+      <div id="set-doctor">
+        <Failed did="run" what="the checks" err={err} again={() => (setErr(""), setDoc(null), void run())} />
+      </div>
+    );
   return (
     <div id="set-doctor">
       <div class={"doc2" + (doc && !bad.length ? " ok" : "")}>

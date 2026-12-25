@@ -8,6 +8,7 @@ import { partsOf } from "../../lib/settingsnav";
 import { ConfigBoxes, type Ctx } from "./config";
 import { signedBy, signOut } from "../../lib/signout";
 import { Ask, copy, type Question, say, SRow, why } from "./parts";
+import { Failed } from "../failed";
 
 const ACCESS = ["Full access", "Read only"];
 
@@ -137,12 +138,8 @@ export default function Devices({ st, ctx, open }: { st: Settings | null; ctx: C
   return (
     <>
       <Here />
-      {err && (
-        <p class="set-err" role="alert">
-          {err}
-        </p>
-      )}
-      <section class="box" id="set-devices">
+      {err && <Failed what="the devices" err={err} again={() => setTick((n) => n + 1)} />}
+      <section class="box" id="set-devices" hidden={!!err}>
         <h2>Paired</h2>
         <div>
           {ds?.map((d) => (
