@@ -110,6 +110,7 @@ Our own, no library. They come from the tile of whoever sends them, at the top, 
 - Pointing at the pile, a tap or the keyboard opens it as a list and stops every clock.
 - A flick up or to a side sends one away. When one leaves, the next moves up at the same time.
 - 5 seconds each; one that is in progress stays, and turns into its result in place.
+- They show over an open window too, and a screen reader hears each one once.
 - What can be undone is done at once, with Undo in the notice. Only what cannot be undone asks first.
 
 ## Not connected
@@ -187,7 +188,10 @@ to do. The person's own text and the bot's answers keep their language.
 ## Phone
 
 - The capsules lose their surface, and Home, Code, Decisions and Bots are tabs at the bottom.
-- 44px for anything you touch, 16px in any field, `100dvh`, and room for the notch.
+- 44px for anything you touch, 16px in any field, `100dvh`, and room for the notch. A button may be drawn
+  smaller: the touch around it is still its own.
+- A tap outside a menu only closes it. What was under the finger is not pressed.
+- Fills for the pointer go inside `@media (hover: hover)`: a phone would leave them lit.
 - Columns that do not fit leave, in this order: activity squares, lines changed, pull request. Name, state and
   menu always stay on one line. No page scrolls sideways.
 - The panel, the review and the menus come from the bottom.
@@ -209,6 +213,15 @@ to do. The person's own text and the bot's answers keep their language.
 | Bench | The same 20 tasks with your skills and without them, to know if they are worth their tokens |
 | Settings | One list of sections; a row is a name, one line of help and its control |
 | Components | Every piece on one page. Start here to build a screen |
+
+## Keyboard and screen reader
+
+- The ring shows where the next key goes, never on something you did not choose. A window that opens
+  takes the focus itself, or gives it to its first field where there is a keyboard.
+- What closes gives the focus back to what opened it, unless you went on to somewhere else.
+- Escape closes the last thing opened and only that. The arrows, Home and End move in a menu; Tab past its
+  end closes it. A menu opens upwards when it would not fit under its button.
+- With the system's own colours (`forced-colors`) edges say what is a control and what is chosen.
 
 ## Do and don't
 
