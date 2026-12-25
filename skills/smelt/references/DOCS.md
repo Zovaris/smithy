@@ -9,7 +9,7 @@ Files are created only when there is something to write in them.
 | Specs and tasks | `docs/specs/<slug>/`, `.docs/specs/<slug>/` (out of git) or `~/.smithy/plans/<repo>/<slug>/` (`smithy task-dir` decides) | build, review |
 | Judgement rules for agents | `docs/agents/STANDARDS.md` | reviewer (Standards) |
 | Mechanical rules | lint rules, hooks, scripts | CI, hooks |
-| Facts about the user, their preferences | the harness's memory | every session |
+| Facts about the user, their preferences | smithy's memory (the tool `memory_add`), which every agent smithy starts reads; without it, the harness's | every session |
 
 The agent instructions file (AGENTS.md, CLAUDE.md…) stays short: commands, and pointers to the
 files above.
@@ -42,7 +42,7 @@ From the session just finished, list lessons and route each:
 - Same mechanical mistake twice → an automated check (lint rule, hook, or a repo script wired into the commands `smithy stack` reports).
 - Judgement call the reviewer should enforce → one line in `docs/agents/STANDARDS.md`, only
   with evidence (see below).
-- About the user or how they work → the harness's memory (one fact per entry).
+- About the user or how they work → memory, as above (one fact per entry; the user approves it in smithy).
 - About the project → the right doc above.
 - Not worth keeping → drop.
 Show the list with destinations; write what the user accepts.

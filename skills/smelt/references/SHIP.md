@@ -12,9 +12,7 @@ else update the docs the change touched (`references/DOCS.md`). Then:
   delete the agents' `zz_` files first and `git reset -q` to undo the check's `git add -N`; check
   each `smithy commit` exit code before running receipts). Work already committed (build's per-task
   commits, check's fixes) stays as is: ship commits only what is left. `smithy commit style` once, then one commit per
-  concern (`smithy commit "<msg>" <paths>`), each building and passing on its own, in dependency order
-  (no commit imports a file a later one adds). Never
-  `git add -A`, never `--no-verify`. Prove it before the PR, on a clean tree:
+  concern (`smithy commit "<msg>" <paths>`), each building and passing on its own, in dependency order. Prove it before the PR, on a clean tree:
   `git rebase -x "<typecheck> && <test>" origin/<base>` (debug's red repro commit goes first on the
   branch; start after it: `git rebase -x "…" <repro-sha>`), with the runner's no-tests flag in
   `<test>` (`--passWithNoTests` or its equivalent); run it only when more than one commit
@@ -25,28 +23,26 @@ else update the docs the change touched (`references/DOCS.md`). Then:
   anything leaves the machine: a finding is removed (and the secret rotated if it was ever pushed)
   or marked `smithy:allow` with the user's yes. Never push past a finding. Exit 3 means nothing was
   scanned (no change against that base): fix the base, never read it as clean.
-- **Close, one of three.** (1) **PR**, the default, with `smithy pr create`: if `smithy pr
-  template` finds one, fill every heading (N/A when one doesn't apply); otherwise what and why,
-  tests added, commands run with results (paste `smithy receipt list --md`), agents run and what
-  they found, agents not run and why, the Spec-check table (fast), "Decided without you" (from `rulings.md` if any), ADRs
-  added. Title in the commit style: `smithy pr create --base <b> --title "<t>" --body-file <f>`;
-  write the PR body file inside the worktree's `.smelt/` or the system temp dir, never next to
-  the worktree. From a task file: once the PR exists, `smithy tasks set <file> status=done pr=<url>`
-  and commit that change as a follow-up commit on the PR branch. A warden worker ends
-  here (its brief). Alone, wait
-  with `smithy wait pr:<pr-url>` (use-smithy's wait rule). Run `smithy verify <repo-dir> <branch> <pr-url>` only after it ends: right after a push GitHub still shows the old head. Red CI, a conflict (`smithy verify` says `conflict`, exit 4)
-  or a review comment: getting the PR green is **tend**'s (`smithy skills tend` prints its path);
-  hand it the PR as one silent **subagent**: "Read <tend-skill> and follow it for <pr-url>; never
-  merge" plus the report contract; it fixes that and ends. Without tend: fix a red whose log
-  points at this change here, test-first (red the base has too: say so in the PR body), and
-  report the rest. Waiting never needs an agent. On merge, clean up.
-  GitHub modes, one line each: with `gh`, `smithy pr create` opens the PR (best experience);
-  without `gh` but with `GH_TOKEN`/`GITHUB_TOKEN`, it uses the GitHub API; with neither, it
-  pushes the branch and prints the compare URL: end there, report the branch and URL, and skip
-  the wait (the user opens the PR by hand). Merge with `smithy pr merge <pr>`, never
-  `gh pr merge`.
-  (2) **Merge** the PR or locally into the base only when the user asks (use-smithy **Merges**; production needs their explicit yes). (3) **Keep** the branch for later. Discard
-  work only when the user explicitly says to.
+- **Close, one of three:**
+  1. **PR**, the default: `smithy pr create --base <b> --title "<t>" --body-file <f>`, title in the
+     commit style, body file in the worktree's `.smelt/` or the system temp dir, never next to the
+     worktree. If `smithy pr template` finds one, fill every heading (N/A when one doesn't apply);
+     otherwise what and why, tests added, commands run with results (paste `smithy receipt list
+     --md`), agents run and what they found, agents not run and why, the Spec-check table (fast),
+     "Decided without you" (from `rulings.md` if any), ADRs added. With neither `gh` nor a token it
+     pushes the branch and prints the compare URL: end there and report both.
+     - From a task file: once the PR exists, `smithy tasks set <file> status=done pr=<url>`,
+       committed as a follow-up on the PR branch. A warden worker ends here (its brief).
+     - Alone: wait for `pr:<pr-url>` by use-smithy's wait rule, and only then run `smithy verify
+       <repo-dir> <branch> <pr-url>`: right after a push GitHub still shows the old head.
+     - Red CI, a conflict (`smithy verify` exits 4) or a review comment is **tend**'s (`smithy skills
+       tend` prints its path): one silent subagent, "Read <tend-skill> and follow it for <pr-url>;
+       never merge" plus the report contract. Without tend: fix a red whose log points at this change
+       here, test-first (red the base has too: say so in the PR body), and report the rest.
+  2. **Merge** the PR, or locally into the base, only when the user asks (use-smithy **Merges**;
+     production needs their explicit yes): `smithy pr merge <pr>`, which checks it first, never `gh pr
+     merge`. In a bot's session the tool `merge` does the asking: call it once the PR is ready.
+  3. **Keep** the branch for later. Discard work only when the user explicitly says to.
 - **No remote, or not GitHub** (`git remote` prints nothing, or `smithy pr create` exits 3:
   origin is another forge or a local repo): commit, branch, receipts and scan as above, then
   skip the PR and the wait, and say so in the final
