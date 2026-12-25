@@ -198,7 +198,7 @@
     gap: 14px;
   }
 }
-:root[data-still="1"] .wel-dots i:last-child {
+:root[data-still] .wel-dots i:last-child {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {

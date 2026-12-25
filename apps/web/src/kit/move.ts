@@ -19,7 +19,7 @@ const spring = (d: number) => {
 export const SPRING = spring(0.86),
   OUT = "cubic-bezier(.2,.8,.2,1)";
 export const still = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.still === "1";
+  matchMedia("(prefers-reduced-motion: reduce)").matches || "still" in document.documentElement.dataset;
 const rects = new Map<string, DOMRect>();
 export const keep = (k: string, el?: Element | null) => {
   if (el) rects.set(k, el.getBoundingClientRect());

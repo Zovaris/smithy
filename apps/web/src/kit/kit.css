@@ -1127,6 +1127,17 @@ a.btn.p {
     transition-property: opacity, color, background-color !important;
   }
 }
+/* ui.reduce_motion: smithy's own setting stills what the system's would. */
+:root[data-still] *,
+:root[data-still] ::before,
+:root[data-still] ::after {
+  transition-property: opacity, color, background-color !important;
+}
+:root[data-still] :not(.spin),
+:root[data-still] :not(.spin)::before,
+:root[data-still] :not(.spin)::after {
+  animation: none !important;
+}
 @media (max-width: 999px) {
   .float.left {
     display: none;
