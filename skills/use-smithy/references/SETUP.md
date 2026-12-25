@@ -3,9 +3,10 @@
 ## Setup
 
 - **Up front** ("use-smithy setup"):
-  1. Run `smithy setup status`: what is installed, the settings, and at the end the roster, PATH and block.
-  2. Ask in one numbered message, each with your recommendation ("yes" accepts all), only what is
-     unset of `tasks.commit` (true, false), `tasks.ignore` (with `tasks.commit` false: gitignore, exclude)
+  1. Run `smithy setup status`: what is installed, what is missing or not
+     chosen yet, and the command that sets it (`--all` lists every setting).
+  2. Ask in one numbered message, each with your recommendation ("yes" accepts all), only what it
+     calls unset of `tasks.commit` (true, false), `tasks.ignore` (with `tasks.commit` false: gitignore, exclude)
      and `warden.merge` (auto, manual). No roster: the user runs `smithy onboard`, which finds their
      models and proposes one. Every other setting has a working default or belongs to a feature they
      turn on later. Save the answers.

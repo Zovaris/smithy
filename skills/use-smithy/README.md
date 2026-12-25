@@ -27,7 +27,7 @@ and only the user's decisions go to the user.
 
 Ask your agent to **"run use-smithy setup"**. In one message it:
 
-1. shows what is installed and every setting (`smithy setup status`);
+1. shows what is installed and what is missing (`smithy setup status`; `--all` lists every setting);
 2. asks the few that have no default (where task lists live, who merges a batch), each with a recommendation,
    and points you to `smithy onboard` for the models;
 3. offers a short pointer block for your `AGENTS.md` / `CLAUDE.md`;
