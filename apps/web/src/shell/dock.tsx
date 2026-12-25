@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { Face, Harness, I, Pop } from "../kit/kit";
 import { play } from "../kit/face";
 import { still } from "../kit/move";
-import { type BotNow, botAt, botChat, botPath, useBotsNow } from "../lib/bots";
+import { type BotNow, botAt, botChat, botPath, useBots, useBotsNow } from "../lib/bots";
 import { keys } from "../lib/keys";
 import type { Live } from "../lib/live";
 import { setPref } from "../lib/prefs";
@@ -37,6 +37,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const first = useRef(true);
   const was = useRef<string | undefined>(undefined);
   const all = useBotsNow();
+  const { list, error } = useBots();
   const here = s?.bot || botAt(loc);
   // How many fit beside the two capsules at each width; the phone has them all, in a row that scrolls.
   const nB = w <= 720 ? 14 : w < 860 ? 1 : w < 960 ? 2 : w < 1080 ? 3 : w < 1240 ? 4 : w < 1640 ? 5 : 6;
@@ -78,7 +79,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const blink = (e: PointerEvent) =>
     play((e.currentTarget as HTMLElement).querySelector(".face:not(.busy)"), "blink", 200);
   return (
-    <nav class="dock" ref={ref} aria-label="Bots and sessions">
+    <nav class={list || error ? "dock" : "dock wait"} ref={ref} aria-label="Bots and sessions">
       <span class="sel" ref={mark} />
       {bs.map((b) => {
         const st = botLook(b);

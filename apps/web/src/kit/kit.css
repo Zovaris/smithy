@@ -1187,6 +1187,10 @@ a.btn.p {
   .dock::-webkit-scrollbar {
     display: none;
   }
+  /* The room of the row before the bots are read, so the page does not move down when they are. */
+  .dock.wait {
+    min-height: 71px;
+  }
   .is-chat .dock {
     display: none;
   }
