@@ -116,6 +116,9 @@ func (sv *Server) listSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
+	if r.Header.Get("X-Smithy-Scope") == ScopeRO {
+		s.Settings = slices.DeleteFunc(s.Settings, func(x SettingRow) bool { return config.Personal(x.Key) })
+	}
 	writeJSON(w, 200, s)
 }
 

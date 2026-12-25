@@ -58,3 +58,27 @@ func TestConfigToolsDenyWorkers(t *testing.T) {
 		t.Fatalf("worker saved %q", v)
 	}
 }
+
+// Who somebody is does not go through the settings tools: neither read, listed nor changed.
+func TestConfigToolsLeavePeopleAlone(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	t.Chdir(t.TempDir())
+	if _, _, _, err := config.Apply(false, "you.name", "Sam"); err != nil {
+		t.Fatal(err)
+	}
+	get, set := ConfigTools(false)[0], ConfigTools(false)[1]
+	for _, k := range []string{"you", "you.name", "you.words", "people"} {
+		if out, isErr := call(context.Background(), get, map[string]any{"key": k}); !isErr || strings.Contains(out, "Sam") {
+			t.Errorf("get %s: %q", k, out)
+		}
+		if out, isErr := call(context.Background(), set, map[string]any{"key": k, "value": "x"}); !isErr {
+			t.Errorf("set %s: %q", k, out)
+		}
+	}
+	if out, _ := call(context.Background(), get, map[string]any{}); strings.Contains(out, "you.") || strings.Contains(out, "Sam") {
+		t.Errorf("the list shows it: %q", out)
+	}
+	if v, _ := config.UserGet("you.name", ""); v != "Sam" {
+		t.Errorf("changed to %q", v)
+	}
+}

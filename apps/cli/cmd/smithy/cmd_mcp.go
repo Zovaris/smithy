@@ -146,7 +146,13 @@ func registerMcp() {
 		}
 		if key := os.Getenv("SMITHY_SESSION_KEY"); key != "" && !ro {
 			if !unattended() {
-				tools = append(tools, mcp.ModeTool(askDaemon))
+				tools = append(tools, mcp.ModeTool(askDaemon), mcp.PersonTool(func() (mcp.People, error) {
+					a, err := daemon.LocalAsker()
+					if err != nil {
+						return nil, err
+					}
+					return &api.BusClient{C: a.C, Key: key}, nil
+				}))
 				if os.Getenv(agents.ChatEnv) != "" {
 					tools = append(tools, mcp.ChatTools(func() (mcp.Chat, error) {
 						a, err := daemon.LocalAsker()

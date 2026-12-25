@@ -406,5 +406,6 @@ func (r *apiRunner) SetTasks(sv *Server, key string) {
 		}
 		return mcp.APITools(mcp.AppsTools(func() (mcp.Apps, error) { return localTasker{sv, key}, nil }))
 	}
-	r.tasks = mcp.APITools(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }))
+	r.tasks = mcp.APITools(append(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }),
+		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil })))
 }

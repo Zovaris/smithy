@@ -451,6 +451,13 @@ func ShownName(s string) string {
 	return text.Clip(strings.TrimSpace(s), 40)
 }
 
+// Shown is the name a chat user chose in their app, "" when it gave none since smithy started.
+func (h *Hub) Shown(by string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.people[by]
+}
+
 // who is by as people read it: the name of a chat user, or their app when it gave none.
 func (h *Hub) who(by string) string {
 	app, _, ok := strings.Cut(by, ":")

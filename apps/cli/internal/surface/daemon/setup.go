@@ -18,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/person"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -139,6 +140,8 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if s.Kit.Skills == nil {
 		s.Kit.Skills = []string{}
 	}
+	you := person.Load(person.Owner)
+	s.Welcome = you.Name == "" && !you.Asked && r.Header.Get("X-Smithy-Scope") != ScopeRO
 	writeJSON(w, 200, s)
 }
 

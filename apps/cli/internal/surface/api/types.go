@@ -90,6 +90,16 @@ type BotReq struct {
 	App          string `json:"app,omitempty"`
 }
 
+// PersonReq is what somebody asks smithy to know or to forget about them, for the MCP tool person.
+type PersonReq struct {
+	Name     string   `json:"name,omitempty"`
+	Language string   `json:"language,omitempty"`
+	Talk     string   `json:"talk,omitempty"`
+	Words    string   `json:"words,omitempty"`
+	Work     string   `json:"work,omitempty"`
+	Forget   []string `json:"forget,omitempty"`
+}
+
 // NewBot is a bot that waits for a person's yes: its file, and the channel it answers in, by key, or the
 // one to make: New, beside the channel Near, for the project Dir.
 type NewBot struct {
@@ -505,7 +515,8 @@ type Setup struct {
 	Paths     map[string]string         `json:"paths"`           // skill name to its SKILL.md, to invoke it from chat
 	Descs     map[string]string         `json:"descs,omitempty"` // skill name to the one-line description in its SKILL.md frontmatter
 	Harnesses []skills.HarnessInventory `json:"harnesses"`
-	Effort    agents.EffortRules        `json:"effort"` // the CLIs that take effort and the levels a session may set
+	Effort    agents.EffortRules        `json:"effort"`            // the CLIs that take effort and the levels a session may set
+	Welcome   bool                      `json:"welcome,omitempty"` // nobody asked you yet who you are, and you can answer here
 }
 
 // State is GET /v1/state.

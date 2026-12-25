@@ -214,7 +214,7 @@ func (sv *Server) Btw(id, q string, thread []BtwTurn, wait bool) (BtwAnswer, err
 		if a.Model == "" {
 			a.Model = strings.TrimPrefix(agent, "acp:")
 		}
-		prompt := btwPrompt(q, history, partial, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
+		prompt := ofYou() + btwPrompt(q, history, partial, btwGitOut(s.Dir, "status", "--short"), btwGitOut(s.Dir, "diff", "HEAD", "--stat"), thread)
 		ans, cost, used, err := sv.cheapSide(id, chain, prompt)
 		a.Answer, a.CostUSD = ans, cost
 		if used != "" {

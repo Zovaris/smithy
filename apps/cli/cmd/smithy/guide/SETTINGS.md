@@ -20,6 +20,7 @@ stays in SQLite; never write settings anywhere else.
 smithy's MCP tools `config_get` and `config_set` take the same keys and run the same checks
 (owner only; launched workers are denied); `config_set` also refuses secrets and keys that decide
 access or what agents may do (`roster`, `guard.*`, `daemon.*`): those are the user's, by CLI or UI.
+Who a person is and how to talk to them (`you.*`, `people`) is saved with the tool `person`, only when they say it.
 
 ## Rules
 

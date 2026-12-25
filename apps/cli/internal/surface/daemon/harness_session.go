@@ -28,6 +28,7 @@ type harnessSession struct {
 	Sent    string  `json:"sent"`            // the last message sent to it
 	Reply   string  `json:"reply,omitempty"` // and what it answered
 	Cost    float64 `json:"cost,omitempty"`  // the total cost it reported, when it reports totals
+	Told    told    `json:"told,omitzero"`   // of the person
 }
 
 // keyOf hashes parts, told apart by their lengths.
@@ -102,7 +103,7 @@ func (r *cliRunner) keepSession(id, msg, reply string, seen int, summary string,
 	if id == "" || !r.keepsSession() {
 		return
 	}
-	b, _ := json.Marshal(harnessSession{ID: id, Runs: r.sessionRuns(), Seen: seen, Summary: summary, Sent: msg, Reply: strings.TrimSpace(reply), Cost: cost})
+	b, _ := json.Marshal(harnessSession{ID: id, Runs: r.sessionRuns(), Seen: seen, Summary: summary, Sent: msg, Reply: strings.TrimSpace(reply), Cost: cost, Told: r.told})
 	_ = os.WriteFile(r.sessionPath(), append(b, '\n'), 0o600)
 }
 
