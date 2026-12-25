@@ -11,7 +11,7 @@ const view = {
     { cells: ["Workers", ""], head: true },
     { cells: ["working", "5"] },
     { cells: ["waiting", "2"] },
-    { cells: ["done, last 24 h", "1,200"] },
+    { cells: ["done, last 7 days", "1,200"] },
     { cells: ["Disk", ""], head: true },
     { cells: ["free", "2G"] },
   ],

@@ -1,6 +1,7 @@
 // The lifetime half of usage: GET /v1/usage/life laid out as tiles, a day heatmap and the last
 // 7 days (the Usage page). Heatmap levels come from the daemon (quarters of active days), not from a max.
 import { getJSON } from "../../lib/client";
+import { zoned } from "../../lib/period";
 
 export type Day = {
   day: string;
@@ -29,7 +30,7 @@ export type Life = {
 };
 
 export async function loadLife(): Promise<Life> {
-  return getJSON<Life>("/v1/usage/life");
+  return getJSON<Life>(zoned("/v1/usage/life"));
 }
 
 export const kilo = (n: number) =>

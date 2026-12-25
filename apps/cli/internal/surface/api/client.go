@@ -1115,7 +1115,7 @@ var ErrNotFound = errors.New("404 Not Found")
 // Usage is GET /v1/usage: the token report for session ("" for none).
 func (c *Client) Usage(ctx context.Context, session string) (events.Report, error) {
 	var out events.Report
-	err := c.call(ctx, "GET", scoped(ctx, "/v1/usage?session="+url.QueryEscape(session)), nil, &out)
+	err := c.call(ctx, "GET", scoped(ctx, zoned("/v1/usage?session="+url.QueryEscape(session))), nil, &out)
 	return out, err
 }
 
@@ -1126,10 +1126,11 @@ func (c *Client) Budget(ctx context.Context) (events.Budget, error) {
 	return out, err
 }
 
-// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables.
-func (c *Client) Stats(ctx context.Context) (stats.Report, error) {
+// Stats is GET /v1/stats: the forge's views (agents, incoming, decisions, activity…) as tables, with
+// what they count over p.
+func (c *Client) Stats(ctx context.Context, p stats.Period) (stats.Report, error) {
 	var out stats.Report
-	err := c.call(ctx, "GET", scoped(ctx, "/v1/stats"), nil, &out)
+	err := c.call(ctx, "GET", scoped(ctx, zoned("/v1/stats?period="+url.QueryEscape(string(p)))), nil, &out)
 	return out, err
 }
 

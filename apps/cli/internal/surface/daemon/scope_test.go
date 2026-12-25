@@ -64,7 +64,12 @@ func TestScopeFilters(t *testing.T) {
 		Tasks:     []stats.TaskList{{Dir: filepath.Join(a, "tasks")}, {Dir: filepath.Join(b, "tasks")}},
 		Worktrees: []stats.Worktree{{Path: filepath.Join(a, "wt")}, {Path: b}},
 		Waiting:   []stats.Waiting{{Session: "s1"}, {Session: "s2"}},
+		Sessions:  []stats.Session{{ID: "s1"}, {ID: "s2"}},
+		Events:    []events.Event{{Kind: "launched", Batch: "x"}, {Kind: "launched", Batch: "y"}, {Kind: "usage", Session: "s1"}, {Kind: "poll"}},
 	})
+	if len(s.Sessions) != 1 || len(s.Events) != 2 {
+		t.Errorf("the project's workers and sessions: %+v %+v", s.Sessions, s.Events)
+	}
 	if len(s.Batches) != 1 || len(s.Batches[0].Items) != 1 || len(s.Tasks) != 1 || len(s.Worktrees) != 1 || len(s.Waiting) != 1 {
 		t.Errorf("snapshot: %+v", s)
 	}
