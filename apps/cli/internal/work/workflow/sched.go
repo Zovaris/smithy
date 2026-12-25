@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -163,7 +164,9 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 	if every <= 0 {
 		every = 5 * time.Minute
 	}
-	for _, s := range sc.Store.Enabled() {
+	on := sc.Store.Enabled()
+	sc.forget(on)
+	for _, s := range on {
 		switch {
 		case s.GitHub != nil && s.GitHub.Event != EventPRMerged && sc.GitHub != nil:
 			sc.mu.Lock()
@@ -172,9 +175,9 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 			if s.Task != nil && s.Task.Channel != "" { // what happens meanwhile comes in one run
 				gap = max(gap, MinGap)
 			}
-			due := now.Sub(sc.polled[s.Name]) >= gap
+			due := now.Sub(sc.polled[s.key()]) >= gap
 			if due {
-				sc.polled[s.Name] = now
+				sc.polled[s.key()] = now
 			}
 			sc.mu.Unlock()
 			if due {
@@ -184,6 +187,23 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 			sc.watch(ctx, s, now)
 		}
 	}
+}
+
+// key is what a schedule's last look is kept under: another trigger under the same name starts anew.
+func (s Schedule) key() string { return s.Name + "\x00" + s.Trigger() + "\x00" + s.Dir }
+
+// forget drops the last look at every schedule that is not on, so one turned on again starts from what is
+// there then and does not run for what happened while it was off.
+func (sc *Scheduler) forget(on []Schedule) {
+	keep := map[string]bool{}
+	for _, s := range on {
+		keep[s.key()] = true
+	}
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	maps.DeleteFunc(sc.seen, func(k string, _ map[string]bool) bool { return !keep[k] })
+	maps.DeleteFunc(sc.polled, func(k string, _ time.Time) bool { return !keep[k] })
+	maps.DeleteFunc(sc.snaps, func(k string, _ map[string]string) bool { return !keep[k] })
 }
 
 func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
@@ -198,10 +218,10 @@ func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	sc.mu.Lock()
-	seen, primed := sc.seen[s.Name]
+	seen, primed := sc.seen[s.key()]
 	if !primed {
 		seen = map[string]bool{}
-		sc.seen[s.Name] = seen
+		sc.seen[s.key()] = seen
 	}
 	var fresh []Event
 	for _, e := range evs {
@@ -277,8 +297,8 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 	cur := snapshot(s.Watch)
 	sc.mu.Lock()
 	sc.init()
-	prev, primed := sc.snaps[s.Name]
-	sc.snaps[s.Name] = cur
+	prev, primed := sc.snaps[s.key()]
+	sc.snaps[s.key()] = cur
 	sc.mu.Unlock()
 	if !primed {
 		return
@@ -300,7 +320,7 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 	sort.Strings(changed)
 	if !sc.fire(ctx, s, TriggerWatch, map[string]string{"changed": strings.Join(changed, "\n")}, "", now) {
 		sc.mu.Lock()
-		sc.snaps[s.Name] = prev
+		sc.snaps[s.key()] = prev
 		sc.mu.Unlock()
 	}
 }
