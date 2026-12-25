@@ -47,6 +47,47 @@ describe("service worker", () => {
   });
 });
 
+describe("service worker cache", () => {
+  it("drops an old build's files when the page is another build's", async () => {
+    const at = (p: string) => "https://h/" + p;
+    const kept = new Map<string, Response>([
+      [at("assets/old.js"), new Response("")],
+      [at("assets/both.js"), new Response("")],
+    ]);
+    const key = (r: any) => new URL(r.url ?? r, "https://h/").href;
+    const cache = {
+      match: async (r: any) => kept.get(key(r))?.clone(),
+      keys: async () => [...kept.keys()].map((url) => ({ url })),
+      delete: async (r: any) => kept.delete(key(r)),
+      put: async (r: any, x: Response) => void kept.set(key(r), x),
+    };
+    const on: Record<string, Listener> = {};
+    const self = {
+      addEventListener: (t: string, f: Listener) => (on[t] = f),
+      location: { origin: "https://h", href: at("sw.js") },
+    };
+    let page = "assets/old.js assets/both.js";
+    new Function("self", "caches", "fetch", sw)(self, { open: async () => cache }, async () => new Response(page));
+    const visit = async () => {
+      let saved: Promise<unknown> = Promise.resolve(),
+        shown: Promise<unknown> = saved;
+      on.fetch({
+        request: { url: at(""), method: "GET", mode: "navigate" },
+        respondWith: (p: Promise<unknown>) => (shown = p),
+        waitUntil: (p: Promise<unknown>) => (saved = p),
+      });
+      await shown;
+      await saved;
+    };
+    await visit();
+    await visit();
+    expect([...kept.keys()].sort()).toEqual([at(""), at("assets/both.js"), at("assets/old.js")]);
+    page = "assets/new.js assets/both.js";
+    await visit();
+    expect([...kept.keys()].sort()).toEqual([at(""), at("assets/both.js")]);
+  });
+});
+
 describe("manifest and metadata", () => {
   it("makes the web installable", () => {
     const m = JSON.parse(manifest);
