@@ -84,9 +84,60 @@ describe("live socket", () => {
     await Promise.resolve();
     expect(synced).not.toHaveBeenCalled();
     last().reply({ seq: { events: 200 } });
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
     expect(synced).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not say the backlog arrived when the connection is lost in the middle of it", async () => {
+    const synced = vi.fn();
+    const s = connect("ws://x/v1/live", { WS, onSynced: synced });
+    s.on("events", () => {});
+    last().open();
+    last().push({ topic: "events", method: "batch", seq: 200, data: [] });
+    last().close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(synced).not.toHaveBeenCalled();
+  });
+
+  it("keeps one connection when it is told to try again while a ticket is still on its way", async () => {
+    const tickets: ((u: string) => void)[] = [];
+    const s = connect(() => new Promise<string>((ok) => tickets.push(ok)), { WS });
+    s.now();
+    expect(tickets).toHaveLength(2);
+    tickets.forEach((ok) => ok("ws://x/v1/live"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(Fake.all).toHaveLength(1);
+  });
+
+  it("counts what came after a topic's last listener left as not had", () => {
+    const s = connect("ws://x/v1/live", { WS });
+    const off = s.on("job/1", () => {});
+    last().open();
+    off();
+    last().push({ topic: "job/1", seq: 3, epoch: "e1", data: 1 });
+    s.on("job/1", () => {});
+    expect(last().sent.pop()).toMatchObject({ params: { since: { "job/1": 0 } } });
+  });
+
+  it("asks for each topic from the daemon it last heard it from", () => {
+    const s = connect("ws://x/v1/live", { WS });
+    s.on("events", () => {});
+    s.on("jobs", () => {});
+    last().open();
+    last().push({ topic: "events", seq: 7, epoch: "old", data: 1 });
+    last().push({ topic: "jobs", seq: 4, epoch: "old", data: 1 });
+    last().close();
+    vi.advanceTimersByTime(2000);
+    last().open();
+    // The new daemon's events arrive, and the connection drops before what it has for jobs.
+    last().push({ topic: "events", seq: 9, epoch: "new", data: 1 });
+    last().close();
+    vi.advanceTimersByTime(2000);
+    last().open();
+    expect(last().sent.map((m) => m.params)).toEqual([
+      { topics: ["events"], since: { events: 9 }, epoch: "new" },
+      { topics: ["jobs"], since: { jobs: 4 }, epoch: "old" },
+    ]);
   });
 
   it("resolves and rejects typed calls", async () => {

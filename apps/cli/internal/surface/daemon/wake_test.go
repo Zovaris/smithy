@@ -238,3 +238,29 @@ func TestOnlyAConversationWithAPersonIsComeBackTo(t *testing.T) {
 		t.Errorf("a coding session: %v", err)
 	}
 }
+
+// One that is cancelled while GitHub is asked is not come back for.
+func TestACancelledWakeIsNotComeBackFor(t *testing.T) {
+	is, _ := watched(t)
+	sv, c := talkServer(t)
+	got := answering(sv, "I will look at it later.")
+	c.say("1", "", "tell me when it is merged")
+	c.see("t1", "I will look")
+	id := c.session("t1")
+	if _, err := sv.Wake(t.Context(), sv.BusKey(id), api.WakeReq{Action: "set", Note: "Say it is merged", PR: "https://github.com/acme/app/pull/7"}); err != nil {
+		t.Fatal(err)
+	}
+	c.idle(id)
+	is.State = "MERGED"
+	look := lookPull
+	lookPull = func(pr string) (pullNow, error) {
+		if _, err := sv.CancelWake(id, ""); err != nil {
+			t.Error(err)
+		}
+		return look(pr)
+	}
+	sv.WakeDue(time.Now().Add(time.Hour))
+	if s, _ := sv.session(id); s.Status != StatusDone || len(got()) != 1 {
+		t.Fatalf("came back after it was cancelled: %s, %d messages", s.Status, len(got()))
+	}
+}

@@ -151,7 +151,7 @@ func (sv *Server) switchModel(ctx context.Context, l *live) Runner {
 		sv.tellChatLocked(s.ID, "The model was not changed: "+line1(strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "), 300))
 		return nil
 	}
-	if l.stopped {
+	if l.stopped || ctx.Err() != nil { // a message sent since the stop runs on the model it had
 		r.Close()
 		return nil
 	}

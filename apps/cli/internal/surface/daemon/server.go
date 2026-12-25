@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -207,6 +208,12 @@ func (sv *Server) apply(e store.Event) {
 			if _, ok := sv.decisions[d.ID]; !ok {
 				d.Asked = e.Time
 				sv.decisions[d.ID] = &d
+			}
+			// The session goes on counting from here: a question under an id that was answered before looks
+			// answered to every client, and nobody is told of it.
+			if n, ok := strings.CutPrefix(d.ID, "perm:"+e.Session+"/"); ok && sv.sessions[e.Session] != nil {
+				k, _ := strconv.Atoi(n)
+				sv.sessions[e.Session].asks = max(sv.sessions[e.Session].asks, k)
 			}
 		}
 	case KindAnswered:
