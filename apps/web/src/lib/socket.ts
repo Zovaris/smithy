@@ -49,6 +49,7 @@ export function connect(
   const WS = o.WS ?? WebSocket;
   const subs = new Map<string, Set<(m: Push) => void>>();
   const seq: Record<string, number> = {};
+  const from: Record<string, string> = {};
   const wait = new Map<number, Pending>();
   let ws: WebSocket | null = null;
   let id = 0;
@@ -56,6 +57,7 @@ export function connect(
   let fails = 0;
   let closed = false;
   let was = false;
+  let tries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const send = (method: string, params: unknown) =>
@@ -64,13 +66,21 @@ export function connect(
       wait.set(++id, [ok, no]);
       ws.send(JSON.stringify({ id, method, params }));
     });
-  const subscribe = (topics: string[]) =>
-    topics.length &&
-    send("subscribe", {
-      topics,
-      since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])),
-      epoch,
-    }).catch(() => {});
+  // A topic goes on from the daemon it was last heard from: with the new daemon's epoch, one it has not
+  // sent yet (the connection dropped first) would look up to date and keep what the old daemon said.
+  const subscribe = (topics: string[]) => {
+    const by: Record<string, string[]> = {};
+    for (const t of topics) (by[from[t] ?? epoch] ??= []).push(t);
+    return Promise.all(
+      Object.entries(by).map(([epoch, topics]) =>
+        send("subscribe", {
+          topics,
+          since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])),
+          epoch,
+        }).catch(() => {}),
+      ),
+    );
+  };
 
   const retry = (up: boolean) => {
     wait.forEach((p) => p[1](new Error("closed")));
@@ -82,8 +92,17 @@ export function connect(
     const d = Math.min(was ? 2000 : 10000, 500 * 2 ** Math.min(fails, 5));
     timer = setTimeout(open, d / 2 + Math.random() * (d / 2));
   };
-  // url as a function gives a fresh one-use URL (a live ticket) for every open.
-  const open = () => (typeof url == "string" ? start(url) : url().then(start, () => retry(false)));
+  // url as a function gives a fresh one-use URL (a live ticket) for every open. Asking for it can take
+  // long while the daemon is away: an answer that comes after a newer try began is left alone, or two
+  // connections would live side by side.
+  const open = () => {
+    if (typeof url == "string") return start(url);
+    const mine = ++tries;
+    void url().then(
+      (u) => mine === tries && start(u),
+      () => mine === tries && retry(false),
+    );
+  };
   const start = (u: string) => {
     if (closed) return;
     const s = (ws = new WS(u));
@@ -93,7 +112,8 @@ export function connect(
       fails = 0;
       o.onState?.(true);
       // The subscribe reply comes after its backlog batches: from then on everything is live.
-      Promise.resolve(subscribe([...subs.keys()])).then(() => o.onSynced?.());
+      // A connection lost before that has only part of it.
+      void subscribe([...subs.keys()]).then(() => s.readyState === 1 && o.onSynced?.());
     };
     s.onmessage = (e) => {
       const m = JSON.parse(e.data as string) as LiveMsg;
@@ -106,8 +126,12 @@ export function connect(
       }
       if (!m.topic) return;
       if (m.epoch) epoch = m.epoch;
+      // One still on its way when its last listener left was heard by nobody: it is not counted as had.
+      const to = subs.get(m.topic);
+      if (!to) return;
+      from[m.topic] = epoch;
       if (m.seq != null) seq[m.topic] = m.seq;
-      subs.get(m.topic)?.forEach((f) => f(m as Push));
+      to.forEach((f) => f(m as Push));
     };
     s.onclose = () => retry(up);
   };
@@ -120,7 +144,7 @@ export function connect(
       if (!set) {
         subs.set(topic, (set = new Set()));
         if (replay && !(topic in seq)) seq[topic] = 0;
-        if (ws?.readyState === 1) subscribe([topic]);
+        if (ws?.readyState === 1) void subscribe([topic]);
       }
       set.add(f);
       return () => {
@@ -133,7 +157,7 @@ export function connect(
     now() {
       if (closed || (ws && ws.readyState < 2)) return;
       clearTimeout(timer);
-      void open();
+      open();
     },
     close() {
       closed = true;
