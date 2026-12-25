@@ -11,11 +11,11 @@ No answer, or under hush: skip it and list it under **Followups**. Never run it 
 ## Topics
 The user names a topic: that one only. Otherwise warden picks one per round, in this order,
 skipping topics the milestone didn't touch:
-1. contradictions between skills (two rules that can't both hold);
-2. duplicated rules (the same rule in two places; keep the owner, point from the other);
-3. size: each SKILL.md and reference against the repo's limits (`tests/skills.sh` in smithy), in lines and tokens;
+1. contradictions: two rules, docs or behaviours that can't both hold;
+2. duplicates: the same rule or logic in two places (keep the owner, point from the other);
+3. size: files against the repo's own limits;
 4. docs vs code: commands, flags and paths the docs name that the code lacks, and the reverse;
-5. TUI vs CLI gaps: actions one surface offers that the other doesn't.
+5. gaps between surfaces that should offer the same actions (CLI, web, API).
 
 ## Round
 1. Launch one read-only worker on the `cheap` tier (`references/models.md`), kind scout, on the
