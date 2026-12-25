@@ -44,7 +44,7 @@ func restarted(t *testing.T, ids ...string) *Server {
 }
 
 func TestARestartClosesTheQuestionsNobodyWaitsFor(t *testing.T) {
-	sv := restarted(t, "perm:s-1/1", "ask:mcp-1", "guard:1", "workflow:w:1")
+	sv := restarted(t, "perm:s-1/1", "ask:mcp-1", "workflow:w:1")
 	if p := sv.Pending(); len(p) != 0 {
 		t.Fatalf("still open: %+v", p)
 	}

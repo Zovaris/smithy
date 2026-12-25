@@ -296,7 +296,7 @@ func (sv *Server) failOrphans() {
 			continue
 		}
 		kind, _, _ := strings.Cut(id, ":")
-		if l := sv.sessions[d.Session]; kind == "perm" || kind == "workflow" || (kind == "ask" || kind == "guard") && l != nil && l.orphan() {
+		if l := sv.sessions[d.Session]; kind == "perm" || kind == "workflow" || kind == "ask" && l != nil && l.orphan() {
 			if _, err := sv.recordLocked(d, cutAnswer, "smithy"); err == nil {
 				sv.markRoutedLocked(id)
 			}

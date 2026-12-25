@@ -8,4 +8,4 @@
 
 ### Details
 
-- As the daemon starts it answers open `perm:` and `workflow:` questions, and the `ask:` and `guard:` ones of a session whose turn was cut, with "closed: smithy restarted, so nobody waits for this answer", by `smithy`. Before, a `perm:` question without a "deny" option stayed open, also when its wait ran out.
+- As the daemon starts it answers open `perm:` and `workflow:` questions, and the `ask:` ones of a session whose turn was cut, with "closed: smithy restarted, so nobody waits for this answer", by `smithy`. Before, a `perm:` question without a "deny" option stayed open, also when its wait ran out.
