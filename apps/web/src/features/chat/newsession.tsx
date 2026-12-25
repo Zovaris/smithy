@@ -11,9 +11,9 @@ import { botChat, useBots, useBotsNow } from "../../lib/bots";
 import { APP } from "../../lib/channels";
 import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
 import { useTo } from "../../lib/homebg";
-import { sendMessage, startSession, useLive } from "../../lib/live";
+import { loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { setPref } from "../../lib/prefs";
+import { pref, setPref } from "../../lib/prefs";
 import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
 import { ageShort } from "../../lib/sesslist";
@@ -41,18 +41,47 @@ const modelOf = (r: Ready, s: Setup) =>
       ? s.default.agent.split("/").slice(1).join("/")
       : (s.default.model ?? "");
 
-export function NewSession({
+const Welcome = lazy(() => import("../you/welcome"));
+
+/** NewSession is the home, after the first questions when nobody asked them yet. The very first time on a
+ * device it waits for that answer (a moment at most), so that the home does not show and go. */
+export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello">) {
+  const [met] = useState(() => pref("met", "") === "1");
+  const [done, setDone] = useState(false);
+  const [hello, setHello] = useState("");
+  const [late, setLate] = useState(false);
+  const { setup } = p;
+  const asks = !!setup?.welcome && !done;
+  useEffect(() => {
+    if (setup) setPref("met", setup.welcome ? "" : "1");
+  }, [setup]);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  if (asks)
+    return (
+      <Suspense fallback={null}>
+        <Welcome done={(name) => (setHello(name), setDone(true), void loadSetup())} />
+      </Suspense>
+    );
+  return setup || met || late ? <Home {...p} hello={hello} /> : null;
+}
+
+function Home({
   setup,
   recent: all,
   host,
   shimmer,
   onAction,
+  hello,
 }: {
   setup: Setup | null;
   recent: Sess[];
   host: string;
   shimmer?: number;
   onAction: (a: string) => void;
+  hello: string; // the name of somebody who just said it: greeted this once
 }) {
   const live = useLive();
   const project = useProject(host);
@@ -229,7 +258,14 @@ export function NewSession({
       <div class="scroll" data-scroll="h" ref={root}>
         <div class="col home">
           <Hero to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
-          <h1 data-in="1">{to === "code" ? "What are we building?" : `What should ${to} do?`}</h1>
+          <h1 data-in="1">
+            {hello ? `Nice to meet you, ${hello}` : to === "code" ? "What are we building?" : `What should ${to} do?`}
+          </h1>
+          {hello && (
+            <p class="met-you">
+              It applies from your next message. Change it in <a href="#/setup/you">Settings, under You</a>.
+            </p>
+          )}
           <div class="slot home-slot" ref={slot}>
             <Composer
               placeholder={

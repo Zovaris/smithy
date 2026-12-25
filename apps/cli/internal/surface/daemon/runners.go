@@ -63,6 +63,8 @@ type apiRunner struct {
 	side    bool                 // a /btw side question
 	sideMax int                  // the side reply's token limit; 0 is 1024
 	instr   string               // the chat channel's standing instructions
+	listener
+	told told // what msgs were told of the person
 }
 
 // SetInstructions adds a chat channel's standing instructions to the system prompt.
@@ -100,7 +102,7 @@ func (r *apiRunner) moveTo(e roles.Entry) {
 		r.chatErr = err
 		return
 	}
-	r.cli = &cliRunner{exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side, instr: r.instr}
+	r.cli = &cliRunner{listener: r.listener, exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side, instr: r.instr}
 	if r.side {
 		r.cli.readonly, r.cli.effort, r.cli.noTools = true, "low", true
 	}
@@ -159,7 +161,7 @@ func (r *apiRunner) ResetContext(history []Exchange) {
 			msgs = append(msgs, apiloop.Message{Role: apiloop.RoleAssistant, Parts: []apiloop.Part{{Text: x.Text}}})
 		}
 	}
-	r.msgs = msgs
+	r.msgs, r.told = msgs, told{}
 }
 
 func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
@@ -169,6 +171,7 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	return r.role.walk(func() (string, string, error) {
 		return r.attempt(ctx, func() (string, error) {
 			if r.cli != nil {
+				r.cli.listener = r.listener
 				return r.cli.turnOnce(ctx, msg, history, e)
 			}
 			return r.turnOnce(ctx, msg, history, e)
@@ -186,7 +189,8 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 			r.first = history[0].Text
 		}
 	}
-	req := apiloop.Request{Model: r.chat.Model, System: withMemory(r.system(), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
+	who, now := r.before(r.told, len(history))
+	req := apiloop.Request{Model: r.chat.Model, System: withMemory(r.system(), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(who+msg))}
 	s := &apiSink{e: e}
 	tl := r.chat.Tools
 	if r.tasks != nil && tl != nil {
@@ -203,7 +207,7 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
 	if len(res.Messages) > 0 {
-		r.msgs = res.Messages
+		r.msgs, r.told = res.Messages, now
 	}
 	return s.reply.String(), err
 }
@@ -268,6 +272,8 @@ type cliRunner struct {
 	hook                         func() ([]string, func())
 	apps                         func() bool
 	instr                        string // the chat channel's standing instructions
+	listener
+	told told // what the harness session was told of the person
 }
 
 // SetInstructions adds a chat channel's standing instructions to the system prompt.
@@ -531,8 +537,15 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 	r.lastLog = log
 	limit := transcriptCap(r.agent, r.model)
 	body := unseenPrompt(unseen, msg, limit)
+	was := told{}
+	if prev != nil {
+		was = prev.Told
+	}
+	var who string
+	who, r.told = r.before(was, len(history))
+	body = who + body
 	if prev == nil {
-		body = withSystem(r.agent, false, r.instr, cliPrompt(history, msg, limit))
+		body = withSystem(r.agent, false, r.instr, who+cliPrompt(history, msg, limit))
 	}
 	if err := os.WriteFile(prompt, []byte(body), 0o600); err != nil {
 		return "", err

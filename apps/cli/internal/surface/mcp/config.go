@@ -10,6 +10,8 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
+var errPersonal = errors.New("that is about a person: they change it by saying so (the tool person) or in Settings, under You")
+
 // ConfigTools read and change smithy settings with the settings API's rules: config.Apply's
 // validation, no secrets (masked on read, refused on write) and no config.OwnerOnly key, which only
 // this machine's daemon token changes. worker (an autonomous or launched worker) gets no writes.
@@ -36,11 +38,16 @@ func ConfigTools(worker bool) []Tool {
 					if err := config.ValidKey(key); err != nil {
 						return "", err
 					}
+					if config.Personal(key) {
+						return "", errPersonal
+					}
 					return show(key), nil
 				}
 				var b strings.Builder
 				for _, k := range config.Known {
-					b.WriteString(show(k.Key) + "\n")
+					if !config.Personal(k.Key) {
+						b.WriteString(show(k.Key) + "\n")
+					}
 				}
 				return b.String(), nil
 			}},
@@ -61,6 +68,9 @@ func ConfigTools(worker bool) []Tool {
 				unset, err := a.Bool("unset")
 				if err != nil {
 					return "", err
+				}
+				if config.Personal(key) {
+					return "", errPersonal
 				}
 				if config.Secret(key) {
 					return "", fmt.Errorf("%s is a secret: the user stores it with smithy auth", key)

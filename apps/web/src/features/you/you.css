@@ -1,0 +1,217 @@
+/* The first questions (welcome.tsx) and the ways of talking, which Settings has too. */
+.talks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+/* An odd one out, the usual way, goes over the pairs. */
+.talks .ro:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+.talks .ro {
+  background: var(--t-card);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  transition:
+    background-color 0.12s,
+    box-shadow 0.14s;
+}
+.talks .ro:hover {
+  background: color-mix(in srgb, var(--t-text) 4%, var(--t-card));
+}
+.talks .ro[aria-checked="true"] {
+  background: color-mix(in srgb, var(--t-text) 6%, var(--t-card));
+  box-shadow: inset 0 0 0 1.5px var(--t-ember);
+}
+.talks .tx {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.talks b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.talks q {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t-text-2);
+  text-wrap: pretty;
+}
+.wel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.home.met h1 {
+  margin-bottom: 6px;
+}
+.home h1 {
+  overflow-wrap: anywhere;
+}
+.home h1:has(+ .met-you) {
+  margin-bottom: 6px;
+}
+.met-you a {
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.met-you,
+.wel > p {
+  max-width: 60ch;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--t-text-2);
+  margin-bottom: 24px;
+}
+.wel .inp {
+  width: 100%;
+  background: var(--t-card);
+  box-shadow: inset 0 0 0 1px var(--t-line-strong);
+  border-radius: 16px;
+  padding: 13px 16px;
+  font-size: 16px;
+  resize: none;
+}
+.wel .inp.big {
+  max-width: 380px;
+  height: 58px;
+  border-radius: 19px;
+  font-size: 22px;
+  text-align: center;
+}
+.wel .inp.more {
+  margin-top: 8px;
+}
+.wel .inp.what {
+  max-width: 560px;
+}
+.wel .lang {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 0 4px;
+}
+.wel-err {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--t-fail-text);
+}
+.wel-go {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.wel-go .btn {
+  height: 42px;
+  min-width: 108px;
+  border-radius: 13px;
+}
+.wel-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-top: 28px;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--t-text-2);
+}
+/* One mark over the dots, that slides to the step you are on. */
+.wel-dots {
+  position: relative;
+  display: flex;
+  gap: 10px;
+}
+.wel-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--t-line-strong);
+}
+.wel-dots i:last-child {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--t-text);
+  transform: translateX(calc(var(--at) * 16px));
+  transition: transform 0.4s var(--spring);
+}
+@media (max-width: 720px) {
+  .talks {
+    grid-template-columns: 1fr;
+  }
+  .talks .ro {
+    padding: 11px 14px;
+  }
+  .wel > p {
+    margin-bottom: 18px;
+  }
+  /* One bar, that stays in reach while the ways of talking scroll under it. */
+  .wel-go {
+    width: 100%;
+    margin-top: 18px;
+    padding: 6px;
+    border-radius: 19px;
+    background: var(--t-card);
+    box-shadow:
+      inset 0 0 0 1px var(--t-line-strong),
+      var(--shadow);
+    position: sticky;
+    bottom: 12px;
+    z-index: 2;
+  }
+  .wel-go .btn {
+    flex: 1;
+    height: 44px;
+  }
+  /* The painting keeps clear of the words, as it does on a wide window. */
+  .home:is(.met, :has(.met-you)) {
+    position: relative;
+    isolation: isolate;
+  }
+  .home:is(.met, :has(.met-you))::before {
+    content: "";
+    position: absolute;
+    inset: 0 -16px;
+    z-index: -1;
+    background: radial-gradient(ellipse 86% 56% at 50% 50%, var(--t-bg) 60%, transparent);
+    pointer-events: none;
+  }
+  .home:has(.met-you)::before {
+    inset: 90px -16px auto;
+    height: 210px;
+  }
+  .wel-foot {
+    margin-top: 20px;
+    gap: 14px;
+  }
+}
+:root[data-still="1"] .wel-dots i:last-child {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wel-dots i:last-child {
+    transition: none;
+  }
+}
+/* The same cards in Settings, on a card already. */
+.you-talk {
+  padding: 8px 4px;
+}
+.you-talk .ro {
+  background: none;
+}
+.you-when {
+  margin-top: -14px;
+  padding-inline: 4px;
+}

@@ -28,6 +28,14 @@ type Setting struct{ Key, Default, UsedBy, Meaning string }
 
 // Known lists every setting `smithy config list` shows.
 var Known = []Setting{
+	{"you.name", "", "every session and bot", "what to call you"},
+	{"you.language", "", "every session and bot", "the language you are answered in; empty: the one you write in"},
+	{"you.talk", "", "every session and bot", "how you like to be talked to: short (and direct), warm, why (explains the why) or challenge (challenges you); empty: smithy's own way"},
+	{"you.words", "", "every session and bot", "how you like to be talked to, in your own words"},
+	{"you.work", "", "every session and bot", "what you work on"},
+	{"you.accounts", "", "bots", "your accounts in chat apps, a comma list of <app>:<user id>; the only person an app's channels hear is taken for you"},
+	{"you.asked", "false", "smithy web, bots", "true once smithy asked you who you are; it never asks again"},
+	{"people", "", "bots", "what the other people in your chat channels told smithy about themselves, by account"},
 	{"tasks.location", "repo", "smelt plan", "where task lists live: repo, local (~/.smithy/plans) or board"},
 	{"tasks.commit", "ask", "smelt plan", "commit specs and tasks (docs/specs) or keep them out of git (.docs/specs)"},
 	{"git.branch", "{type}/{key}-{slug}", "smelt warden", "branch name template: {type} feat/fix/docs/refactor/test/chore, {key} ticket or task id, {slug} from the title"},
@@ -485,7 +493,7 @@ func Snapshot() func(key string) (string, string, error) {
 // setting it could hand the user's key to another host. The chat channels decide who can drive
 // agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return channelKey(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
 }
 
 // RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands
@@ -672,6 +680,10 @@ func Normalize(key, value string) (string, string, error) {
 			}
 		}
 		return strings.TrimSpace(value), "", nil
+	}
+	if Personal(key) {
+		v, err := normalizePersonal(key, value)
+		return v, "", err
 	}
 	if strings.HasPrefix(key, "roles.") {
 		return normalizeChain(key, value)

@@ -34,6 +34,7 @@ var advGroups = []struct {
 	{"Chat apps", []string{"connect.", "notify."}},
 	{"Board and Linear", []string{"board.", "linear."}},
 	{"Look", []string{"ui.", "chat."}},
+	{"About you", []string{"you.", "people"}},
 }
 
 // advGroup is the topic an Advanced setting is listed under; "Other" for an unknown prefix.

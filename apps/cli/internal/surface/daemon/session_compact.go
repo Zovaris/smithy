@@ -69,7 +69,7 @@ func (sv *Server) CompactSession(id string) error {
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
-			l.runner, l.inbox, l.cancel, l.stopped, l.done = fresh, make(chan string, MaxQueued), cancel, false, make(chan struct{})
+			l.runner, l.inbox, l.cancel, l.stopped, l.done = fresh, make(chan heard, MaxQueued), cancel, false, make(chan struct{})
 			if l.compactWake == nil {
 				l.compactWake = make(chan struct{}, 1)
 			}

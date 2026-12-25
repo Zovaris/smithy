@@ -196,6 +196,7 @@ to do. The person's own text and the bot's answers keep their language.
 
 | Page | What it is for |
 |---|---|
+| First questions | Once, before the first Home: your name, how to talk to you, what you work on. Each can be skipped |
 | Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
 | Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |

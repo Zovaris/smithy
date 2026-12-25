@@ -4,10 +4,12 @@ import "strings"
 
 // Groups are the sections settings show under, in order; the TUI's /config tabs and the web's
 // Settings both read a row's group from the daemon, so the names stay the same in both.
-var Groups = []string{"Appearance", "Agent", "Models", "Safety", "Workflow", "Tend", "Serve", "Notify", "Access", "Advanced"}
+var Groups = []string{"You", "Appearance", "Agent", "Models", "Safety", "Workflow", "Tend", "Serve", "Notify", "Access", "Advanced"}
 
 // groupPrefixes map a key prefix to its group; the longest matching prefix wins.
 var groupPrefixes = map[string]string{
+	"you.":                "You",
+	"people":              "You",
 	"ui.":                 "Appearance",
 	"session.":            "Agent",
 	"sessions.":           "Agent",

@@ -178,3 +178,36 @@ func TestASessionWithNoNamedAgentContinuesToo(t *testing.T) {
 		t.Error("a custom command has no name and no session smithy can continue")
 	}
 }
+
+// The harness keeps its own conversation, so what it was told of the person is kept with it: said once,
+// also after a restart of the daemon, and again to a conversation that starts over.
+func TestAHarnessIsToldOfThePersonOnce(t *testing.T) {
+	t.Parallel()
+	dir, runner, calls := fakeHarness(t)
+	turn := func(msg, note string, h []Exchange) string {
+		t.Helper()
+		r := runner()
+		r.SetPerson(note, "")
+		runTurnOn(t, r, msg, h, &costEmit{})
+		c := calls()
+		return c[len(c)-1]
+	}
+	h := []Exchange{{"user", "one"}, {"agent", "ok"}}
+	if c := turn("one", "NOTE", nil); c != "new\nNOTE\n\none\n" {
+		t.Fatalf("%q", c)
+	}
+	if c := turn("two", "NOTE", h); c != "c-1\ntwo\n" {
+		t.Fatalf("told again: %q", c)
+	}
+	h = append(h, Exchange{"user", "two"}, Exchange{"agent", "ok"})
+	if c := turn("three", "OTHER", h); c != "c-1\nOTHER\n\nthree\n" {
+		t.Fatalf("a change: %q", c)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gone"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h = append(h, Exchange{"user", "three"}, Exchange{"agent", "ok"})
+	if c := turn("four", "OTHER", h); !strings.HasPrefix(c, "new\n") || strings.Count(c, "OTHER") != 1 {
+		t.Fatalf("a conversation that starts over: %q", c)
+	}
+}

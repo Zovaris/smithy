@@ -1074,6 +1074,11 @@ func (b *BusClient) Bot(ctx context.Context, req BotReq) (string, error) {
 	return b.tool(ctx, "bot", req)
 }
 
+// Person is POST /v1/bus/person: what the person of this turn says about themselves.
+func (b *BusClient) Person(ctx context.Context, req PersonReq) (string, error) {
+	return b.tool(ctx, "person", req)
+}
+
 // TaskRun is POST /v1/bus/task: a background task for this session.
 func (b *BusClient) TaskRun(ctx context.Context, req TaskRunReq) (TaskRunView, error) {
 	var v TaskRunView

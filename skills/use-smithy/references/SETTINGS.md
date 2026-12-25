@@ -21,6 +21,7 @@ smithy's MCP tools `config_get` and `config_set` take the same keys and run the 
 (launched workers can't set). `config_set` refuses secrets and every key that decides access,
 spending or what agents may do (`roster`, `session.max`, `auto.merge`, `agent.permissions`,
 `guard.*`…): those are the user's, through the CLI only when they asked for exactly that change.
+Who a person is and how to talk to them (`you.*`, `people`) is saved with the tool `person`, only when they say it.
 
 ## Rules
 

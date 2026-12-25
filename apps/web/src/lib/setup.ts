@@ -33,6 +33,7 @@ export type Setup = {
   descs?: Record<string, string>;
   harnesses: Harness[];
   effort?: EffortRules;
+  welcome?: boolean;
 };
 
 // choice is what PUT /v1/setup/default gets for row r and a typed model; an API agent needs one.

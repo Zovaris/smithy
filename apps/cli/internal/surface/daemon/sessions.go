@@ -104,7 +104,7 @@ type live struct {
 	slot             chan struct{}
 	s                Session
 	runner           Runner
-	inbox            chan string
+	inbox            chan heard
 	cancel           context.CancelFunc
 	done             chan struct{}
 	history          []Exchange
@@ -117,7 +117,10 @@ type live struct {
 	sent             []time.Time
 	goalBase         float64
 	by               string // who wrote the last message it got
-	woke             int    // how many times it came back by itself since a person wrote
+	writer           string // the last person who wrote to it, once met
+	met              bool
+	turn             heard // the message a person wrote for the running turn; empty in any other
+	woke             int   // how many times it came back by itself since a person wrote
 	compaction       compactionRecord
 	compactRequested bool
 	compactWake      chan struct{}
@@ -235,8 +238,11 @@ func (sv *Server) applySession(e store.Event) {
 			l.s.Status, l.s.Detail, l.s.Updated = st.Status, st.Detail, e.Time
 		}
 	case KindSessionMessage:
-		var m struct{ Role, Text string }
+		var m struct{ Role, Text, By string }
 		if l := sv.sessions[e.Session]; l != nil && json.Unmarshal(e.Data, &m) == nil {
+			if m.Role == "user" && m.By != "" && human(m.By) {
+				l.writer, l.met = m.By, true
+			}
 			l.history = append(l.history, Exchange{m.Role, m.Text})
 			l.s.Updated, l.s.Active = e.Time, e.Time
 		}
@@ -538,7 +544,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 	sv.attachRole(r, id, s)
 	instruct(r, instructions, in.bot)
 	ctx, cancel := context.WithCancel(sv.ctx())
-	l := &live{s: s, runner: r, inbox: make(chan string, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
+	l := &live{s: s, runner: r, inbox: make(chan heard, MaxQueued), cancel: cancel, done: make(chan struct{}), compactWake: make(chan struct{}, 1)}
 	sv.mu.Lock()
 	unstart()
 	if _, err := sv.appendLocked(KindSessionStarted, id, s); err != nil {
@@ -671,7 +677,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
 			l.next = nil
-			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan string, MaxQueued), cancel, false, make(chan struct{})
+			l.runner, l.inbox, l.cancel, l.stopped, l.done = r, make(chan heard, MaxQueued), cancel, false, make(chan struct{})
 			if l.compactWake == nil {
 				l.compactWake = make(chan struct{}, 1)
 			}
@@ -695,7 +701,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		_ = sv.setWakesLocked(l, l.s.Wakes, 0)
 	}
 	select {
-	case l.inbox <- msg:
+	case l.inbox <- heard{msg, by}:
 	default:
 		return fmt.Errorf("%w: %d messages already wait for this session", errBusy, MaxQueued)
 	}
@@ -871,7 +877,7 @@ func (sv *Server) ctx() context.Context {
 	return context.Background()
 }
 
-func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runner, done chan struct{}) {
+func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan heard, r Runner, done chan struct{}) {
 	defer close(done)
 	defer func() { r.Close() }()
 	wake := l.compactWake
@@ -904,8 +910,9 @@ func (sv *Server) loop(ctx context.Context, l *live, inbox <-chan string, r Runn
 	}
 }
 
-func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, msg string) {
-	id := l.s.ID
+func (sv *Server) runTurn(ctx context.Context, l *live, r Runner, m heard) {
+	id, msg := l.s.ID, m.text
+	sv.meet(l, r, m)
 	sv.mu.Lock()
 	if ctx.Err() != nil { // stopped before it began, which the stop has said already
 		sv.mu.Unlock()

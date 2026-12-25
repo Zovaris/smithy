@@ -2334,6 +2334,9 @@
   line-height: 1.15;
   margin-right: 10px;
 }
+.disk > span {
+  overflow-wrap: anywhere;
+}
 .disk > div {
   display: flex;
   gap: 2px;

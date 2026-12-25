@@ -18,7 +18,7 @@ import { testLine } from "../../lib/settingsnav";
 import { ChannelDialog, TokenDialog } from "./channelform";
 import { Ask, type Question, say, why } from "./parts";
 
-const Mark = ({ app }: { app: string }) => (
+export const Mark = ({ app }: { app: string }) => (
   <span class="ic">{app === "slack" ? <I n="hash" /> : <Brand n={app} />}</span>
 );
 

@@ -143,6 +143,34 @@ checkout's, so one setting holds for every worktree. You never edit them by hand
 | `git.worktree_auto_remove` | `false` | `true`: the daemon removes a project's worktree once its PR merged, when it is clean, unlocked and no session works in it ([Storage](#storage)). |
 | `watch.events` / `watch.every` / `watch.max` | `checks,merged,closed,conflict,review,comment,push,new,updated` / `30` / `50` | What wakes a waiting agent on `pr:` and list targets (`actions`, `base` and `alerts` always report), seconds between polls, minutes before a heartbeat. |
 
+## You
+
+What smithy knows of the people it talks with. It asks you once, before the first Home; every question
+can be skipped. Change it in Settings > You, in the You tab of `/config`, with `smithy config set you.name <name>`,
+or by saying it in any conversation ("call me Sam", "be shorter"): the agent saves it with its tool `person`.
+
+| Setting | What it is |
+|---|---|
+| `you.name` | What to call you |
+| `you.language` | The language of the answers; empty: the one you write in |
+| `you.talk` | `short`, `warm`, `why` (explains the reason) or `challenge` (says what is wrong with an idea first); empty: smithy's own way |
+| `you.words` | How you like to be talked to, in your own words |
+| `you.work` | What you work on |
+| `you.accounts` | Your accounts in chat apps, as `discord:<user id>`. The only person a channel hears is added by itself |
+| `people` | What the other people of your channels asked for, by account |
+
+- **Who is told.** Every conversation, with any agent: a short note goes in front of your message when it is
+  new, when it changed, when somebody else writes, and again every 40 messages. The system prompt stays the
+  same, so the provider's cache keeps working. A change applies from your next message. Code sessions get
+  it too, and the note says that code, files and commits stay as they are. Children, workers and workflows do not.
+- **Several people in a channel.** Each has their own name and way; nobody is called by yours.
+- **Asking.** A bot that talks with somebody it has no name for asks one time, after answering, and never again.
+- **Your data.** It stays in `~/.smithy/config.json`, readable by your user only. A repo cannot set it, `config_get`,
+  read-only devices and the logs do not show it. It goes to the models you use, as part of your messages. The tool saves only
+  words that the person wrote in that message, so a page or a file cannot leave an instruction there.
+- **Deleting it.** Settings > You > Forget me, "forget what you know about me" in a conversation, or
+  `smithy config unset you`. What was already said stays in its conversations.
+
 ## Chat channels
 
 `connect.channels` lists the chat channels the daemon serves. Add, edit, test and remove them in
