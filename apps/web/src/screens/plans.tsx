@@ -31,9 +31,8 @@ import {
 } from "../lib/plans";
 import { go, href } from "../lib/router";
 import { waits } from "../lib/tasks";
+import { Failed } from "./failed";
 import "./plans.css";
-
-const ADD = 'smithy tasks add "<title>"';
 
 // Plans is every plan smelt keeps in ~/.smithy/plans/<repo>/<plan>, read-only: the list, then a
 // plan's tasks and spec, then one file. The address names what is open, so a plan or a task file
@@ -79,21 +78,14 @@ function useEscUp(up: string) {
   }, [up]);
 }
 
-const Failed = ({ what, err, retry }: { what: string; err: string; retry: () => void }) => (
-  <Empty i="warn" t={`Could not read ${what}`} d={err}>
-    <Btn i="turn" on={retry}>
-      Try again
-    </Btn>
-  </Empty>
-);
+// A task that only waits for another one is not a problem: it is still to do.
+const word = (s: string) => (s === "doing" ? "working" : s === "blocked" ? "waiting" : s === "todo" ? "to do" : s);
 
-const word = (s: string) => (s === "doing" ? "working" : s);
-
-// Steps is one bar a task: done, being worked on, blocked, still to do.
+// Steps is one bar a task: done, being worked on, still to do.
 const Steps = ({ of }: { of: string[] }) => (
   <div class="segs" aria-hidden="true">
     {of.map((s, i) => (
-      <i key={i} class={s === "done" ? "in" : s === "doing" ? "at" : s === "blocked" ? "pl-stop" : ""} />
+      <i key={i} class={s === "done" ? "in" : s === "doing" ? "at" : ""} />
     ))}
   </div>
 );
@@ -110,22 +102,18 @@ function Lead({ p }: { p: PlanInfo }) {
   );
 }
 
-// The list only has the counts of a plan, so its bars go done, working, blocked, then the rest.
+// The list only has the counts of a plan, so its bars go done, working, then the rest.
 const stepsOf = (p: PlanInfo) => {
   const n = (s: string) => p.counts[s] ?? 0;
-  const out = [
-    ...Array(n("done")).fill("done"),
-    ...Array(n("doing")).fill("doing"),
-    ...Array(p.blocked).fill("blocked"),
-  ];
+  const out = [...Array(n("done")).fill("done"), ...Array(n("doing")).fill("doing")];
   return [...out, ...Array(Math.max(0, p.total - out.length)).fill("todo")];
 };
 const countsOf = (p: PlanInfo) => {
   const n = (s: string) => p.counts[s] ?? 0;
   return [
     n("doing") && `${n("doing")} working`,
-    p.blocked && `${p.blocked} blocked`,
-    n("todo") - p.blocked > 0 && `${n("todo") - p.blocked} to do`,
+    n("todo") - p.blocked > 0 && `${n("todo") - p.blocked} ready to start`,
+    p.blocked && `${p.blocked} waiting for another task`,
     n("dropped") && `${n("dropped")} dropped`,
   ]
     .filter(Boolean)
@@ -145,7 +133,7 @@ function ListPage() {
           </span>
         )}
       </div>
-      {err && <Failed what="the plans" err={err} retry={retry} />}
+      {err && <Failed what="the plans" err={err} again={retry} />}
       {!l && !err && <Loading page={false} label="Reading the plans" />}
       {l && !l.plans.length && (
         <Empty
@@ -153,13 +141,13 @@ function ListPage() {
           t="No plans yet"
           d={
             <>
-              smelt writes a plan, a spec and its task files, to <code>{l.home}/&lt;repo&gt;/&lt;plan&gt;</code> when it
-              plans work. You can also add a task in a terminal: <code>{ADD}</code>
+              Ask for something big in a session and tell it to plan first. The plan shows here with its tasks, and you
+              start them one by one. Plans are kept in <code>{l.home}</code>.
             </>
           }
         >
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
-            New session
+            Plan in a session
           </Btn>
         </Empty>
       )}
@@ -176,7 +164,7 @@ function ListPage() {
                   </span>
                 </div>
                 <span class="t3 s13">
-                  {p.counts.done ?? 0} of {p.total}
+                  {p.counts.done ?? 0} of {p.total} done
                 </span>
               </div>
               {p.why && <p class="pl-why">{p.why}</p>}
@@ -216,7 +204,7 @@ function PlanPage({ repo, plan }: { repo: string; plan: string }) {
   if (!p)
     return (
       <Page t={plan} up={PLANS_HREF}>
-        {err ? <Failed what="the plan" err={err} retry={retry} /> : <Loading page={false} label="Reading the plan" />}
+        {err ? <Failed what="the plan" err={err} again={retry} /> : <Loading page={false} label="Reading the plan" />}
       </Page>
     );
   return <PlanBody p={p} repo={repo} plan={plan} />;
@@ -231,7 +219,7 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
       {p.info.why && <p class="why">{p.info.why}</p>}
       <p class="pl-sub">
         {repo}. {done} of {p.tasks.length} done
-        {p.info.blocked ? `, ${p.info.blocked} blocked` : ""}. Changed {ago(p.info.updated)}.
+        {p.info.blocked ? `, ${p.info.blocked} waiting for another task` : ""}. Changed {ago(p.info.updated)}.
       </p>
       <div class="pl-steps">
         <Steps of={p.tasks.map((t) => statusOf(t).label)} />
@@ -279,7 +267,6 @@ function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
                 d={stop || `Task ${t.nn}, ${t.status === "todo" ? "ready to start" : word(s)}`}
                 right={
                   <>
-                    {s === "blocked" && <Badge k="fail">blocked</Badge>}
                     {s === "doing" && <Badge k="ember">working</Badge>}
                     <PR t={t} />
                     {t.status === "todo" && !stop && p.info.project && <Start t={t} project={p.info.project} />}
@@ -312,7 +299,7 @@ function FilePage({ at }: { at: Required<At> }) {
   if (!f || !parts)
     return (
       <Page t={title} up={up}>
-        {err ? <Failed what="the file" err={err} retry={retry} /> : <Loading page={false} label="Reading the file" />}
+        {err ? <Failed what="the file" err={err} again={retry} /> : <Loading page={false} label="Reading the file" />}
       </Page>
     );
   const stop = p && t ? waits(p, t) : "";
@@ -329,9 +316,7 @@ function FilePage({ at }: { at: Required<At> }) {
       )}
       {!parts.fields.length && t && (
         <div class="bar2">
-          <Badge k={t.blocked ? "fail" : t.status === "doing" ? "ember" : t.status === "done" ? "ok" : ""}>
-            {word(statusOf(t).label)}
-          </Badge>
+          <Badge k={t.status === "doing" ? "ember" : t.status === "done" ? "ok" : ""}>{word(statusOf(t).label)}</Badge>
           <PR t={t} />
         </div>
       )}

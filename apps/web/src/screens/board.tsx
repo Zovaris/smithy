@@ -29,7 +29,6 @@ import {
 import "./board.css";
 
 const FolderPicker = lazy(() => import("../components/folderpicker"));
-const ADD = 'smithy tasks add "<title>"';
 
 type Project = { dir: string; name: string };
 
@@ -304,7 +303,7 @@ function Columns({
 // Board is a project's local task files (`smithy tasks`) as columns by status. Moving a card
 // writes the file's Status line through the daemon.
 export default function Board() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[] | null>(null);
   const [all, setAll] = useScope();
   const [project, setProject] = useState(current);
   const [board, setBoard] = useState<TaskBoard | null>(null);
@@ -363,7 +362,8 @@ export default function Board() {
   const cur: TaskList | undefined = board?.lists.find((l) => l.dir === list);
   const lists = [...(board?.lists ?? [])].sort((a, b) => (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0));
   const pickList = (d: string) => (setList(d), save(d));
-  const pname = board && (projects.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop());
+  const pname = board && (projects?.find((p) => p.dir === board.project)?.name ?? board.project.split("/").pop());
+  const none = !!projects && !projects.length;
   const drops = cur?.tasks.filter((t) => t.status === "dropped").length ?? 0;
   return (
     <Page t="Board" tools={reload}>
@@ -412,16 +412,14 @@ export default function Board() {
       {board && !err && !cur && (
         <Empty
           i="board"
-          t={board.project || all ? "No task list here" : "No project yet"}
+          t={none ? "No project yet" : "No tasks yet"}
           d={
-            <>
-              The Board shows the task files <code>smithy tasks</code> reads, in <code>docs/specs/</code>,{" "}
-              <code>.docs/specs/</code> or <code>~/.smithy/plans/</code>. Ask an agent to plan the work, or add the
-              first task in a terminal: <code>{ADD}</code>
-            </>
+            none
+              ? "Add the folder with your code. The tasks of its plans show here."
+              : "Ask for a plan in a session. Its tasks show here: what is being done, what is next and what is done."
           }
         >
-          {board.project || all ? (
+          {!none ? (
             <Btn k="p" i="plus" on={() => go({ name: "new" })}>
               Plan it in a session
             </Btn>

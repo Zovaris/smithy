@@ -36,8 +36,7 @@
 .bo-flow .bo-dropped h3 + article:last-child {
   border-radius: 18px;
 }
-@media (hover: none) {
-  .bo-flow .nx .btn {
-    opacity: 1;
-  }
+/* Start shows without pointing at its task. */
+.bo-flow .nx .btn {
+  opacity: 1;
 }
