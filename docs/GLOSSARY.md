@@ -59,7 +59,7 @@ alt+1 and alt+2 already focus the split panes. `smithy stats` keeps 1–9 and 0 
   usage charts live on Usage.
 - **Roster**: your models, each with one tier (cheap, mid, strong, top) and the roles it may do,
   plus the roles' `spawn` lists and the limits (spawn depth 1-5, default 3; running agents). One
-  list for every harness: Settings → Roster on the web, `smithy roster` and `smithy onboard` in a
+  list for every harness: Settings → Models on the web, `smithy roster` and `smithy onboard` in a
   terminal ([roster.md](roster.md)).
 - **Role**: what a model may do (orchestrate, plan, build, test, review, explore, docs, decide,
   watch, or your own). Not a model selector: `roles.main` is the model chain of new sessions.

@@ -158,7 +158,8 @@ Set them with `/set` or `smithy config set`. Every setting: [settings.md](settin
 ## Web
 
 `smithy web` prints the link to the web UI the daemon serves and `smithy web open` opens it; the
-token rides in the URL fragment. Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
+token rides in the URL fragment. The browser stays signed in until you sign out in Settings > Devices.
+Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
 The web does what the TUI does:
 
 - **New session**: pick a project (added with a folder browser on the daemon's machine), the
@@ -178,7 +179,7 @@ The web does what the TUI does:
   and `/refine`.
 - Agents spawned by agents show as a tree in the Team part of the panel beside the chat, at any
   depth, live; the TUI agents panel (`/agents`) draws the same tree.
-- **Settings → Roster** edits the models (tier, roles, fallbacks), the roles and what each may
+- **Settings → Models** edits the models (tier, roles, fallbacks), the roles and what each may
   spawn, the limits (spawn depth 1-5, default 3; running agents) and the custom providers. Changes
   keep on Save roster ([roster.md](roster.md)).
 

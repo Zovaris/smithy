@@ -580,9 +580,15 @@ func (m chatView) cfgTabBar(w int) string { return m.tabBar(m.cfgTabs(), m.cfgTa
 
 // tabBar is a box's row of tabs, w wide, the open one (cur) on the accent and the rest as muted
 // text a gutter apart, so the tabs stay apart in any palette: /config and Automations share it,
-// like smithy stats' view pills.
+// like smithy stats' view pills. Where they do not fit, the first ones leave until the open one shows.
 func (m chatView) tabBar(tabs []string, cur string, w int) string {
 	t := m.th
+	for at := slices.Index(tabs, cur); at > 0; at-- {
+		if used := 2 + len(tabs[:at])*3 + len(strings.Join(tabs[:at+1], "")) + 2; used <= w {
+			break
+		}
+		tabs = tabs[1:]
+	}
 	parts := []string{" "}
 	for _, g := range tabs {
 		if g == cur {

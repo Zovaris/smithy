@@ -11,7 +11,7 @@ import { ART, homeArtOf, HOME_VIS_EVENT, homeArtValue, keepVis } from "../../lib
 import { HOME_BG, type HomeBg, useFire, useHomeBg } from "../../lib/homebg";
 import { swatches } from "../../lib/palettes";
 import { setPref, usePref } from "../../lib/prefs";
-import { placeOf } from "../../lib/settingsnav";
+import { partsOf } from "../../lib/settingsnav";
 import {
   applyAccent,
   chosen,
@@ -25,7 +25,7 @@ import {
 } from "../../lib/theme";
 import { arts, loadArt } from "../../shell/art";
 import { useMode } from "../../shell/backdrop";
-import { ConfigRow, type Ctx } from "./config";
+import { ConfigBoxes, type Ctx } from "./config";
 import { failed, Pick, say, SRow, why } from "./parts";
 
 const EMBER = ["#FFB56B", "#F2762E", "#C2410C", "#FFD9A8"];
@@ -44,7 +44,6 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
     setTheme(n);
     saveAccent(api, n).then(ctx.saved, (e) => (setTheme(was), applyAccent(was), say("error: " + why(e))));
   };
-  const rows = st.settings.filter((r) => placeOf(r)?.sec === "appearance");
   const reduce = st.settings.find((r) => r.key === "ui.reduce_motion");
   return (
     <>
@@ -99,13 +98,7 @@ export default function Appearance({ st, ctx }: { st: Settings; ctx: Ctx }) {
         {reduce && <Still on={reduce.value === "true"} saved={ctx.saved} />}
       </Box>
       <Glass st={st} />
-      {rows.length > 0 && (
-        <Box t="Details">
-          {rows.map((r) => (
-            <ConfigRow key={r.key} r={r} ctx={ctx} />
-          ))}
-        </Box>
-      )}
+      <ConfigBoxes parts={partsOf("appearance", st.settings)} ctx={ctx} />
     </>
   );
 }

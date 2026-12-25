@@ -182,7 +182,7 @@ function Server({ s, open, toggle, q, d, reload }: SP) {
                 : s.kind === "own"
                   ? "Change it in the settings of the agent that brings it."
                   : s.kind === "api"
-                    ? "What these may do is in Settings, Sessions, Agent permissions."
+                    ? "What these may do is in Settings, Safety."
                     : named(s.agents).replace(/^t/, "T") + " get it."}
             </p>
             {s.kind === "apps" && (

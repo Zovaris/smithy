@@ -1,18 +1,20 @@
 // A config key as a row: its label, one line of help and the control its kind asks for. Every change
 // is saved at once; Reset puts a key back to its default.
 import { useEffect, useState } from "preact/hooks";
-import { Box, Btn, I, Switch } from "../../kit/kit";
+import { Btn, I, Switch } from "../../kit/kit";
 import { setSetting, unsetSetting } from "../../lib/actions";
-import { onOff, type SettingRow } from "../../lib/parity";
+import { onValue, type SettingRow } from "../../lib/parity";
 import {
   advancedShown,
   type Boxed,
+  closed,
   controlFor,
   help,
   plainHelp,
   rowId,
   showAdvanced,
   titleOf,
+  unitOf,
   vocabOf,
 } from "../../lib/settingsnav";
 import { freeOf, word } from "../../lib/settingwords";
@@ -166,6 +168,8 @@ function Voice({ v, set }: { v: string; set: (v: string) => void }) {
   );
 }
 
+const limits = ({ min, max, zero }: SettingRow) => ({ min, max, zero });
+
 // after is what a key changes elsewhere in the app once it is saved.
 const after = (key: string, v: string) => {
   if (key === "tend.daemon" || key === "auto.enabled") void loadServices();
@@ -207,8 +211,8 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
     el = (
       <Switch
         label={title}
-        on={["true", "on"].includes(v || r.default)}
-        set={(on) => void save(onOff(r) ? (on ? "on" : "off") : String(on))}
+        on={(v || r.default) === onValue(r)}
+        set={(on) => void save(on ? onValue(r) : r.kind === "enum" ? "off" : "false")}
       />
     );
   else if (c === "select")
@@ -220,6 +224,7 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
         v={list(v || r.default)}
         options={vocabOf(r.key)}
         word={(x) => word(r.key, x)}
+        keep={!!r.default}
         label={title}
         set={(x) => void save(x.join(","))}
       />
@@ -254,7 +259,8 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
       </a>
     );
   else if (c === "model" && agent()) el = <ModelPick agent={agent()!} value={v} onChange={save} label={title} />;
-  else if (c === "number") el = <Num v={v} placeholder={r.default} set={save} label={title} />;
+  else if (c === "number")
+    el = <Num v={v} placeholder={r.default} set={save} label={title} unit={unitOf(r)} {...limits(r)} />;
   else el = <Txt v={v} placeholder={r.default} set={save} label={title} />;
   return (
     <SRow
@@ -276,20 +282,18 @@ export function ConfigRow({ r, ctx }: { r: SettingRow; ctx: Ctx }) {
 }
 
 // ConfigBoxes is a section's config keys, one Box per part, the rarely changed ones behind one button.
-// open shows them when a search lands on one. extra puts a panel's own rows under a part's keys. fold is
-// what a part says while nothing in it is set, instead of its empty rows.
+// open shows them when a search lands on one. extra puts a panel's own rows under a part's keys. A part
+// with nothing set yet may wait as one line, or not show at all (settingsnav closed).
 export function ConfigBoxes({
   parts,
   ctx,
   open,
   extra = {},
-  fold,
 }: {
   parts: Boxed[];
   ctx: Ctx;
   open?: boolean;
   extra?: Record<string, preact.ComponentChildren>;
-  fold?: string;
 }) {
   const [unfolded, unfold] = useState<string[]>([]);
   const [adv, setAdv] = useState(advancedShown);
@@ -299,24 +303,40 @@ export function ConfigBoxes({
     <>
       {parts.map((p) => {
         const rows = [...p.rows, ...(on ? p.more : [])];
+        if (!rows.length && !extra[p.label]) return null;
+        const shut = closed(p) && !open && !unfolded.includes(p.label);
+        if (shut && !p.fold) return null;
         return (
-          (rows.length > 0 || extra[p.label]) &&
-          (fold && !open && !unfolded.includes(p.label) && !rows.some((r) => r.src !== "default" && r.value) ? (
-            <Box t={p.label} key={p.label}>
-              <SRow t={fold}>
-                <Btn label={"Set up " + p.label} on={() => unfold([...unfolded, p.label])}>
-                  Set up
-                </Btn>
-              </SRow>
-            </Box>
-          ) : (
-            <Box t={p.label} key={p.label}>
-              {rows.map((r) => (
-                <ConfigRow key={r.key} r={r} ctx={ctx} />
-              ))}
-              {extra[p.label]}
-            </Box>
-          ))
+          <section class="box" key={p.label}>
+            <h2>
+              {p.label}
+              {p.about && !shut && (
+                <>
+                  <span class="sp" />
+                  <span class="set-note">{p.about}</span>
+                </>
+              )}
+            </h2>
+            <div>
+              {shut ? (
+                <div class="set2">
+                  <div class="tx">
+                    <span class="d">{p.fold}</span>
+                  </div>
+                  <Btn label={"Set up " + p.label} on={() => unfold([...unfolded, p.label])}>
+                    Set up
+                  </Btn>
+                </div>
+              ) : (
+                <>
+                  {rows.map((r) => (
+                    <ConfigRow key={r.key} r={r} ctx={ctx} />
+                  ))}
+                  {extra[p.label]}
+                </>
+              )}
+            </div>
+          </section>
         );
       })}
       {n > 0 && (

@@ -18,7 +18,7 @@ describe("the words of a setting's values", () => {
   });
   it("names every value the daemon lets a setting take", () => {
     // Drawn as pictures or switches, or numbers.
-    const own = ["ui.theme", "ui.transparency", "ui.home_art", "remote.tailnet", "session.auto_compact_percent"];
+    const own = ["ui.theme", "ui.transparency", "ui.home_art", "remote.tailnet", "auto.sandbox"];
     const go = readFileSync("../cli/internal/data/config/edit.go", "utf8");
     const enums = [.../var enums = [^\n]*\n([\s\S]*?)\n}/.exec(go)![1].matchAll(/"([\w.]+)":\s*\{(.*)\},/g)];
     expect(enums.length).toBeGreaterThan(10);

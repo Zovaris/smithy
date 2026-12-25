@@ -303,7 +303,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - More channels: `connect.channels` lists as many as you want, on several Discord servers and with
   several bots per app too, each with a mode (`notify` or `chat`), a trigger, a project, its
   own users and a prompt. [Format and example](settings.md#chat-channels).
-- `/channels` in the TUI and Settings → Notify on the web add, edit, test and remove channels and
+- `/channels` in the TUI and Settings → Channels on the web add, edit, test and remove channels and
   bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
@@ -319,7 +319,8 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   kind to a connector's kinds.
 - `smithy web [open]` prints (or opens) the link to the web UI the daemon serves: sessions,
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
-  browser.
+  browser. The browser stays signed in after it closes (for that address and port only) until
+  Settings > Devices > Sign out ([ADR 0022](adr/0022-one-device-credential-for-remote-access.md)).
 
 ### A bot in a chat
 

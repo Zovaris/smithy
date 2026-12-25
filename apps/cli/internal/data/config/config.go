@@ -120,7 +120,7 @@ var Known = []Setting{
 	{"auto.merge", "manual", "tend auto", "merge mode for auto batches: manual, auto (all but the default branch), main (a chat's bot also merges its own pull requests there, once their checks pass)"},
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
-	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
+	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed,pr_merged,ci_red", "smithy daemon, smithy auto serve", "comma list of the events that send a message to your chat channels and browsers; report adds the weekly report"},
 	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat, none = no alerts"},
 	{"connect.telegram.chat", "", "smithy daemon", "Telegram chat channel: numeric id of a supergroup with topics; a new message starts a session in its own topic, replies continue it; empty = off"},
 	{"connect.telegram.kinds", "", "smithy daemon", "comma list of kinds the daemon's Telegram connector sends; empty = notify.kinds; notify.telegram.chat must be a supergroup with topics, the bot an admin that can manage topics"},
@@ -495,6 +495,10 @@ func Snapshot() func(key string) (string, string, error) {
 func UserOnly(key string) bool {
 	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
 }
+
+// RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands
+// smithy stack could not detect there.
+func RepoOnly(key string) bool { return strings.HasPrefix(key, "stack.") }
 
 // ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.
 const ChannelsKey = "connect.channels"

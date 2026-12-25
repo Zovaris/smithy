@@ -10,6 +10,9 @@ export type Transport = { fetch: typeof fetch; WebSocket: typeof WebSocket };
 // API_VERSION is the daemon API this build speaks (daemon.APIVersion in Go).
 export const API_VERSION = 1;
 
+// DENIED_EVENT says the daemon answered 401 to this page's token.
+export const DENIED_EVENT = "smithy:denied";
+
 let custom: Partial<Transport> = {};
 
 // transport is the injected fetch and WebSocket, else the page's own, looked up at call time.

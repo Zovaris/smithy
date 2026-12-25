@@ -118,7 +118,7 @@ func TestTabTitleIsShortAndDropsOpenings(t *testing.T) {
 
 func TestConfigBooleansReadOnOff(t *testing.T) {
 	t.Parallel()
-	m := configChat(knownRows()...)
+	m := cfgOnTab(t, configChat(knownRows()...), "Appearance")
 	if out := screen(m); !strings.Contains(out, "Reduce motion") || !strings.Contains(out, "off") || strings.Contains(out, "false") {
 		t.Fatalf("booleans read on/off:\n%s", out)
 	}

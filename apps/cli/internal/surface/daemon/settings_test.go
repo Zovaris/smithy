@@ -13,6 +13,7 @@ import (
 
 	authstore "github.com/Zovaris/smithy/apps/cli/internal/data/auth"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 )
 
 func settingsClient(t *testing.T) (*Server, *Client) {
@@ -266,5 +267,30 @@ func TestSettingsReportThePromptFile(t *testing.T) {
 	}
 	if st.Prompt.Path != PromptStatus().Path || !strings.HasSuffix(st.Prompt.Path, "prompt.md") || st.Prompt.Active {
 		t.Fatalf("prompt state: %+v", st.Prompt)
+	}
+}
+
+// A screen saves for the user, so it lists nothing that only a repo's settings hold, and its numbers
+// say their limits.
+func TestSettingsRowsAreOnesTheUserCanSet(t *testing.T) {
+	settingsClient(t)
+	s, err := loadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range s.Settings {
+		if strings.HasPrefix(r.Key, "stack.") {
+			t.Errorf("%s is listed, and nothing reads it from the user's settings", r.Key)
+		}
+		if r.Key == "session.max" && (r.Min != 20 || r.Max != 100) {
+			t.Errorf("session.max from %d to %d", r.Min, r.Max)
+		}
+		if r.Key == "notify.kinds" {
+			for _, k := range connect.DefaultKinds() {
+				if !slices.Contains(strings.Split(r.Default, ","), k) {
+					t.Errorf("%s is sent by default and the setting does not show it", k)
+				}
+			}
+		}
 	}
 }
