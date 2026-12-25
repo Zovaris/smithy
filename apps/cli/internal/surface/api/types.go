@@ -485,6 +485,9 @@ type SettingRow struct {
 	Kind    string   `json:"kind"`
 	Options []string `json:"options,omitempty"`
 	Group   string   `json:"group"` // the section it shows under, one of config.Groups
+	Min     int      `json:"min,omitempty"`
+	Max     int      `json:"max,omitempty"`  // of a number; 0: no top
+	Zero    bool     `json:"zero,omitempty"` // 0 counts too, below min
 }
 
 // Settings is GET /v1/settings: every setting, the stored API keys and whether serve may launch.

@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Btn, Dialog, I, Pop, Seg, Select } from "../../kit/kit";
 import { notify, notifyError } from "../../lib/notify";
+import { stepNum } from "../../lib/settingsnav";
 
 export const why = (e: unknown) => String((e as Error)?.message ?? e);
 /** say is a save's outcome: nothing when it just worked (the control shows it), else a notice. */
@@ -66,6 +67,7 @@ export function Pick({
   return <Select v={shown || "Not set"} of={of.map((o) => o[1])} set={to} label={label} />;
 }
 
+/** Num is a number with its unit, stepped inside its limits; zero lets 0 stand below min ("no limit"). */
 export function Num({
   v,
   set,
@@ -73,6 +75,8 @@ export function Num({
   placeholder,
   min = 0,
   max,
+  zero,
+  unit,
 }: {
   v: string;
   set: (v: string) => void;
@@ -80,6 +84,8 @@ export function Num({
   placeholder?: string;
   min?: number;
   max?: number;
+  zero?: boolean;
+  unit?: string;
 }) {
   const [draft, setDraft] = useState(v);
   const t = useRef(0);
@@ -93,9 +99,7 @@ export function Num({
   useEffect(() => setDraft(v), [v]);
   useEffect(() => flush, []);
   const step = (d: 1 | -1) => {
-    const n = Number(draft || placeholder || 0);
-    const by = n > 60 || (n === 60 && d > 0) ? 10 : 1;
-    const next = String(Math.max(min, Math.min(max ?? Infinity, n + d * by)));
+    const next = String(stepNum(Number(draft || placeholder) || 0, d, min, max || undefined, zero));
     setDraft(next);
     pending.current = next;
     clearTimeout(t.current);
@@ -111,10 +115,10 @@ export function Num({
         −
       </button>
       <input
-        aria-label={label}
+        aria-label={label + (unit ? ", " + unit : "")}
         inputMode="decimal"
         value={draft}
-        placeholder={placeholder}
+        placeholder={placeholder || "None"}
         onInput={(e) => {
           pending.current = null;
           setDraft(e.currentTarget.value.replace(/[^\d.]/g, ""));
@@ -122,6 +126,7 @@ export function Num({
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
       />
+      {unit && <i aria-hidden="true">{unit}</i>}
       <button type="button" aria-label={"More: " + label} onClick={() => step(1)}>
         +
       </button>
@@ -177,6 +182,7 @@ export function Tags({
   options,
   placeholder,
   word = (x) => x,
+  keep,
 }: {
   v: string[];
   set: (v: string[]) => void;
@@ -184,6 +190,8 @@ export function Tags({
   options?: string[];
   placeholder?: string;
   word?: (x: string) => string;
+  /** The last one stays: an empty list would mean the default again, not none. */
+  keep?: boolean;
 }) {
   const [t, setT] = useState("");
   const [open, setOpen] = useState(false);
@@ -198,13 +206,15 @@ export function Tags({
       {v.map((x) => (
         <span key={x}>
           {word(x)}
-          <button
-            type="button"
-            aria-label={`Remove ${word(x)} from ${label}`}
-            onClick={() => set(v.filter((y) => y !== x))}
-          >
-            <I n="x" z={11} />
-          </button>
+          {!(keep && v.length === 1) && (
+            <button
+              type="button"
+              aria-label={`Remove ${word(x)} from ${label}`}
+              onClick={() => set(v.filter((y) => y !== x))}
+            >
+              <I n="x" z={11} />
+            </button>
+          )}
         </span>
       ))}
       {!options ? (

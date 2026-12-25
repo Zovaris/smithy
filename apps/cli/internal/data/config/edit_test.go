@@ -271,3 +271,31 @@ func TestSkillsOffIsSetAsAList(t *testing.T) {
 		t.Fatalf("%q %v", v, err)
 	}
 }
+
+func TestStackCommandsAreSavedInTheRepoOnly(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	if _, _, _, err := Apply(false, "stack.test", "make test"); err == nil || !strings.Contains(err.Error(), "--repo") {
+		t.Fatalf("saved for the user, where nothing reads it: %v", err)
+	}
+}
+
+func TestSpans(t *testing.T) {
+	for _, c := range []struct {
+		key, value string
+		ok         bool
+	}{
+		{"session.max", "19", false}, {"session.max", "20", true}, {"session.max", "101", false},
+		{"auto.max_per_day", "0", true}, {"auto.max_per_day", "49", false}, {"auto.max_per_day", "200", true},
+		{"usage.interval", "0", false}, {"usage.interval", "5", true}, {"usage.timeout", "121", false}, {"usage.timeout", "many", false},
+		{"warden.max", "0", false}, {"session.goal_max_turns", "0", true}, {"session.goal_max_turns", "-1", false},
+	} {
+		if _, err := typed(c.key, c.value); (err == nil) != c.ok {
+			t.Errorf("%s=%s: %v", c.key, c.value, err)
+		}
+	}
+	for k := range spans {
+		if !numbers[k] {
+			t.Errorf("%s has limits but is not a number", k)
+		}
+	}
+}

@@ -4,7 +4,7 @@ import "strings"
 
 // Groups are the sections settings show under, in order; the TUI's /config tabs and the web's
 // Settings both read a row's group from the daemon, so the names stay the same in both.
-var Groups = []string{"Appearance", "Agent", "Models", "Workflow", "Tend", "Serve", "Notify", "Servers", "Advanced"}
+var Groups = []string{"Appearance", "Agent", "Models", "Safety", "Workflow", "Tend", "Serve", "Notify", "Access", "Advanced"}
 
 // groupPrefixes map a key prefix to its group; the longest matching prefix wins.
 var groupPrefixes = map[string]string{
@@ -14,11 +14,12 @@ var groupPrefixes = map[string]string{
 	"agent.":              "Agent",
 	"ask.":                "Agent",
 	"shell.":              "Agent",
-	"files.":              "Agent",
 	"kit.":                "Agent",
 	"context.":            "Agent",
-	"guard.":              "Advanced",
-	"kit.mcp":             "Servers",
+	"agent.permissions":   "Safety",
+	"files.":              "Safety",
+	"guard.":              "Safety",
+	"auto.sandbox":        "Safety",
 	"session.model":       "Models",
 	"btw.":                "Models",
 	"roles.":              "Models",
@@ -41,6 +42,11 @@ var groupPrefixes = map[string]string{
 	"notify.":             "Notify",
 	"connect.":            "Notify",
 	"daemon.":             "Advanced",
+	"daemon.allow":        "Access",
+	"daemon.listen":       "Access",
+	"daemon.origins":      "Access",
+	"daemon.trusted_":     "Access",
+	"remote.":             "Access",
 	"webhooks.":           "Advanced",
 }
 

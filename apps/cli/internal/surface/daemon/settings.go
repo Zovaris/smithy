@@ -26,6 +26,9 @@ func loadSettings() (Settings, error) {
 	out := Settings{Settings: []SettingRow{}, Keys: []KeyRow{}, Prompt: PromptStatus()}
 	eff := config.Snapshot()
 	for _, k := range config.Known {
+		if config.RepoOnly(k.Key) {
+			continue // a screen saves for the user, where nothing would read it
+		}
 		v, src, err := eff(k.Key)
 		if err != nil {
 			v, src = "", "unset"
@@ -36,6 +39,8 @@ func loadSettings() (Settings, error) {
 		}
 		r.Kind, r.Options = config.KindOf(k.Key)
 		r.Group = config.GroupOf(k.Key)
+		span := config.SpanOf(k.Key)
+		r.Min, r.Max, r.Zero = span.Min, span.Max, span.Zero
 		out.Settings = append(out.Settings, r)
 	}
 	lines, err := authstore.List()

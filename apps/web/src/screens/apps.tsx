@@ -24,9 +24,9 @@ const SETUPS = "https://dashboard.composio.dev/~/project/auth-configs";
 const NATIVE: [string, string][] = [
   ["GitHub", "#/settings/doctor"],
   ["Linear", "#/settings/keys"],
-  ["Discord", "#/settings/notify"],
-  ["Slack", "#/settings/notify"],
-  ["Telegram", "#/settings/notify"],
+  ["Discord", "#/settings/channels"],
+  ["Slack", "#/settings/channels"],
+  ["Telegram", "#/settings/channels"],
 ];
 const TINT: Record<string, string> = {
   gmail: "#EA4335",

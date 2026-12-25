@@ -54,12 +54,16 @@ export type SettingRow = {
   options?: string[];
   secret?: boolean;
   group?: string;
+  min?: number;
+  max?: number;
+  zero?: boolean;
 };
 export type Control = "toggle" | "select" | "number" | "list" | "text" | "secret";
 
-// onOff is an enum that is a switch in words (remote.tailnet: on or off).
-export const onOff = (r: SettingRow) =>
-  r.kind === "enum" && r.options?.length === 2 && r.options.includes("on") && r.options.includes("off");
+// onValue is what turns a switch on: "true", or the other word of an enum that is one (remote.tailnet:
+// on or off, auto.sandbox: native or off).
+export const onOff = (r: SettingRow) => r.kind === "enum" && r.options?.length === 2 && r.options.includes("off");
+export const onValue = (r: SettingRow) => (onOff(r) ? r.options!.find((o) => o !== "off")! : "true");
 
 export function controlOf(r: SettingRow): Control {
   if (r.secret) return "secret";

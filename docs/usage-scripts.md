@@ -59,7 +59,7 @@ as `usage script <name>: …`.
 ## The provider's key
 
 A script does not need to hold a key. smithy binds each script to **one** provider of
-Settings > API keys and passes that provider's stored key in the script's environment:
+Settings > Keys and passes that provider's stored key in the script's environment:
 
 | Variable | Value |
 | --- | --- |

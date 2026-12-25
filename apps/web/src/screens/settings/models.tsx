@@ -100,7 +100,7 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
       <>
         <section class="box" id="set-roster">
           <h2>
-            In order of preference
+            Models smithy may pick
             <span class="sp" />
             <Btn s i="plus" on={() => setDlg({ kind: "add-model" })}>
               Add a model
@@ -147,12 +147,17 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
               />
             ))}
             {!r.models.length && (
-              <p class="set-none">No models yet: every run uses the model of its session until you add one.</p>
+              <p class="set-none">
+                None yet, so every run uses the model of its session. Add yours and smithy gives easy work to a cheaper
+                one, and goes on with another when one reaches its limit.
+              </p>
             )}
-            <p class="set-note set-pad">
-              Work goes to the first model with the role and at least the level it needs, cheapest level first, then
-              this order. At a quota, limit or sign-in error smithy goes down the model's fallbacks.
-            </p>
+            {!!r.models.length && (
+              <p class="set-note set-pad">
+                Work goes to the first model with the role and at least the level it needs, cheapest level first, then
+                this order. At a quota, limit or sign-in error smithy goes down the model's fallbacks.
+              </p>
+            )}
           </div>
         </section>
         <section class="box" id="set-roles">
@@ -316,11 +321,14 @@ export default function Models({ st, ctx, open }: { st: Settings; ctx: Ctx; open
       </>
     );
   };
+  // What most people change comes first; the roster and the rest below it.
+  const [first, ...rest] = partsOf("models", st.settings);
   return (
     <>
+      {first && <ConfigBoxes parts={[first]} ctx={ctx} open={open} />}
       {roster()}
-      <ConfigBoxes parts={partsOf("models", st.settings)} ctx={ctx} open={open} />
       <Providers st={st} saved={ctx.saved} />
+      <ConfigBoxes parts={rest} ctx={ctx} open={open} />
     </>
   );
 }

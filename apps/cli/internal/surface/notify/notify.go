@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -45,6 +46,10 @@ it sends; connect.telegram.users (Telegram user ids) is who it hears, and unset 
 
 // Kinds are every notification kind, in the default notify.kinds order.
 var Kinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited", "spec_written", "spec_failed"}
+
+// DaemonKinds are the kinds only the daemon's channels send besides Kinds: smithy auto serve on its own
+// skips them. report, the weekly one, is off until it is chosen.
+var DaemonKinds = []string{"pr_merged", "ci_red", "report"}
 
 var label = map[string]string{"pr_ready": "PR ready", "blocked": "blocked", "stuck": "stuck", "decision": "decision pending",
 	"orchestrator_failed": "orchestrator failed", "serve_down": "serve stopped", "cap_reached": "daily cap reached",
@@ -656,7 +661,7 @@ func Status() []string {
 	out = append(out, "kinds  "+text.Clean(config.Get("notify.kinds", strings.Join(Kinds, ","))))
 	var unknown []string
 	for k := range enabled() {
-		if _, ok := label[k]; !ok && k != "" {
+		if _, ok := label[k]; !ok && k != "" && !slices.Contains(DaemonKinds, k) {
 			unknown = append(unknown, text.Clean(k))
 		}
 	}

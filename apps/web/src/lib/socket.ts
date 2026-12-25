@@ -2,7 +2,7 @@
 // method table, topics with resume (the last seq and epoch per topic) and reconnect with jittered
 // backoff. onDown runs after `tries` opens in a row fail, so the caller can say it is unreachable.
 import type { LiveMsg, Methods } from "./api.gen";
-import { transport, type Target } from "./transport";
+import { DENIED_EVENT, transport, type Target } from "./transport";
 
 export type Push = LiveMsg & { topic: string };
 type Pending = [(r: unknown) => void, (e: Error) => void];
@@ -27,6 +27,7 @@ export async function ticketURL(t: Target, path: string): Promise<string> {
       headers: { Authorization: `Bearer ${t.token}`, "Content-Type": "application/json" },
       body: "{}",
     });
+    if (r.status === 401) dispatchEvent(new Event(DENIED_EVENT));
     if (!r.ok) throw new Error(`live ticket: ${r.status}`);
     u.searchParams.set("ticket", ((await r.json()) as { ticket: string }).ticket);
   }
