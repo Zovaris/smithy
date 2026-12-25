@@ -71,6 +71,7 @@ type pullNow struct {
 	Conflict bool   `json:"conflict,omitempty"`
 	Comments int    `json:"comments,omitempty"`
 	Reviews  int    `json:"reviews,omitempty"`
+	Unseen   string `json:"unseen,omitempty"` // what the GitHub token could not read of the checks
 }
 
 // lookPull reads a pull request on GitHub, replaced in tests.
@@ -82,11 +83,12 @@ var lookPull = func(pr string) (pullNow, error) {
 		Rollup    []gitx.Rollup     `json:"statusCheckRollup"`
 		Comments  []json.RawMessage `json:"comments"`
 		Reviews   []json.RawMessage `json:"reviews"`
+		Unseen    string            `json:"checksUnseen"`
 	}
 	if err := ghx.PRView(pr, &v); err != nil {
 		return pullNow{}, err
 	}
-	return pullNow{State: v.State, Head: v.Head, Checks: gitx.Evaluate(v.Rollup, nil).State, Conflict: v.Mergeable == "CONFLICTING", Comments: len(v.Comments), Reviews: len(v.Reviews)}, nil
+	return pullNow{State: v.State, Head: v.Head, Checks: gitx.Evaluate(v.Rollup, nil).State, Conflict: v.Mergeable == "CONFLICTING", Comments: len(v.Comments), Reviews: len(v.Reviews), Unseen: v.Unseen}, nil
 }
 
 // pullNews says what happened between two looks at a pull request, nil when nothing worth coming back for.
@@ -102,7 +104,11 @@ func pullNews(was, is pullNow) []string {
 	if is.Checks != was.Checks || is.Head != was.Head {
 		switch is.Checks {
 		case "green":
-			out = append(out, "its checks passed")
+			said := "its checks passed"
+			if is.Unseen != "" {
+				said += " (" + is.Unseen + ")"
+			}
+			out = append(out, said)
 		case "red":
 			out = append(out, "its checks failed")
 		}

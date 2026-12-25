@@ -47,6 +47,7 @@ type PRInfo struct {
 	Head        string     `json:"head"`
 	MergeCommit string     `json:"merge_commit,omitempty"`
 	Checks      []PRCheck  `json:"checks"`
+	Unseen      string     `json:"unseen,omitempty"` // what the GitHub token could not read of the checks
 	Threads     []PRThread `json:"threads"`
 }
 

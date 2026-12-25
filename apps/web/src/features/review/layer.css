@@ -52,6 +52,10 @@
   overflow: auto;
   scrollbar-width: thin;
 }
+.ly-unseen {
+  margin: 4px 8px 8px;
+  font-size: 12px;
+}
 .ly-row {
   display: flex;
   align-items: center;

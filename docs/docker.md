@@ -188,7 +188,9 @@ instructions from someone else. So:
 
 - Make `GH_TOKEN` a fine-grained token for the repos in `/work` only (Contents and Pull requests: read
   and write; Actions and Commit statuses: read), not your own login. Without the last two smithy cannot see
-  whether the checks passed, so it asks you before each merge, in auto mode too.
+  whether the checks passed, so it asks you before each merge, in auto mode too. GitHub offers these tokens
+  no permission for check runs: smithy goes by the jobs of GitHub Actions, the commit statuses and whether
+  GitHub calls the pull request clean, and says so when that leaves out the checks of other apps.
 - Protect the default branch on GitHub with required checks. smithy does not merge a pull request with
   red checks, but an agent with the token could.
 - Use a Linear key and a chat bot that reach only the team and the channels smithy needs.

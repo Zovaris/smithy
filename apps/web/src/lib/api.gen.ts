@@ -440,6 +440,7 @@ export type PRInfo = {
   head: string;
   merge_commit?: string;
   checks: PRCheck[];
+  unseen?: string;
   threads: PRThread[];
 };
 

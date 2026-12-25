@@ -98,6 +98,7 @@ func fingerprint(rollup []check) string {
 type checks struct {
 	state, why string
 	failed     []string
+	unseen     string // what the GitHub token could not read
 }
 
 // summarize sums a rollup; it waits for every check to finish before calling it red. Empty is
@@ -176,6 +177,7 @@ func (w *prWatcher) read() (*prState, error) {
 		HeadRefName       string
 		BaseRefName       string
 		StatusCheckRollup []check
+		ChecksUnseen      string
 		Comments          []json.RawMessage
 		Reviews           []json.RawMessage
 	}
@@ -185,8 +187,13 @@ func (w *prWatcher) read() (*prState, error) {
 	if !w.reqRead {
 		w.required, w.reqRead = gitx.Required(repoOf(p.URL), p.BaseRefName), true
 	}
+	sum := summarize(p.StatusCheckRollup, w.required...)
+	sum.unseen = p.ChecksUnseen
+	if sum.state == "none" && sum.unseen != "" {
+		sum.why = sum.unseen
+	}
 	return &prState{url: p.URL, num: p.Number, state: p.State, mergeable: p.Mergeable, review: p.ReviewDecision, head: p.HeadRefOid,
-		comments: len(p.Comments), reviews: len(p.Reviews), checks: summarize(p.StatusCheckRollup, w.required...), fp: fingerprint(p.StatusCheckRollup),
+		comments: len(p.Comments), reviews: len(p.Reviews), checks: sum, fp: fingerprint(p.StatusCheckRollup),
 		branch: p.HeadRefName, base: p.BaseRefName}, nil
 }
 
@@ -197,6 +204,9 @@ func checksLine(s *prState) string {
 	}
 	if s.mergeable == "CONFLICTING" && s.checks.state == "green" {
 		return conflictLine(s)
+	}
+	if s.checks.state == "green" && s.checks.unseen != "" {
+		fmt.Fprintf(os.Stderr, "pr %d: %s\n", s.num, s.checks.unseen)
 	}
 	return fmt.Sprintf("pr %d checks=%s%s %s", s.num, s.checks.state, f, s.url)
 }

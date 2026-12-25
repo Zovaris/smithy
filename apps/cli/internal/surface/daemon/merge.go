@@ -85,7 +85,7 @@ var (
 	pullView  = func(pr string) (v mergeable, err error) { return v, ghx.PRView(pr, &v) }
 	pullBlock = gitx.MergeBlockUnchecked
 	pullMerge = func(pr, head string) error { return ghx.PRMergeAt(pr, "merge", head) }
-	pullRuns  = func(pr, head string) (gitx.CI, error) { return gitx.HeadCI(gitx.PRRepo(pr), head) }
+	pullRuns  = gitx.HeadCI
 )
 
 // checked is what is known of the checks of a pull request that nothing blocks.
@@ -95,6 +95,7 @@ const (
 	checksPassed checked = iota
 	noChecks             // the project has none
 	checksUnread         // the GitHub token may not read them
+	checksPartly         // it may read some, which passed
 )
 
 // blocked says why pull request pr at commit head must not be merged now, "" when it may. A failed or
@@ -115,6 +116,8 @@ func blocked(pr, head, dir string) (why string, seen checked) {
 		return "checks red: " + strings.Join(ci.Failed, ","), checksPassed
 	case ci.State == "pending":
 		return "pending: " + ci.Why, checksPassed
+	case ci.Unseen != "":
+		return "", checksPartly
 	case none && !ci.Green():
 		return "", noChecks
 	}
@@ -145,7 +148,7 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 	if why != "" {
 		return "Not merged: " + text.Clean(why) + ". " + map[bool]string{true: "Wait for its checks, or come back with the tool wake and this pull request when they take long, then call merge again.", false: "Fix that first."}[strings.HasPrefix(why, "pending")], nil
 	}
-	if !mergesItself(s.Bot) || seen == checksUnread {
+	if !mergesItself(s.Bot) || seen == checksUnread || seen == checksPartly {
 		b := make([]byte, 6)
 		_, _ = rand.Read(b)
 		ask := "Merge " + line1(v.Title, 120) + "?\n" + q.PR + "\n"
@@ -156,6 +159,9 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 		case checksUnread:
 			ask += "I could not read its checks: look at them on GitHub first. "
 			said += " smithy could not read the checks of this pull request: its GitHub token needs read access to Actions and Commit statuses. Tell them."
+		case checksPartly:
+			ask += "Nothing failed in GitHub Actions and the commit statuses. I could not see the checks of other apps: look at them on GitHub first. "
+			said += " Tell them that " + ghx.UnseenOthers + "."
 		default:
 			ask += "Its checks passed. "
 		}
