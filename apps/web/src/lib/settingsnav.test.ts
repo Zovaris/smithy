@@ -1,5 +1,8 @@
+// @ts-expect-error the page has no Node types
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  closed,
   controlFor,
   groupOf,
   plainHelp,
@@ -11,7 +14,9 @@ import {
   search,
   SECTIONS,
   sectionOf,
+  stepNum,
   titleOf,
+  unitOf,
 } from "./settingsnav";
 import type { SettingRow } from "./parity";
 
@@ -48,6 +53,12 @@ describe("settings labels and filter", () => {
     expect(titleOf(row("agent.effort", { label: "Effort" }))).toBe("Effort");
     expect(titleOf(row("x.y"))).toBe("x.y");
   });
+  it("takes the unit out of the label, to stand beside the number", () => {
+    const r = row("ask.timeout", { label: "Wait for your answer (min)" });
+    expect([titleOf(r), unitOf(r)]).toEqual(["Wait for your answer", "min"]);
+    const s = row("btw.model", { label: "Model for side questions (/btw)" });
+    expect([titleOf(s), unitOf(s)]).toEqual(["Model for side questions (/btw)", ""]);
+  });
 });
 
 const row = (key: string, more: Partial<SettingRow> = {}): SettingRow => ({
@@ -80,6 +91,8 @@ describe("settings sections", () => {
       ["harnesses", "kit"],
       ["agent", "sessions"],
       ["notify", "channels"],
+      ["prompt", "sessions"],
+      ["guard", "safety"],
     ]) {
       expect(sectionOf("#/settings/" + from)).toBe(to);
       expect(SECTIONS.some((x) => x.id === to)).toBe(true);
@@ -97,22 +110,39 @@ describe("page parts", () => {
     expect(parts.map((p) => [p.label, p.rows.map((r) => r.key), p.more.map((r) => r.key)])).toEqual([
       ["Task lists", ["tasks.location"], []],
       ["Batches", ["warden.max"], []],
-      ["Linear", ["linear.team"], ["linear.key_env"]],
-      ["This repo", [], ["git.branch", "ci.none"]],
+      ["Linear", ["linear.team", "linear.key_env"], []],
+      ["Git", [], ["git.branch", "ci.none"]],
     ]);
   });
-  it("shows the opt-in statuses and the spec step's settings together", () => {
-    const keys = ["auto.statuses", "auto.spec_statuses", "auto.spec_review_status", "auto.every"];
-    const parts = partsOf("serve", keys.map(row));
-    expect(parts.find((p) => p.label === "Where work comes from")?.rows.map((r) => r.key)).toEqual(keys);
+  it("keeps the spec step's settings together, in one line until they are used", () => {
+    const keys = ["auto.spec_statuses", "auto.spec_review_status"];
+    const spec = (rs: SettingRow[]) => partsOf("serve", rs).find((p) => p.label === "A spec first")!;
+    expect(spec(keys.map(row)).rows.map((r) => r.key)).toEqual(keys);
+    expect(closed(spec(keys.map(row)))).toBe(true);
+    expect(closed(spec([{ ...row(keys[0]), value: "Accepted", src: "user" }]))).toBe(false);
     expect(controlFor({ ...row("auto.statuses"), kind: "list" })).toBe("list");
     expect(plainHelp("auto.statuses")).toContain("without the label");
     expect(plainHelp("auto.spec_statuses")).toContain("instead of building it");
     expect(plainHelp("auto.spec_review_status")).toContain("once its spec is written");
   });
+  it("shows the old channel settings only to who has one", () => {
+    const [p] = partsOf("channels", [row("connect.slack.channel")]);
+    expect([p.old, closed(p)]).toEqual([true, true]);
+    expect(closed(partsOf("channels", [{ ...row("connect.slack.channel"), value: "C1", src: "user" }])[0])).toBe(false);
+  });
+  it("hides what does nothing until another setting has a value", () => {
+    const keys = (mode: string) =>
+      partsOf("advanced", [
+        { ...row("daemon.mode"), default: "linger", value: mode },
+        { ...row("daemon.linger"), value: "5m" },
+      ]).flatMap((p) => p.rows.map((x) => x.key));
+    expect(keys("linger")).toEqual(["daemon.mode", "daemon.linger"]);
+    expect(keys("")).toEqual(["daemon.mode", "daemon.linger"]);
+    expect(keys("persistent")).toEqual(["daemon.mode"]);
+  });
   it("hides the tailnet node's settings while it is off", () => {
     const r = (key: string, value = "", src = "default"): SettingRow => ({ ...row(key), value, src });
-    const keys = (rs: SettingRow[]) => partsOf("advanced", rs).flatMap((p) => p.rows.map((x) => x.key));
+    const keys = (rs: SettingRow[]) => partsOf("devices", rs).flatMap((p) => p.rows.map((x) => x.key));
     expect(keys([r("remote.tailnet", "off"), r("remote.tailnet_name")])).toEqual(["remote.tailnet"]);
     expect(keys([r("remote.tailnet", "on", "user"), r("remote.tailnet_name")])).toEqual([
       "remote.tailnet",
@@ -134,9 +164,14 @@ describe("settings search", () => {
   it("finds panels and keys, and says when a key is an advanced one", () => {
     expect(search("forge", []).map((x) => x.sec)).toEqual(["appearance"]);
     expect(search("also block", [r])).toEqual([
-      expect.objectContaining({ sec: "advanced", id: "s-guard-block", more: true }),
+      expect.objectContaining({ sec: "safety", id: "s-guard-block", more: true }),
     ]);
     expect(search("  ", [r])).toEqual([]);
+  });
+  it("opens the box a found key waits in", () => {
+    const team = { ...r, key: "linear.team", label: "Linear teams" };
+    expect(search("linear teams", [team])).toEqual([expect.objectContaining({ sec: "workflow", more: true })]);
+    expect(search("linear teams", [{ ...team, value: "ENG", src: "user" }])[0].more).toBe(false);
   });
   it("finds the sounds where they are set, once", () => {
     const sounds = { ...r, key: "ui.sounds", label: "Sounds", group: "Appearance" };
@@ -188,8 +223,20 @@ describe("plain help", () => {
       expect(t, k).not.toMatch(/comma|default|\bnotify\.|\bconnect\.|supergroup/i);
     }
   });
-  it("leaves other keys alone", () => {
-    expect(plainHelp("ui.splash")).toBeUndefined();
+  it("leaves a key it does not know to the daemon's text", () => {
+    expect(plainHelp("warden.new")).toBeUndefined();
+  });
+  it("covers every setting smithy has: a place of its own and one plain sentence", () => {
+    const go: string = readFileSync("../cli/internal/data/config/config.go", "utf8");
+    const keys = [...go.matchAll(/^\t\{"([\w.]+)", "/gm)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(130);
+    for (const k of keys) {
+      const at = placeOf(row(k));
+      // A repo's own commands are not the user's to set here (config.RepoOnly).
+      if (!at || k.startsWith("stack.")) continue;
+      expect(at.part, k + " has no box").not.toBe("More");
+      expect(plainHelp(k), k + " has no plain help").toBeTruthy();
+    }
   });
 });
 
@@ -215,5 +262,20 @@ describe("last settings section", () => {
     const s = mem("appearance");
     expect(openSection("#/setup/tend", s)).toBe("tend");
     expect(s.m.get("smithy.settings.section")).toBe("tend");
+  });
+});
+
+describe("one press of + or -", () => {
+  it("stays inside the limits", () => {
+    expect(stepNum(20, -1, 20, 100)).toBe(20);
+    expect(stepNum(90, 1, 20, 100)).toBe(100);
+    expect(stepNum(100, 1, 20, 100)).toBe(100);
+    expect(stepNum(5, 1)).toBe(6);
+    expect(stepNum(0, -1)).toBe(0);
+  });
+  it("jumps between no limit and the lowest one", () => {
+    expect(stepNum(50, -1, 50, 200, true)).toBe(0);
+    expect(stepNum(0, 1, 50, 200, true)).toBe(50);
+    expect(stepNum(60, 1, 50, 200, true)).toBe(70);
   });
 });

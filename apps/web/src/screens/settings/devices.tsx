@@ -1,9 +1,13 @@
-// Devices paired with this machine's daemon: pair one with a join string and a QR code, or revoke it.
+// This browser's session, and the devices paired with this machine's daemon: pair one with a join string and a QR code, or revoke it.
 import { useEffect, useState } from "preact/hooks";
 import { Box, Btn, Empty, I, Row, Seg } from "../../kit/kit";
 import { currentServer } from "../../lib/auth";
 import { type Device, lastSeen, listDevices, type Pairing, pairDevice, qrPath, revokeDevice } from "../../lib/servers";
-import { Ask, copy, type Question, say, why } from "./parts";
+import type { Settings } from "../../lib/actions";
+import { partsOf } from "../../lib/settingsnav";
+import { ConfigBoxes, type Ctx } from "./config";
+import { signedBy, signOut } from "../../lib/signout";
+import { Ask, copy, type Question, say, SRow, why } from "./parts";
 
 const ACCESS = ["Full access", "Read only"];
 
@@ -67,7 +71,33 @@ function Pair({ onPaired }: { onPaired: () => void }) {
   );
 }
 
-export default function Devices() {
+// This browser's own session: how it was let in, and the way out.
+function Here() {
+  const by = signedBy(window as Parameters<typeof signedBy>[0]);
+  const [busy, setBusy] = useState(false);
+  if (by === "app") return null;
+  return (
+    <Box t="This browser">
+      <SRow
+        id="set-signout"
+        t={by === "token" ? "Signed in" : "Signed in with Tailscale"}
+        d={
+          by === "token"
+            ? "It stays signed in after you close it. Sign out on a computer that is not yours."
+            : "Your Tailscale login lets you in, so there is nothing to sign out of here."
+        }
+      >
+        {by === "token" && (
+          <Btn i="signout" load={busy} on={() => (setBusy(true), void signOut())}>
+            Sign out
+          </Btn>
+        )}
+      </SRow>
+    </Box>
+  );
+}
+
+export default function Devices({ st, ctx, open }: { st: Settings | null; ctx: Ctx; open?: boolean }) {
   const [tick, setTick] = useState(0);
   const [ds, setDs] = useState<Device[] | null>(null);
   const [err, setErr] = useState("");
@@ -82,13 +112,16 @@ export default function Devices() {
   }, [tick]);
   if (cur)
     return (
-      <Box>
-        <Empty
-          i="phone"
-          t="Devices are managed where they are paired"
-          d={`Go back to this machine, or run smithy pair list on ${cur}.`}
-        />
-      </Box>
+      <>
+        <Here />
+        <Box>
+          <Empty
+            i="phone"
+            t="Devices are managed where they are paired"
+            d={`Go back to this machine, or run smithy pair list on ${cur}.`}
+          />
+        </Box>
+      </>
     );
   const revoke = (d: Device) => () =>
     setQ({
@@ -103,6 +136,7 @@ export default function Devices() {
     });
   return (
     <>
+      <Here />
       {err && (
         <p class="set-err" role="alert">
           {err}
@@ -140,6 +174,7 @@ export default function Devices() {
         </div>
       </section>
       <Pair onPaired={() => setTick((n) => n + 1)} />
+      {st && <ConfigBoxes parts={partsOf("devices", st.settings)} ctx={ctx} open={open} />}
       <Ask q={q} close={() => setQ(null)} />
     </>
   );

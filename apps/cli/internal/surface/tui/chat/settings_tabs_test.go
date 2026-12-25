@@ -208,3 +208,15 @@ func blankUnderTabs(t *testing.T, out, tabs string) bool {
 
 var _ = config.Groups
 var _ api.SettingRow
+
+func TestTheOpenTabAlwaysShows(t *testing.T) {
+	t.Parallel()
+	m := configChat(knownRows()...)
+	for _, w := range []int{40, 60, 90, 140} {
+		for _, g := range config.Groups {
+			if bar := ansi.Strip(m.tabBar(config.Groups, g, w)); !strings.Contains(bar, g) || ansi.StringWidth(bar) > w {
+				t.Errorf("%d wide, %s open: %q", w, g, bar)
+			}
+		}
+	}
+}

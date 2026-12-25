@@ -159,7 +159,8 @@ export default function Gate({ auth }: { auth: GateAuth }) {
       <p>
         {denied ? (
           <>
-            This page's token is missing or no longer works. Run <code>smithy web</code> and open the link it prints.
+            On the computer where smithy runs, type <code>smithy web open</code>, or open the link that{" "}
+            <code>smithy web</code> prints. This browser then stays signed in until you sign out in Settings.
           </>
         ) : (
           <>{auth.error?.replace(/^Error: /, "") || "Check that smithy daemon is running."}</>

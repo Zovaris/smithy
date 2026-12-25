@@ -6,7 +6,7 @@ import { compatible, setTransport, type Target, type Transport } from "./transpo
 import "./titlebar.css";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
-const KEY = "smithy.target";
+export const TARGET = "smithy.target";
 
 const loopback = (h: string) => h === "localhost" || h === "127.0.0.1" || h === "[::1]";
 
@@ -30,7 +30,7 @@ export function checkBase(base: string, page: string, shell = false): string {
 const norm = (t: Target): Target => ({ base: t.base.replace(/\/+$/, ""), token: t.token });
 
 export function saveTarget(store: Store, t: Target): void {
-  store.setItem(KEY, JSON.stringify(norm(t)));
+  store.setItem(TARGET, JSON.stringify(norm(t)));
 }
 
 // readTarget finds the app build's daemon: the shell's injected target, else #server= (and
@@ -57,7 +57,7 @@ export function readTarget(o: { injected?: unknown; shell?: boolean; hash: strin
   else if (base) t = norm({ base, token });
   else {
     try {
-      const k = JSON.parse(o.store.getItem(KEY) ?? "null") as Target | null;
+      const k = JSON.parse(o.store.getItem(TARGET) ?? "null") as Target | null;
       if (k && typeof k.base === "string") t = norm({ base: k.base, token: String(k.token ?? "") });
     } catch {
       /* a broken entry is no target */
@@ -126,6 +126,9 @@ export function initApp(): void {
     store: storage(() => localStorage),
     page: location.href,
   });
+  // Signing out in one window of the detached app takes the others to "Connect to a server".
+  if (!shell)
+    addEventListener("storage", (e) => t.target && (e.key === TARGET || !e.key) && !e.newValue && location.reload());
   unset = t.target ? "" : (t.error ?? "no server set");
   initAuth({ target: t.target ?? { base: "", token: "" }, hash: t.hash });
 }

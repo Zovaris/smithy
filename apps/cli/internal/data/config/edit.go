@@ -40,14 +40,46 @@ var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.off
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
 	"watch.every": true, "watch.max": true, "decide.timeout": true, "auto.max_per_day": true, "session.max": true, "auto.every": true, "auto.session_hours": true,
-	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.sounds_volume": true, "ui.transparency_level": true}
+	"auto.max_cost_per_day": true, "session.goal_max_turns": true, "session.goal_max_cost": true, "schedule.grace": true, "ui.home_art_vis": true, "ui.sounds_volume": true, "ui.transparency_level": true,
+	"usage.interval": true, "usage.timeout": true}
 
 // decimals are read with ParseFloat; the other numbers with Atoi.
 var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_cost": true, "watch.every": true, "watch.max": true, "auto.session_hours": true,
 	"warden.stuck_minutes": true, "agent.timeout": true, "ask.timeout": true}
 
-// atLeastOne are whole numbers the code rejects below 1.
-var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "schedule.grace": true}
+// Span is what a whole number may be: from Min to Max (0: no top), and 0 too when Zero.
+type Span struct {
+	Min, Max int
+	Zero     bool
+}
+
+// spans are the whole numbers the code only takes within limits; the settings screens step inside them.
+var spans = map[string]Span{
+	"session.max": {Min: 20, Max: 100}, "auto.max_per_day": {Min: 50, Max: 200, Zero: true},
+	"warden.max": {Min: 1}, "auto.every": {Min: 1}, "schedule.grace": {Min: 1},
+	"usage.interval": {Min: 1, Max: 1440}, "usage.timeout": {Min: 1, Max: 120},
+	"ui.home_art_vis": {Max: 100}, "ui.sounds_volume": {Max: 100}, "ui.transparency_level": {Min: 40, Max: 95},
+}
+
+// SpanOf is what key's number may be; the zero Span is any number from 0.
+func SpanOf(key string) Span { return spans[key] }
+
+// check says why n is outside s, nil when it is not.
+func (s Span) check(key, value string) error {
+	n, err := strconv.Atoi(value)
+	if err == nil && (n >= s.Min && (s.Max == 0 || n <= s.Max) || n == 0 && s.Zero) {
+		return nil
+	}
+	switch {
+	case s.Zero:
+		return fmt.Errorf("%s must be 0 (no daily limit) or a whole number from %d to %d, got %q", key, s.Min, s.Max, value)
+	case s.Max > 0:
+		return fmt.Errorf("%s must be a whole number from %d to %d, got %q", key, s.Min, s.Max, value)
+	case s.Min > 0:
+		return fmt.Errorf("%s must be a whole number of at least %d, got %q", key, s.Min, value)
+	}
+	return fmt.Errorf("%s must be a non-negative whole number, got %q", key, value)
+}
 
 var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
 	"linear.team": true, "linear.project": true, "linear.states": true}
@@ -266,37 +298,14 @@ func typed(key, value string) (string, error) {
 		}
 		return "", fmt.Errorf("%s must be one of %s, got %q", key, strings.Join(opts, ", "), value)
 	case "number":
-		if key == "session.max" {
-			if n, err := strconv.Atoi(v); err != nil || n < 20 || n > 100 {
-				return "", fmt.Errorf("%s must be a whole number from 20 to 100, got %q", key, value)
-			}
-		}
-		if key == "auto.max_per_day" {
-			if n, err := strconv.Atoi(v); err != nil || (n != 0 && (n < 50 || n > 200)) {
-				return "", fmt.Errorf("%s must be 0 (no daily limit) or a whole number from 50 to 200, got %q", key, value)
-			}
-		}
-		if key == "ui.home_art_vis" || key == "ui.sounds_volume" {
-			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 100 {
-				return "", fmt.Errorf("%s must be a whole number from 0 to 100, got %q", key, value)
-			}
-		}
-		if key == "ui.transparency_level" {
-			if n, err := strconv.Atoi(v); err != nil || n < 40 || n > 95 {
-				return "", fmt.Errorf("%s must be a whole number from 40 to 95, got %q", key, value)
-			}
-		}
 		if decimals[key] {
 			if f, err := strconv.ParseFloat(v, 64); err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) {
 				return "", fmt.Errorf("%s must be a non-negative number, got %q", key, value)
 			}
 			return v, nil
 		}
-		if n, err := strconv.Atoi(v); err != nil || n < 0 || (atLeastOne[key] && n < 1) {
-			if atLeastOne[key] {
-				return "", fmt.Errorf("%s must be a whole number of at least 1, got %q", key, value)
-			}
-			return "", fmt.Errorf("%s must be a non-negative whole number, got %q", key, value)
+		if err := spans[key].check(key, v); err != nil {
+			return "", err
 		}
 		return v, nil
 	case "list":
@@ -331,6 +340,10 @@ func Apply(repo bool, key, value string) (file, saved, note string, err error) {
 	}
 	if repo && UserOnly(key) {
 		err = fmt.Errorf("%s is read from your user settings only, so a repo can't send your keys elsewhere or pick who drives your agents: drop --repo", key)
+		return
+	}
+	if !repo && RepoOnly(key) {
+		err = fmt.Errorf("%s belongs to one repo and is never read from your user settings: run smithy config set --repo %s … in that repo", key, key)
 		return
 	}
 	if file, err = scopeFile(repo); err != nil {
