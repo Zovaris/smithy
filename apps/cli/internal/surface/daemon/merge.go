@@ -271,6 +271,29 @@ func (sv *Server) answerMerge(d Decision, o Outcome) {
 	sv.tellChatLocked(d.Session, said)
 }
 
+const useMergeTool = "merge pull requests with the tool merge, which checks them first"
+
+// MergeRefusal says why smithy pr merge may not merge here, "" when it may: a bot's session has the tool
+// merge, which asks the person when the bot's mode says so. The daemon knows which sessions are a bot's.
+// The same goes for what a bot starts from its shell, not for its child sessions, as in chatSession.
+func MergeRefusal(ctx context.Context) string {
+	if os.Getenv("SMITHY_SESSION_KEY") == "" || !config.MCPToolAllowed("merge") {
+		return ""
+	}
+	a, err := LocalAsker()
+	if err != nil {
+		return "not merging: can't tell if this is a bot's session: " + err.Error()
+	}
+	s, err := a.C.Session(ctx, a.Session)
+	switch {
+	case err != nil:
+		return "not merging: can't tell if this is a bot's session: " + err.Error()
+	case s.Instructions != "":
+		return useMergeTool
+	}
+	return ""
+}
+
 // gatedPath is path with a gh in front that sends "gh pr merge" to the tool merge, whatever harness the
 // session runs. It catches an agent that forgets, not one that means to get around it: only a branch rule
 // on GitHub does that.
@@ -290,7 +313,7 @@ func gatedPath(sdir, path string) string {
 	}
 	bin := filepath.Join(sdir, "bin")
 	sh := "#!/bin/sh\n[ \"$1\" = pr ] && case \"$2:$4\" in merge:*|-R:merge|--repo:merge)\n" +
-		"echo 'smithy: merge pull requests with the tool merge, which checks them first' >&2; exit 1;;\nesac\nexec " + quoteArg(gh) + " \"$@\"\n"
+		"echo 'smithy: " + useMergeTool + "' >&2; exit 1;;\nesac\nexec " + quoteArg(gh) + " \"$@\"\n"
 	if os.MkdirAll(bin, 0o700) != nil || os.WriteFile(filepath.Join(bin, "gh"), []byte(sh), 0o700) != nil {
 		return path
 	}

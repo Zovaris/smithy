@@ -150,3 +150,41 @@ func TestAgentRunOutsideTheRosterSuggestsOnceAfterThree(t *testing.T) {
 		t.Errorf("declined pair listed: %s", out)
 	}
 }
+
+// setup status is short: what is there, what is not chosen yet and how to choose it. --all has the rest.
+func TestSetupStatusIsShort(t *testing.T) {
+	repo, env, cfg := onboardSandbox(t, false)
+	status := func(want int, args ...string) string {
+		t.Helper()
+		out, errOut, code := run(t, repo, env, append([]string{"setup", "status"}, args...)...)
+		if code != want {
+			t.Fatalf("exit %d: %s%s", code, out, errOut)
+		}
+		return out + errOut
+	}
+	out := status(0)
+	for _, want := range []string{"harness:", "missing:", "unset: tasks.commit: ", "unset: warden.merge: ", "smithy config set", "roster: none", "path:", "block: missing", "smithy setup status --all"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "tasks.ignore") || strings.Contains(out, "agent.timeout") || strings.Count(out, "\n") > 12 {
+		t.Errorf("not short:\n%s", out)
+	}
+	if all := status(0, "--all"); !strings.Contains(all, "agent.timeout") || !strings.Contains(all, "tasks.ignore") {
+		t.Errorf("--all:\n%s", all)
+	}
+	status(2, "all")
+	if err := os.WriteFile(cfg, []byte(`{"tasks":{"commit":false},"warden":{"merge":"manual"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := status(0); !strings.Contains(out, "set: tasks.commit = false") || !strings.Contains(out, "unset: tasks.ignore") || strings.Contains(out, "unset: warden") {
+		t.Errorf("after choosing:\n%s", out)
+	}
+	if err := os.WriteFile(cfg, []byte(`[`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := status(0); strings.Contains(out, "unset:") || !strings.Contains(out, "config.json") {
+		t.Errorf("a broken settings file:\n%s", out)
+	}
+}

@@ -72,8 +72,8 @@ has the old one, when the agent, model, folder or instructions change, and after
 its summary). `smithy agent --log <file>` leaves the id in `<file>.session`, and
 `smithy agent --resume <id>` continues it.
 
-Every skill can be run by an agent. Only warden is kept out of implicit invocation: Codex reads
-`allow_implicit_invocation: false` from `skills/warden/agents/openai.yaml`. Warden still asks for
+Every skill but refine, which only you start, can be run by an agent. Warden and refine are kept out of
+implicit invocation: Codex reads `allow_implicit_invocation: false` from their `agents/openai.yaml`. Warden still asks for
 your yes before it starts sessions.
 
 ## Daemon

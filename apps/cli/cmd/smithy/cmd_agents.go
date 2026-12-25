@@ -19,4 +19,5 @@ func registerAgents() {
 		"--list install --harness=", func(a []string) int { skills.BinaryVersion = version; return skills.SkillsMain(a) })
 	register("setup", "use-smithy setup: installed skills, settings, instructions block", agents.SetupUsage,
 		"", agents.SetupMain)
+	registerSub("setup", "status", "--all")
 }

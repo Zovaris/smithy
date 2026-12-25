@@ -24,7 +24,7 @@ Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
   take    moves the issues the daily cap (auto.max_per_day) and window (auto.hours) allow into a
           new task dir out of git (~/.smithy/plans/<repo>/auto-<date>-<n>); prints "<dir> <count>" or
           "auto none: <why>"
-  report  writes back to the issue: started, completed or blocked (GitHub: a comment; Linear: a comment,
+  report  writes back to the issue: started, ready, completed or blocked (GitHub: a comment; Linear: a comment,
           the workflow state and the PR attached); the issue is <source>:<id> (linear:TES-1 or
           linear:<uuid>) or a bare id taken by auto take; blocked --needs-person skips the retry on a
           stronger model, for what no model can solve

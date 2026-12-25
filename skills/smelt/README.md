@@ -23,7 +23,7 @@ Started by you (by name, the way your harness starts skills) or by an agent thro
 | For | small or clear changes | most features and fixes | money, auth, data loss, public APIs, or when asked |
 | Plan | criteria from the task | a spec if none exists | brainstorm, grill, spec, builder check for large or open specs, tasks |
 | Checks (scripts) | suite, typecheck, lint, scan | + property tests you write | + the mutation tool |
-| Agents, one wave in parallel | none (you check against the spec); security if risky | adversary + reviewer; security if risky | adversary, property, reviewer, security, e2e for UI or HTTP; mutation after fixes; hostile last |
+| Agents, one wave in parallel | one cheap reviewer that checks the diff against the spec; security if risky | adversary + reviewer; security if risky | adversary, property, reviewer, security, e2e for UI or HTTP; mutation after fixes; hostile last |
 | Target | ~5 min | ~10–15 min | the safest flow |
 
 Every speed builds test-first and passes the verify gate: no "done" without fresh evidence.
