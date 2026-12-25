@@ -34,6 +34,27 @@ API (v3.1).
   a name would tell nobody apart.
 - **A client in the standard library.** It is ten short calls, less than an SDK would bring.
 
+### Two kinds of key
+
+A person on Composio's plan "For You" gets a personal key (`ck_`) and no project. The REST API refuses it;
+Composio's MCP server at `connect.composio.dev` takes it. smithy picks the way from the key, and the page, the
+two tools and the rules are the same. What differs there, and what smithy does about it:
+
+- **The server is called by the daemon and is not given to agents.** Of its tools smithy uses four: search,
+  read schemas, run, and manage sign-ins. Its remote shell, workbench, raw requests, saved skills and feedback are not
+  reachable, and no app called `composio` can be opened, by hand in `apps.json` either.
+- **Its instructions stay out of every prompt.** They tell an assistant to prefer Composio over its other tools and
+  to spend from the person's wallet. Agents get slugs, descriptions and schemas, labelled as data.
+- **It has no sessions limited to some apps**, so the client checks the app of each action itself, a second time after the
+  daemon.
+- **It gives no read or write mark**, so every action counts as one that writes and asks. The public docs pages do
+  carry the marks, in the internal format of a web page; that is no ground to run something unasked. The person can
+  answer "always allow" for one action instead, which is offered only when Composio gives no mark.
+- **An action always names the person's own account.** Without one Composio may run it on an account of its own and
+  charge the wallet.
+- **The list of apps is the table in Composio's public docs** (`docs.composio.dev/toolkits.md`), read without the key and
+  kept for 12 hours, because the server has no such list.
+
 ## Considered and rejected
 
 - **Composio's MCP address in each agent's config**: simplest, but it writes the key where the agent can
@@ -44,5 +65,6 @@ API (v3.1).
 
 - What an app sends and returns goes through Composio's servers. The Apps page says so before asking for the key.
 - Apps need the daemon running, and stop when Composio is down.
+- With a personal key smithy depends on the replies of that server, which are described less closely than the REST API.
 - "Only reads" is Composio's word. A tool it marks wrongly would run without a question.
 - Removing the key leaves the accounts connected at Composio; disconnecting an app removes its account there.

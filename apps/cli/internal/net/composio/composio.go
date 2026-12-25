@@ -1,7 +1,8 @@
-// Package composio is a small client of Composio's REST API v3.1 (docs.composio.dev): the apps a user
-// can connect, the accounts they connected, and running an app's tools inside a session that is
-// limited to the apps it was made for. Standard library only. The key goes in one header and in no
-// error, URL or log.
+// Package composio is a small client of Composio (docs.composio.dev): the apps a user can connect, the
+// accounts they connected, and running an app's tools inside a session that is limited to the apps it was
+// made for. The key of a project talks to the REST API v3.1 (Client), a personal one to the MCP server
+// Composio has for those (Personal). Standard library only. The key goes in one header and in no error,
+// URL or log.
 package composio
 
 import (
@@ -13,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,7 +35,33 @@ const (
 	maxPages = 20
 )
 
-// Client calls Composio with one key. The zero HTTP and Base are the real ones.
+// API is what smithy asks of Composio, the same with either kind of key.
+type API interface {
+	Toolkits(ctx context.Context, q, cursor string, limit int) (Page, error)
+	Toolkit(ctx context.Context, slug string) (Toolkit, error)
+	Accounts(ctx context.Context) ([]Account, error)
+	Account(ctx context.Context, app, id string) (Account, error)
+	Disconnect(ctx context.Context, a Account) error
+	Session(ctx context.Context, toolkits []string) (string, error)
+	Link(ctx context.Context, session, toolkit string) (page, account string, err error)
+	Search(ctx context.Context, session, work string) ([]Found, error)
+	Tool(ctx context.Context, slug string) (Tool, error)
+	Execute(ctx context.Context, session string, t Tool, args map[string]any) (json.RawMessage, error)
+}
+
+// New is the client that fits key. base, when set, replaces Composio's addresses (tests); cat keeps the
+// list of apps between calls.
+func New(key, base string, cat *Catalog) API {
+	if IsPersonal(key) {
+		return &Personal{Key: key, Base: base, Catalog: cat}
+	}
+	return &Client{Key: key, Base: base}
+}
+
+// IsPersonal reports whether key is one of a person ("For You") and not of a project.
+func IsPersonal(key string) bool { return strings.HasPrefix(key, "ck_") }
+
+// Client calls Composio's REST API with the key of a project. The zero HTTP and Base are the real ones.
 type Client struct {
 	Key  string
 	Base string
@@ -74,6 +102,12 @@ type Toolkit struct {
 	} `json:"meta"`
 }
 
+// NeedsSetup reports whether a person first has to make a sign-in for the app in Composio. Only one with
+// the app's own page needs an app registered there; a key is pasted on the link.
+func (t Toolkit) NeedsSetup() bool {
+	return !t.NoAuth && len(t.Managed) == 0 && len(t.Schemes) > 0 && !slices.ContainsFunc(t.Schemes, func(s string) bool { return !strings.HasPrefix(s, "OAUTH") })
+}
+
 // Account is one connection of an app. Only these fields are read: the reply also holds the state of
 // the sign-in, which can carry its tokens.
 type Account struct {
@@ -92,7 +126,7 @@ func (a Account) Active() bool { return a.Status == "ACTIVE" }
 // Pending reports whether a person still has to finish the sign-in.
 func (a Account) Pending() bool { return a.Status == "INITIATED" || a.Status == "INITIALIZING" }
 
-// Tool is one action of an app and its hints.
+// Tool is one action of an app and its hints. With a personal key Composio gives none.
 type Tool struct {
 	Slug    string   `json:"slug"`
 	Name    string   `json:"name"`
@@ -115,6 +149,13 @@ func (t Tool) Reads() bool {
 		}
 	}
 	return read
+}
+
+// Marked reports whether Composio says at all what the tool does to the app's data.
+func (t Tool) Marked() bool {
+	return slices.ContainsFunc(t.Tags, func(x string) bool {
+		return x == "readOnlyHint" || x == "createHint" || x == "updateHint" || x == "destructiveHint"
+	})
 }
 
 // Page is one page of the list of apps.
@@ -167,15 +208,15 @@ func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
 }
 
 // Account is one account.
-func (c *Client) Account(ctx context.Context, id string) (Account, error) {
+func (c *Client) Account(ctx context.Context, _, id string) (Account, error) {
 	var a Account
 	err := c.do(ctx, "GET", "/connected_accounts/"+url.PathEscape(id), nil, &a)
 	return a, err
 }
 
 // Disconnect deletes an account and has the app take back what it granted.
-func (c *Client) Disconnect(ctx context.Context, id string) error {
-	return c.do(ctx, "DELETE", "/connected_accounts/"+url.PathEscape(id)+"?revoke_on_delete=true", nil, nil)
+func (c *Client) Disconnect(ctx context.Context, a Account) error {
+	return c.do(ctx, "DELETE", "/connected_accounts/"+url.PathEscape(a.ID)+"?revoke_on_delete=true", nil, nil)
 }
 
 // Session makes a session that reaches only the apps in toolkits. What would go around that list or
@@ -206,10 +247,15 @@ func (c *Client) Link(ctx context.Context, session, toolkit string) (page, accou
 	if err := c.do(ctx, "POST", "/tool_router/session/"+url.PathEscape(session)+"/link", map[string]any{"toolkit": toolkit}, &l); err != nil {
 		return "", "", err
 	}
-	if u, err := url.Parse(l.URL); err != nil || u.Scheme != "https" || u.Host == "" || l.Account == "" {
+	if !isPage(l.URL) || l.Account == "" {
 		return "", "", unread()
 	}
 	return l.URL, l.Account, nil
+}
+
+func isPage(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != ""
 }
 
 // Found is what a search says about one tool: what it does and what it takes.
@@ -259,7 +305,7 @@ func (c *Client) Tool(ctx context.Context, slug string) (Tool, error) {
 }
 
 // Execute runs a tool in the session and returns the app's answer. An app's own refusal is an error.
-func (c *Client) Execute(ctx context.Context, session, tool string, args map[string]any) (json.RawMessage, error) {
+func (c *Client) Execute(ctx context.Context, session string, t Tool, args map[string]any) (json.RawMessage, error) {
 	if args == nil {
 		args = map[string]any{}
 	}
@@ -269,7 +315,7 @@ func (c *Client) Execute(ctx context.Context, session, tool string, args map[str
 		Error   *string         `json:"error"`
 		Message string          `json:"message"`
 	}
-	if err := c.do(ctx, "POST", "/tool_router/session/"+url.PathEscape(session)+"/execute", map[string]any{"tool_slug": tool, "arguments": args}, &r); err != nil {
+	if err := c.do(ctx, "POST", "/tool_router/session/"+url.PathEscape(session)+"/execute", map[string]any{"tool_slug": t.Slug, "arguments": args}, &r); err != nil {
 		return nil, err
 	}
 	switch {
@@ -285,7 +331,7 @@ func (c *Client) Execute(ctx context.Context, session, tool string, args map[str
 	return nil, &Error{Status: http.StatusOK, msg: "the tool failed and did not say why"}
 }
 
-// do sends one request. A redirect is not followed: it would carry the key to wherever it points.
+// do sends one request.
 func (c *Client) do(ctx context.Context, method, path string, body, into any) error {
 	if c.Key == "" {
 		return ErrNoKey
@@ -311,37 +357,43 @@ func (c *Client) do(ctx context.Context, method, path string, body, into any) er
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	h := http.Client{}
-	if c.HTTP != nil {
-		h = *c.HTTP
-	}
-	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := h.Do(r)
+	b, err := send(ctx, c.HTTP, r)
 	if err != nil {
-		if ctx.Err() == context.Canceled {
-			return ctx.Err()
-		}
-		return &Error{msg: "Could not reach Composio. Check the connection and try again."}
-	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
-	if err != nil {
-		return &Error{msg: "The connection to Composio broke off. Try again."}
-	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// A personal key (ck_) signs in to Composio's own MCP server and to nothing here.
-		if resp.StatusCode == http.StatusUnauthorized && strings.HasPrefix(c.Key, "ck_") {
-			return &Error{Status: resp.StatusCode, msg: "This is a personal Composio key (ck_). smithy needs the key of a project: make one in the project's settings, under API keys."}
-		}
-		return refused(resp, b)
-	}
-	if len(b) > maxBody {
-		return &Error{Status: resp.StatusCode, msg: "The answer is over 8 MB. Ask for less at a time."}
+		return err
 	}
 	if into != nil && json.Unmarshal(b, into) != nil {
 		return unread()
 	}
 	return nil
+}
+
+// send makes a request and returns what a success answered. A redirect is not followed: it would carry the
+// key to wherever it points.
+func send(ctx context.Context, by *http.Client, r *http.Request) ([]byte, error) {
+	h := http.Client{}
+	if by != nil {
+		h = *by
+	}
+	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := h.Do(r)
+	if err != nil {
+		if ctx.Err() == context.Canceled {
+			return nil, ctx.Err()
+		}
+		return nil, &Error{msg: "Could not reach Composio. Check the connection and try again."}
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return nil, &Error{msg: "The connection to Composio broke off. Try again."}
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, refused(resp, b)
+	}
+	if len(b) > maxBody {
+		return nil, &Error{Status: resp.StatusCode, msg: "The answer is over 8 MB. Ask for less at a time."}
+	}
+	return b, nil
 }
 
 func unread() error {
@@ -353,9 +405,9 @@ func refused(resp *http.Response, body []byte) error {
 	e := &Error{Status: resp.StatusCode}
 	switch code := resp.StatusCode; {
 	case code == http.StatusUnauthorized:
-		e.msg = "Composio did not accept the key. Copy it again from your Composio project and change it in Apps."
+		e.msg = "Composio did not accept the key. Copy it again from Composio and change it in Apps."
 	case code == http.StatusForbidden:
-		e.msg = "The Composio key is not allowed to do this. Use a project key that may manage sessions, tools and connected accounts."
+		e.msg = "The Composio key is not allowed to do this. A project key must be one that may manage sessions, tools and connected accounts."
 	case code == http.StatusPaymentRequired:
 		e.msg = "Your Composio plan has no calls left. Look at the usage in Composio."
 	case code == http.StatusTooManyRequests:

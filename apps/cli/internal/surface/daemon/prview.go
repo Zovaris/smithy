@@ -131,12 +131,13 @@ func ghReview(dir, branch, known string) (*PRInfo, error) {
 			DetailsURL                       string `json:"detailsUrl"`
 			TargetURL                        string `json:"targetUrl"`
 		} `json:"statusCheckRollup"`
+		Unseen string `json:"checksUnseen"`
 	}
 	if err := ghx.PRView(u, &v); err != nil {
 		return nil, err
 	}
 	pr := &PRInfo{Number: v.Number, Title: v.Title, URL: v.URL, State: v.State, Draft: v.IsDraft, Review: v.ReviewDecision,
-		Mergeable: v.Mergeable, Base: v.BaseRefName, Head: v.HeadRefName, Checks: []PRCheck{}, Threads: []PRThread{}}
+		Mergeable: v.Mergeable, Base: v.BaseRefName, Head: v.HeadRefName, Checks: []PRCheck{}, Unseen: v.Unseen, Threads: []PRThread{}}
 	if v.MergeCommit != nil {
 		pr.MergeCommit = v.MergeCommit.Oid
 	}

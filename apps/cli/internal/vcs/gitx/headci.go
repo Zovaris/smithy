@@ -1,10 +1,16 @@
 package gitx
 
-import "github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+import (
+	"path"
+	"strconv"
 
-// HeadCI sums the checks of commit sha read one by one, with an error when the token may not read them.
-func HeadCI(repo, sha string) (CI, error) {
-	runs, err := ghx.HeadRuns(repo, sha)
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+)
+
+// HeadCI sums the checks of commit sha, the head of the pull request at address pr, read one by one, with an error when they cannot be read.
+func HeadCI(pr, sha string) (CI, error) {
+	n, _ := strconv.Atoi(path.Base(pr))
+	runs, unseen, err := ghx.HeadRuns(PRRepo(pr), n, sha)
 	if err != nil {
 		return CI{}, err
 	}
@@ -12,5 +18,5 @@ func HeadCI(repo, sha string) (CI, error) {
 	for i, r := range runs {
 		all[i] = Rollup{Name: r.Name, Context: r.Context, Status: r.Status, Conclusion: r.Conclusion, State: r.State}
 	}
-	return Evaluate(all, nil), nil
+	return Evaluate(all, nil).WithUnseen(unseen), nil
 }

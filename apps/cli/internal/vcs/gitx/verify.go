@@ -51,6 +51,7 @@ type prView struct {
 	BaseRefName       string   `json:"baseRefName"`
 	HeadRefName       string   `json:"headRefName"`
 	StatusCheckRollup []Rollup `json:"statusCheckRollup"`
+	ChecksUnseen      string   `json:"checksUnseen"`
 }
 
 func jqText(v any) string {
@@ -129,7 +130,7 @@ func VerifyMain(args []string) int {
 		return 1
 	}
 	state, head, mergeable, draft := jqText(v.State), jqText(v.HeadRefOid), jqText(v.Mergeable), jqText(v.IsDraft)
-	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(PRRepo(jqText(v.URL)), v.BaseRefName)), PushedAt(".", branch, head), time.Now()), ".", head)
+	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(PRRepo(jqText(v.URL)), v.BaseRefName)), PushedAt(".", branch, head), time.Now()).WithUnseen(v.ChecksUnseen), ".", head)
 	checks := ci.State
 	local := git("rev-parse", "--verify", "-q", "refs/heads/"+branch)
 	verdict := Verdict(state, checks, mergeable, draft == "true", local, head, func() bool {
@@ -140,6 +141,9 @@ func VerifyMain(args []string) int {
 		short = short[:7]
 	}
 	fmt.Printf("%s pr=%s state=%s head=%s checks=%s mergeable=%s draft=%s\n", Reason(verdict, ci), jqText(v.URL), state, short, checks, mergeable, draft)
+	if ci.Green() && ci.Unseen != "" {
+		fmt.Fprintln(os.Stderr, "smithy verify:", ci.Unseen)
+	}
 	switch verdict {
 	case "green", "merged":
 		return 0

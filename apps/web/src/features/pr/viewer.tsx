@@ -489,7 +489,7 @@ export default function PRViewer({
               <span class="t3">{t.comments[0]?.author}</span>
             </button>
           ))}
-          {pr && pr.checks.length > 0 && <h3>Checks</h3>}
+          {pr && (pr.checks.length > 0 || pr.unseen) && <h3>Checks</h3>}
           {pr?.checks.map((c) => {
             const [i, k] = CHECK[c.state] ?? ["clock", "t3"];
             return (
@@ -501,6 +501,7 @@ export default function PRViewer({
               </a>
             );
           })}
+          {pr?.unseen && <p class="t3 ly-unseen">{pr.unseen[0].toUpperCase() + pr.unseen.slice(1)}.</p>}
           {!sha && !!v?.commits.length && <h3>Commits</h3>}
           {!sha &&
             !!v?.commits.length &&

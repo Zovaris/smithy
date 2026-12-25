@@ -90,10 +90,10 @@ func TestListsAppsAndAccounts(t *testing.T) {
 	if b, _ := json.Marshal(as); strings.Contains(string(b), "never") {
 		t.Fatalf("an account carries its sign-in: %s", b)
 	}
-	if a, err := c.Account(ctx, "ca_1"); err != nil || !a.Active() {
+	if a, err := c.Account(ctx, "gmail", "ca_1"); err != nil || !a.Active() {
 		t.Fatalf("account: %+v %v", a, err)
 	}
-	if err := c.Disconnect(ctx, "ca_1"); err != nil || !strings.HasSuffix(f.seen[len(f.seen)-1], "?revoke_on_delete=true") {
+	if err := c.Disconnect(ctx, Account{ID: "ca_1"}); err != nil || !strings.HasSuffix(f.seen[len(f.seen)-1], "?revoke_on_delete=true") {
 		t.Fatalf("disconnect: %v %v", err, f.seen)
 	}
 }
@@ -140,7 +140,7 @@ func TestExecuteTellsFailureFromSuccess(t *testing.T) {
 	c, f := start(t, replies{"POST /tool_router/session/s/execute": func(w http.ResponseWriter, _ *http.Request, _ map[string]any) { _, _ = io.WriteString(w, reply) }})
 	run := func(r string) (string, error) {
 		reply = r
-		b, err := c.Execute(context.Background(), "s", "GMAIL_SEND_EMAIL", map[string]any{"to": "a"})
+		b, err := c.Execute(context.Background(), "s", Tool{Slug: "GMAIL_SEND_EMAIL"}, map[string]any{"to": "a"})
 		return string(b), err
 	}
 	if b, err := run(`{"result_type":"completed","data":{"id":"m1"},"error":null}`); err != nil || b != `{"id":"m1"}` {
@@ -163,18 +163,11 @@ func TestExecuteTellsFailureFromSuccess(t *testing.T) {
 
 func TestToolReads(t *testing.T) {
 	for tags, want := range map[string]bool{"readOnlyHint": true, "readOnlyHint,openWorldHint": true, "": false, "important": false, "createHint": false, "readOnlyHint,destructiveHint": false} {
+		if k := (Tool{Tags: strings.Split(tags, ",")}); k.Marked() != strings.Contains(tags, "Hint") {
+			t.Errorf("%q marked: %v", tags, k.Marked())
+		}
 		if got := (Tool{Tags: strings.Split(tags, ",")}).Reads(); got != want {
 			t.Errorf("%q reads: %v", tags, got)
-		}
-	}
-}
-
-func TestPersonalKeyIsNamed(t *testing.T) {
-	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))
-	defer hs.Close()
-	for key, want := range map[string]string{"ck_abc": "personal Composio key", "ak_abc": "did not accept the key"} {
-		if _, err := (&Client{Key: key, Base: hs.URL}).Accounts(context.Background()); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: %v", key, err)
 		}
 	}
 }

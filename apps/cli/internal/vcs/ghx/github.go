@@ -287,28 +287,56 @@ func prNumber(ref string) (string, int, error) {
 	return repo, prs[0].Number, nil
 }
 
-const viewFields = "number,title,url,state,mergeable,reviewDecision,statusCheckRollup,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit,isCrossRepository"
+const viewFields = "number,title,url,state,mergeable,reviewDecision,headRefName,baseRefName,headRefOid,isDraft,headRepositoryOwner,comments,reviews,mergeCommit,isCrossRepository"
 
 const viewQuery = `query($owner:String!,$name:String!,$num:Int!){repository(owner:$owner,name:$name){pullRequest(number:$num){
   url number title state mergeable reviewDecision isDraft isCrossRepository headRefName baseRefName headRefOid mergeCommit{oid}
-  headRepositoryOwner{login} comments{totalCount} reviews{totalCount}
-  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
-    __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}}}}`
+  headRepositoryOwner{login} comments{totalCount} reviews{totalCount}`
 
-// PRView is `gh pr view <ref> --json <all fields smithy reads>`; ref is a number, URL or branch.
+const viewChecks = `
+  commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+    __typename ... on CheckRun{name status conclusion startedAt completedAt detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}`
+
+// PRView is `gh pr view <ref> --json <all fields smithy reads>`; ref is a number, URL or branch. When the
+// token may not read its checks, statusCheckRollup has what can be read in another way and checksUnseen
+// says what is missing.
 func PRView(ref string, v any) error {
 	if strings.HasPrefix(ref, "-") {
 		return fmt.Errorf("not a pull request: %q", ref)
 	}
+	pr := map[string]json.RawMessage{}
+	err := prView(ref, true, &pr)
+	lost := Refused(err)
+	if lost {
+		err = prView(ref, false, &pr)
+	}
+	if err != nil {
+		return err
+	}
+	if pr != nil {
+		readChecks(pr, lost)
+	}
+	return reshape(pr, v)
+}
+
+func prView(ref string, checks bool, v any) error {
 	return via(func() error {
-		return GH(v, "pr", "view", ref, "--json", viewFields)
+		fields := viewFields
+		if checks {
+			fields += ",statusCheckRollup"
+		}
+		return GH(v, "pr", "view", ref, "--json", fields)
 	}, func() error {
 		repo, num, err := prNumber(ref)
 		if err != nil {
 			return err
 		}
 		o, n, _ := strings.Cut(repo, "/")
-		b, err := graphql(viewQuery, map[string]any{"owner": o, "name": n, "num": num})
+		query := viewQuery
+		if checks {
+			query += viewChecks
+		}
+		b, err := graphql(query+"}}}", map[string]any{"owner": o, "name": n, "num": num})
 		if err != nil {
 			return err
 		}
