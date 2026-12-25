@@ -478,7 +478,8 @@ func (m chatView) botItems(b *api.BotInfo, bw int) (items []boxItem) {
 	return items
 }
 
-// talkTo opens the conversation you have with a bot, or the start of one: the next message starts it.
+// talkTo opens the conversation you have with a bot, or the start of one: the next message starts it. A bot
+// that others talked with and you did not shows those conversations.
 func (m chatView) talkTo(b botNow, fresh bool) (tea.Model, tea.Cmd) {
 	id := b.chat()
 	if !fresh && id == "" && len(b.talks) > 0 && b.State == daemon.StatusNeedsYou {
@@ -487,6 +488,9 @@ func (m chatView) talkTo(b botNow, fresh bool) (tea.Model, tea.Cmd) {
 	switch {
 	case b.State == "off":
 		m.status(b.Name + " is off: " + b.Error)
+		return m, nil
+	case !fresh && id == "" && len(b.talks) > 0: // only others talked with it: which one to open is yours to pick
+		m.bots.name, m.bots.sel = b.Name, 0
 		return m, nil
 	case fresh || id == "":
 		m.overlay = overlayNone

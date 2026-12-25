@@ -159,6 +159,14 @@ func TestTalkingWithABot(t *testing.T) {
 		t.Fatal("a broken bot was opened")
 	}
 	m = cpress(m, ckey("esc"))
+	m.meta("s-4", api.Session{ID: "s-4", Status: daemon.StatusDone, Bot: "ideas", Channel: "web", Parent: "s-1"})
+	flows := m.flows.(*fakeFlows)
+	flows.bots.Bots = append(flows.bots.Bots, api.BotInfo{Name: "ideas", State: "idle", Sessions: []api.Session{{ID: "s-4", Title: "Asked by smithy"}}})
+	open("ideas", ckey("enter"))
+	if m.overlay != overlayBots || !strings.Contains(screen(m), "Asked by smithy") {
+		t.Fatalf("what others asked it is not shown:\n%s", screen(m))
+	}
+	m = cpress(cpress(m, ckey("esc")), ckey("esc"))
 	open("new", ckey("enter"))
 	if m.current != "" || m.withBot() != "new" {
 		t.Fatalf("on %q with %q", m.current, m.withBot())

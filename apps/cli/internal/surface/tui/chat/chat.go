@@ -1713,6 +1713,9 @@ func (m chatView) metaChips() string {
 	var out []string
 	if b := m.withBot(); b != "" {
 		out = append(out, m.chip(" "+b+" ", t.Accent, t.Overlay, true))
+		if m.current == "" { // its file says which agent and model it runs on
+			return out[0]
+		}
 	}
 	for i, s := range parts {
 		if s == "" {
