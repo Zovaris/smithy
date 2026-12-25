@@ -6,6 +6,11 @@
   color: var(--t-text-2);
   padding: 0 10px 16px;
 }
+.stats-sub b {
+  display: block;
+  font-weight: 500;
+  color: var(--t-wait-text);
+}
 .stats-nil,
 .stats-unit {
   color: var(--t-text-3);

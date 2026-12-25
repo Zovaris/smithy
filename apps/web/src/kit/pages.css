@@ -2429,7 +2429,6 @@
 }
 .wall {
   display: grid;
-  grid-template-columns: repeat(96, 1fr);
   gap: 2.5px;
 }
 .wall span {
@@ -2929,15 +2928,6 @@
   .now5,
   .now5.four {
     grid-template-columns: 1fr 1fr;
-  }
-  .wall {
-    grid-template-columns: repeat(48, 1fr);
-  }
-  .wall span:nth-child(-n + 48) {
-    display: none;
-  }
-  .axis span:nth-child(-n + 2) {
-    display: none;
   }
   .projs {
     grid-template-columns: minmax(0, 1fr);
@@ -3718,8 +3708,5 @@
 @media (max-width: 720px) {
   .box .row:has(.stack) {
     flex-wrap: nowrap;
-  }
-  .day ~ .axis span {
-    display: inline !important;
   }
 }

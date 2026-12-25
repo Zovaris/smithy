@@ -9,6 +9,7 @@ import { columns, kilo, type Life, loadLife, weekRows } from "../features/lifeti
 import { clock } from "../lib/automations";
 import { type Budget, loadBudget } from "../lib/budget";
 import { useLive } from "../lib/live";
+import { type Period, period, setPeriod } from "../lib/period";
 import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { agentName } from "../lib/store";
 import {
@@ -26,6 +27,9 @@ import { Limits, useLimits } from "../shell/limits";
 import "./usage.css";
 
 const RANGE = { Today: "today", "7 days": "week", "30 days": "month" } as const;
+// The choice is the one of Stats, whose shortest period is a day too.
+const OF: Record<Period, keyof typeof RANGE> = { "24h": "Today", "7d": "7 days", "30d": "30 days" };
+const chosen = (r: string) => (Object.keys(OF) as Period[]).find((p) => OF[p] === r) ?? "24h";
 const usd = (n?: number) => (n == null ? "not reported" : "$" + n.toFixed(2));
 
 function Table({ first, rows, agents }: { first: string; rows: [string, Use][]; agents?: boolean }) {
@@ -99,7 +103,7 @@ export default function Usage() {
   const limits = useLimits(live);
   const [all, setAll] = useState(scopeAll);
   const [gen, setGen] = useState(0);
-  const [range, setRange] = useState<keyof typeof RANGE>("Today");
+  const [range, setRange] = useState(() => OF[period()]);
   const [budget, setBudget] = useState<Budget | null>(null);
   const [tallies, setTallies] = useState<Tallies | null>(null);
   const [life, setLife] = useState<Life | null>(null);
@@ -190,7 +194,14 @@ export default function Usage() {
       {life && <Heat life={life} />}
       {tallies && (
         <div class="bar2">
-          <Seg v={range} of={Object.keys(RANGE)} set={(v) => setRange(v as keyof typeof RANGE)} />
+          <Seg
+            v={range}
+            of={Object.keys(RANGE)}
+            set={(v) => {
+              setPeriod(chosen(v));
+              setRange(v as keyof typeof RANGE);
+            }}
+          />
           <span class="sp" />
           {tally && (
             <span class="t3 s13">

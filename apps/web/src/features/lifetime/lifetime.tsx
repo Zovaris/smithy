@@ -2,6 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Box } from "../../kit/kit";
 import { Read } from "../../components/read";
+import { useWide } from "../../lib/wide";
 import { date, type Day, kilo, type Life, loadLife, tiles, total } from "./model";
 import "./lifetime.css";
 
@@ -15,13 +16,7 @@ const said = (d: Day) =>
 // Heat is a square per day, a column per week; the daemon sets each day's level (a quarter of your
 // active days, by tokens). A phone has room for fewer weeks.
 export function Heat({ life }: { life: Life }) {
-  const [wide, setWide] = useState(() => innerWidth >= 720);
-  useEffect(() => {
-    const size = () => setWide(innerWidth >= 720);
-    addEventListener("resize", size);
-    return () => removeEventListener("resize", size);
-  }, []);
-  const weeks = wide ? 26 : 18;
+  const weeks = useWide() ? 26 : 18;
   const [at, setAt] = useState(-1);
   // The series starts on a Sunday, so whole columns are cut off the front.
   const days = life.series.slice(Math.max(0, Math.ceil(life.series.length / 7) - weeks) * 7);

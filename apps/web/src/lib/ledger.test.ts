@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchOf, byState, filled, launches, markOf, perDay, sentence, share, spent } from "./ledger";
+import { branchOf, byState, filled, markOf, perDay, sentence, share, spent } from "./ledger";
 import type { Sess } from "./store";
 
 const sess = (id: string, dir: string, status: Sess["status"], created: string, cost = 0): Sess => ({
@@ -39,24 +39,6 @@ describe("ledger numbers", () => {
       "",
     ]);
     expect(sentence("last poll")).toBe("Last poll");
-  });
-  it("counts launches per 15 minutes from the event log's times", () => {
-    const now = Date.parse("2026-12-07T12:00:00Z");
-    const row = (kind: string, time: string) => ({ cells: ["", kind, "", ""], detail: [["time", time]] });
-    const c = launches(
-      [
-        row("launched", "2026-12-07T11:50:00Z"),
-        row("launched", "2026-12-07T05:55:00-06:00"),
-        row("launched", "2026-12-07T08:01:00Z"),
-        row("poll", "2026-12-07T11:59:00Z"),
-        row("launched", "2026-12-05T11:00:00Z"),
-      ],
-      now,
-    );
-    expect(c.length).toBe(96);
-    expect(c[95]).toBe(2);
-    expect(c[80]).toBe(1);
-    expect(c.reduce((a, b) => a + b)).toBe(3);
   });
   it("splits a project's sessions by state, by day and by spend, folders under it included", () => {
     const now = new Date(2026, 11, 7, 12).getTime();
