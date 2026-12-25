@@ -11,8 +11,9 @@ type AppsReq struct {
 type AppUse struct {
 	AllBots  bool     `json:"all_bots"`
 	Bots     []string `json:"bots"`
-	Sessions bool     `json:"sessions"` // sessions that are not a bot's
-	Ask      bool     `json:"ask"`      // ask before an action that is not marked as only reading
+	Sessions bool     `json:"sessions"`         // sessions that are not a bot's
+	Ask      bool     `json:"ask"`              // ask before an action that is not marked as only reading
+	Always   []string `json:"always,omitempty"` // actions the user said not to be asked about again
 }
 
 // AppInfo is an app of Composio. State: "" (not connected), waiting (the sign-in is open), connected, or
@@ -30,11 +31,12 @@ type AppInfo struct {
 
 // AppList is GET /v1/apps. Key is the stored key's last characters, never the key.
 type AppList struct {
-	Key   string    `json:"key,omitempty"`
-	Env   string    `json:"env,omitempty"` // the variable the key comes from, when it is not stored
-	Error string    `json:"error,omitempty"`
-	Apps  []AppInfo `json:"apps"`
-	Bots  []string  `json:"bots"`
+	Key      string    `json:"key,omitempty"`
+	Env      string    `json:"env,omitempty"`      // the variable the key comes from, when it is not stored
+	Personal bool      `json:"personal,omitempty"` // a personal key: Composio does not say which actions only read
+	Error    string    `json:"error,omitempty"`
+	Apps     []AppInfo `json:"apps"`
+	Bots     []string  `json:"bots"`
 }
 
 // AppPage is GET /v1/apps/find.

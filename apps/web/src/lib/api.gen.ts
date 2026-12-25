@@ -25,6 +25,7 @@ export type AppLink = {
 export type AppList = {
   key?: string;
   env?: string;
+  personal?: boolean;
   error?: string;
   apps: AppInfo[];
   bots: string[];
@@ -41,6 +42,7 @@ export type AppUse = {
   bots: string[];
   sessions: boolean;
   ask: boolean;
+  always?: string[];
 };
 
 export type BotChannel = {

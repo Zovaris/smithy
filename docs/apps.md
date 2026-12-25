@@ -30,14 +30,20 @@ ACP agents. smithy keeps its command or address in its settings, so do not write
 With a key from [Composio](https://composio.dev), your bots can use mail, calendars, documents and about a
 thousand other apps. It is optional, and what an app sends and returns goes through Composio.
 
-1. Open **Apps** and paste the key of a Composio project (its settings, under API keys; a personal key, `ck_`,
-   does not work here). smithy keeps it with its other keys and does not show it again.
+1. Open **Apps** and paste a key from Composio: the key of a project (its settings, under API keys) or your
+   personal one (`ck_`, what the plan "For You" gives). smithy sees which it is, keeps it with its other keys and
+   does not show it again.
 2. Pick an app and sign in on the tab that opens. The page notices when you are done.
 3. Choose who may use it. Until you do, nobody can.
 
 **Ask me before it changes something** is on for each app: any action that Composio does not mark as only
 reading waits for your answer, for 10 minutes at most. In a chat app, a long one comes with a file that has all of it.
-A session that a bot starts has the apps of that bot. GitHub, Linear, Discord, Slack and Telegram are
+A session that a bot starts has the apps of that bot.
+
+With a personal key Composio does not say which actions only read, so smithy asks about every one. The
+question then has a third answer, **always allow**, that ends the questions about that one action for
+everybody who may use the app. The app's settings list those actions and take them back.
+ GitHub, Linear, Discord, Slack and Telegram are
 built into smithy and need no Composio.
 
 Some apps need a sign-in of your own made in Composio first; the page marks them. How it works and

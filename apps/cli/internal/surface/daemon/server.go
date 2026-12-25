@@ -21,6 +21,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
+	"github.com/Zovaris/smithy/apps/cli/internal/net/composio"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/remote"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/tunnel"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
@@ -110,11 +111,12 @@ type Server struct {
 	TrustedProxies []*net.IPNet
 	uses           toolUses // how often each tool and skill was used, from the log
 	apps           appSessions
+	appCatalog     composio.Catalog
 	routeFile      string // tests: the route table defaultGateways reads; empty: /proc/net/route
 	// Cloudflared, when set, replaces running cloudflared for a quick tunnel to target (tests).
 	Cloudflared func(ctx context.Context, target string) (*tunnel.Tunnel, error)
 	cf          cfState
-	// ComposioBase, when set, replaces Composio's API (tests).
+	// ComposioBase, when set, replaces Composio's addresses (tests).
 	ComposioBase string
 	// Whois, when set, replaces `tailscale whois` to verify a Tailscale-User-Login (tests).
 	Whois func(ctx context.Context, ip string) (string, error)
