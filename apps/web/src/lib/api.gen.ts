@@ -502,6 +502,9 @@ export type PlanInfo = {
   repo: string;
   name: string;
   title: string;
+  why?: string;
+  session?: string;
+  project?: string;
   updated: string;
   total: number;
   counts: Record<string, number>;
