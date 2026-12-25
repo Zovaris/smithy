@@ -1,6 +1,7 @@
 // Notices, one over another. The newest is in front and the ones behind show their edge; pointing at
 // them (or a tap, or the keyboard) opens the pile into a list and stops the clocks. Everything moves
 // with CSS transitions, so a notice that arrives, leaves or is caught half way turns from where it is.
+import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { onToasts, type Toast, toasts, untoast } from "./notices";
 import { still } from "./move";
@@ -110,7 +111,6 @@ function One({
       class={`toast ${t.k}${st}`}
       data-on={on ? "1" : undefined}
       data-gone={gone ? "1" : undefined}
-      role={t.k === "fail" ? "alert" : "status"}
       inert={gone || undefined}
       style={{
         "--y": `${open ? y : i * PEEK}px`,
@@ -151,16 +151,43 @@ function One({
             {t.act[0]}
           </Btn>
         )}
-        <button class="ib s" aria-label="Dismiss" onClick={end}>
+        <button type="button" class="ib s" aria-label={"Dismiss: " + t.t} title="Dismiss" onClick={end}>
           <I n="x" z={14} />
         </button>
       </div>
     </li>
   );
 }
+// They live in the page, or in the window that is open: a browser draws an open window over everything
+// else and takes no key or touch outside it, so a notice left in the page would not be seen.
+const home = typeof document === "undefined" ? null : document.createElement("div");
+function rehome() {
+  const to = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+  if (!home || home.parentNode === to) return;
+  // moveBefore keeps what is moving; append is for a browser without it, or a window already gone.
+  if (home.isConnected && "moveBefore" in to)
+    (to as ParentNode & { moveBefore: typeof to.insertBefore }).moveBefore(home, null);
+  else to.append(home);
+  if (to !== document.body) to.addEventListener("close", rehome, { once: true });
+}
+/** said is what a screen reader hears of the notices: each one once, and again when it turns into its result. */
+export function said(seen: Map<number, string>, l: Toast[]): { say: string; now: string } {
+  const fresh = l.filter((t) => seen.get(t.id) !== t.k);
+  seen.clear();
+  l.forEach((t) => seen.set(t.id, t.k));
+  const words = (x: Toast[]) => x.map((t) => [t.t, t.d].filter(Boolean).join(". ")).join(". ");
+  return { say: words(fresh.filter((t) => t.k !== "fail")), now: words(fresh.filter((t) => t.k === "fail")) };
+}
 export function Toasts() {
   const [, tick] = useState(0);
   useEffect(() => onToasts(() => tick((n) => n + 1)), []);
+  useLayoutEffect(rehome, [toasts[0]?.id]);
+  const seen = useRef(new Map<number, string>());
+  const [words, setWords] = useState({ say: "", now: "" });
+  useEffect(() => {
+    const x = said(seen.current, toasts);
+    if (x.say || x.now) setWords(x);
+  }, [toasts.map((t) => t.id + t.k).join()]);
   const [open, setOpen] = useState(false),
     [gone, setGone] = useState<number[]>([]),
     [hs, setHs] = useState<Record<number, number>>({}),
@@ -194,11 +221,10 @@ export function Toasts() {
   }, [live.length]);
   let y = 0;
   const top = live[0] ? (hs[live[0].id] ?? 0) : 0;
-  return (
+  const list = (
     <ol
       class={`toasts ${wide ? "wide" : ""}`}
       ref={r}
-      aria-label="Notices"
       onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
       onClick={(e) => {
@@ -231,5 +257,17 @@ export function Toasts() {
         );
       })}
     </ol>
+  );
+  return createPortal(
+    <>
+      <p class="sr" role="status">
+        {words.say}
+      </p>
+      <p class="sr" role="alert">
+        {words.now}
+      </p>
+      {toasts.length > 0 && <section aria-label="Notices">{list}</section>}
+    </>,
+    home!,
   );
 }
