@@ -12,10 +12,11 @@ Each agent the speed lists (SKILL.md) runs as a fresh agent, in parallel, in one
 its `agents/<name>.md` text (or absolute path), a `## You get` block with exactly what that file
 lists, and the report contract below. Never your conversation, plan or opinion of the code
 (it would share your blind spots). An agent whose file lists `<smithy>` (reviewer, regression)
-gets the absolute path of this skill's `scripts/smithy`. Without a subagent tool: write each prompt to a
-file and run `smithy agent --bg --log <log> <prompt-file>` (read-only ones with `--readonly`),
-then read the logs. Each agent's model: `smithy route --agent agents/<name>.md --speed <speed>` prints its role,
-minimum tier and roster model (strong for every agent at full); spawn it with that role. Test
+gets the absolute path of this skill's `scripts/smithy`. Each agent's model: `smithy route --agent agents/<name>.md --speed <speed>` prints its
+tier, roster model and role (strong for every agent at full). Without a subagent tool, or for a model of another
+harness: write each prompt to a file, `smithy spawn --role <role> --model <id> <prompt-file>` for each, then
+`smithy await` them; the ones that write no tests can run as `smithy agent --readonly --model <id> <prompt-file>`
+instead, which enforces it. Test
 agents run only their own `zz_` file (others may be red). Mutation is a second step: run the
 tool after the wave's fixes, then launch its agent.
 

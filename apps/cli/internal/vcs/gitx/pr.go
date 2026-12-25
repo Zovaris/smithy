@@ -26,7 +26,8 @@ const prUsage = `Pull requests that follow the repo's PR template.
                                             merge a PR (default --merge) with gh or the GitHub API;
                                             refused (exit 1) unless its checks are green as smithy
                                             verify reads them: no checks, only skipped ones, a missing
-                                            required check or a push under 90s old is not green
+                                            required check or a push under 90s old is not green;
+                                            in a bot's session the tool merge does this instead
 With a template, the body must keep every heading of the template (fill them, write "N/A" when
 one doesn't apply). The title follows the commit style (smithy commit check).`
 

@@ -3,14 +3,15 @@
 No model is hard-coded, and workers don't simply inherit yours. `smithy config get
 warden.worker_model` decides:
 
-- `route` (default): `smithy route --file <task file> | --text "<words>" --kind <ship|scout> --speed <speed>
-  --domain "<the product's nouns>"` per item; launch it on the roster model it prints for the tier it picks (cheap: mechanical, read-only, small; mid: most feature work;
-  strong: risky, ambiguous, cross-cutting, or the last fix round). Look at each pick and move it one tier when you know
-  better, saying why. A domain noun is not risk: in a secret scanner or a crypto library,
-  "secret" or "crypto" in every task says what the product is, not that the task is risky: pass
-  them in `--domain` (or save them once in `route.domain`) Route's risky words are a superset of smelt's Risky list; `--board <owner/repo#n>` adds the issue's text.
+- `route` (default), per item: `smithy route --file <task file> | --text "<words>" --kind <ship|scout>
+  --speed <speed> --domain "<the product's nouns>"` prints a tier (cheap: mechanical, read-only, small;
+  mid: most feature work; strong: risky, ambiguous, cross-cutting, or the last fix round) and a roster id.
+  Launch on that id (`references/harness.md`). Look at each pick and move it one
+  tier when you know better, saying why. A domain noun is not risk: in a secret scanner "secret" in
+  every task says what the product is; pass it in `--domain` (or save it once in `route.domain`).
+  `--board <owner/repo#n>` adds the issue's text.
 - `session`: every worker on the parent session's model.
-- Any other value: that model for every worker.
+- Any other value: that model for every worker, by the name its CLI uses.
 
 A `model` the user named, for the batch or one item, always wins. The plan line shows each item's
 tier and model; `batch.json` stores it as `model`.

@@ -41,7 +41,10 @@ An MCP server on stdin/stdout that smithy agent gives every driven CLI:
   task_run, task_output
                in a daemon session: run a test, build or long command in the background; its
                digested result arrives later as a message in the session
-  model        in the session of a chat thread: the model a person names there
+  model, merge, issue, routine, wake, bot
+               in the session of a bot: the model a person names, merging what it built, filing
+               an issue, its routines, coming back later, asking or proposing another bot
+  mode         in a daemon session: ask the person who merges (auto or manual)
 --readonly keeps search, board_list, board_show, memory_search and config_get. Inputs are validated and output is capped.`
 
 // asker says who a secret_call comes from, for the question the user approves: what smithy started

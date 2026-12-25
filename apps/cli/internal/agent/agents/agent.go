@@ -4,6 +4,7 @@
 package agents
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -40,7 +41,7 @@ const agentUsage = `Harness-agnostic agent runner: runs one headless coding agen
 --role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
 (--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
 quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
-role build. Without one, only --role main|btw runs: roles.<role> (docs/roster.md).
+role build, and --model takes a roster id too (as smithy route prints it). Without one, only --role main|btw runs: roles.<role> (docs/roster.md).
 --resume <session> continues a session of the harness itself (its id is in <log>.session after a
 run with --log): the prompt is only the new message. Exit 76: it could not, and nothing ran.
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
@@ -55,7 +56,7 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   agy         agy --mode auto --dangerously-skip-permissions -p (Antigravity; --mode plan when read-only)
   copilot     copilot --allow-all-tools --no-ask-user -p (GitHub Copilot CLI; --plan when read-only)
   grok        grok --always-approve -p (xAI Grok Build; no auto-approve when read-only)
-  cursor      agent -p --force (Cursor CLI)
+  cursor      cursor-agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
   dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
   qwen        qwen -p with auto-approve (Qwen Code; no auto-approve when read-only)
@@ -138,6 +139,7 @@ type Options struct {
 	Resume                   string     // the harness session to continue; the prompt is then only the new message
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
+	asked                    string     // --model as given, a tier or roster id: a --bg run's supervisor resolves it again
 	Title                    string
 	Provider                 string
 	fail                     *string
@@ -307,8 +309,8 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	a := []string{"agent", "--timeout", minutes(o.Timeout), "--cwd", o.Cwd, "--log", log, "--effort", o.Effort}
-	if o.Model != "" {
-		a = append(a, "--model", o.Model)
+	if m := cmp.Or(o.asked, o.Model); m != "" {
+		a = append(a, "--model", m)
 	}
 	if o.ReadOnly {
 		a = append(a, "--readonly")
@@ -1296,6 +1298,13 @@ func runChosen(o Options) (rc int, plain bool) {
 		return runPick(o, p), false
 	}
 	if r, present := rosterRoleNames(); present {
+		if rosterHas(o.Model) {
+			o.asked = o.Model
+			return RunModelChain(o, o.Model, nil), false
+		}
+		if roster.Tier(o.Model).Rank() >= 0 {
+			o.asked = o.Model
+		}
 		if o.Role != "" {
 			role, min := rosterRole(o.Role, o.Model)
 			if slices.Contains(r, role) {
@@ -1415,6 +1424,16 @@ func rosterRoleNames() ([]string, bool) {
 		return roster.BuiltIns, false
 	}
 	return r.RoleNames(), r.Present
+}
+
+// rosterHas says id is a model of the user's roster, as smithy route prints it.
+func rosterHas(id string) bool {
+	r, err := roster.Current()
+	if err != nil {
+		return false
+	}
+	_, ok := r.Find(id)
+	return ok
 }
 
 // ResolveTier drops a tier name (cheap, mid, strong) that reached a CLI with no roster to resolve

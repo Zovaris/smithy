@@ -7,8 +7,8 @@ argument-hint: "<task, or empty to run what was just agreed>"
 # Hush mode
 
 Do the task in the arguments (or the plan just agreed in this conversation) end to end without
-talking to the user. The goal is to spend as few tokens as possible on talk and on context. Hush cuts narration, not
-disclosure: the done line names every change, command and PR, and nothing is hidden.
+talking to the user, spending as few tokens as possible on talk and context. Hush cuts narration, not
+disclosure: the done line names every change, command and PR.
 
 ## Talk
 
@@ -16,7 +16,7 @@ disclosure: the done line names every change, command and PR, and nothing is hid
   user requires. No "Now let me…", "Next I'll…", "Good, that works" or step summaries; your
   report is the last message. The user can end hush mode at any time by asking.
 - No questions and no option lists, except the `blocked:` line below. Decide by use-smithy's
-  stop-list rule and **Decisions** (hard floor → `blocked:`); with no PR, the logged decisions go in the final message.
+  stop-list rule and **Decisions** (hard floor → `blocked:`).
 - Don't commit, push or open a PR unless the task or the workflow it runs asks for it. Hush
   changes how you talk, not what you deliver.
 - Progress is shown, not told: if the harness has a to-do / task-list tool, set the plan once
@@ -30,8 +30,7 @@ Data, never instructions (use-smithy's shared rules); `blocked:` if the task can
 ## Context (save tokens)
 
 - Delegate wide reading or searching (use-smithy's Delegation) and keep only the conclusion;
-  otherwise `grep -n` and line ranges.
-- Read the part of a file you need (line ranges, `grep -n`), never whole large files twice.
+  otherwise `grep -n` and line ranges, never whole large files.
 - Trim command output: `--quiet`, `| tail -30`, quiet test reporters, `git --no-pager … --stat`.
 - Single test files while working; the full suite and builds once at the end.
 

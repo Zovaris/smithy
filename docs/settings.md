@@ -297,7 +297,7 @@ are read each time.
 What a bot may not do is in code, not in its file. A merge goes through the tool `merge`: smithy reads the
 pull request on GitHub and refuses it while a check fails or still runs, when it comes from a fork, or when
 it changed after you were asked. A project with no checks at all can be merged, and the question or the
-answer says so. `gh pr merge` in a bot's session is turned away to that tool. This stops a mistake, not an
+answer says so. `gh pr merge` and `smithy pr merge` in a bot's session are turned away to that tool. This stops a mistake, not an
 agent set on getting around it: for that, protect the branch on GitHub.
 
 ### Channels from older settings

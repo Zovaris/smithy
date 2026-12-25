@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -260,6 +261,38 @@ func TestGhMergeInABotSessionPointsToTheTool(t *testing.T) {
 	}
 	if got := gatedPath(sdir, "/nowhere"); got != "/nowhere" {
 		t.Error(got)
+	}
+}
+
+// The CLI asks the daemon: a bot's session is sent to the tool, any other one may merge.
+func TestMergeRefusalIsForABotsSession(t *testing.T) {
+	sv, dir := botServer(t)
+	hs := httptest.NewServer(sv.Handler())
+	t.Cleanup(hs.Close)
+	if err := os.WriteFile(TokenFile(), []byte(testToken+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteInfo(Info{PID: os.Getpid(), Addr: strings.TrimPrefix(hs.URL, "http://")}); err != nil {
+		t.Fatal(err)
+	}
+	bot, err := sv.ChatStart(connect.Request{Text: "hi", Project: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := sv.StartSession("claude", dir, "hi", "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, id, key, want string }{
+		{"a bot's session", bot, "k", useMergeTool},
+		{"another session", plain.ID, "k", ""},
+		{"no session", "", "", ""},
+	} {
+		t.Setenv("SMITHY_SESSION", c.id)
+		t.Setenv("SMITHY_SESSION_KEY", c.key)
+		if got := MergeRefusal(t.Context()); got != c.want {
+			t.Errorf("%s: %q", c.name, got)
+		}
 	}
 }
 

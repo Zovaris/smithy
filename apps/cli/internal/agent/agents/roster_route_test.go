@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func withRoster(t *testing.T, raw string) {
@@ -118,5 +119,33 @@ func TestRunModelWalksTheEntrysFallback(t *testing.T) {
 	}
 	if len(tries) != 2 || !strings.Contains(tries[0], "claude:anthropic/opus") || !strings.Contains(tries[0], "usage limit") || !strings.Contains(tries[1], "codex:openai/gpt-5") {
 		t.Errorf("tries = %q", tries)
+	}
+}
+
+// A --bg run starts again under a supervisor, which has to end on the model the first one picked.
+func TestBackgroundRunKeepsTheAskedModel(t *testing.T) {
+	for _, args := range [][]string{
+		{"--role", "build", "--model", "strong"},
+		{"--model", "strong"},
+		{"--model", "codex:openai/gpt-5"},
+		{"--role", "build", "--model", "codex:openai/gpt-5"},
+	} {
+		p, home := roleSetup(t, "main", "codex")
+		os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roster":{"models":[
+ {"id":"claude:anthropic/haiku","tier":"cheap","roles":["build"]},
+ {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]}]}}`), 0o600)
+		t.Setenv("SMITHY_TEST_AGENT_MAIN", "1")
+		log := filepath.Join(t.TempDir(), "run.log")
+		if rc, _, errOut := capture(t, func() int { return AgentMain(append(append([]string{"--bg", "--log", log}, args...), p)) }); rc != 0 {
+			t.Fatalf("%q: rc %d %s", args, rc, errOut)
+		}
+		got := ""
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && !strings.Contains(got, "answered"); time.Sleep(50 * time.Millisecond) {
+			b, _ := os.ReadFile(log)
+			got = string(b)
+		}
+		if !strings.Contains(got, "codex answered") {
+			t.Errorf("%q ran %q, want codex", args, got)
+		}
 	}
 }
