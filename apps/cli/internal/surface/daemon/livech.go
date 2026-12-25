@@ -90,8 +90,8 @@ func (sv *Server) Hub() *livech.Hub {
 	return sv.live.hub
 }
 
-// openStarts is evs without the start of each call that has ended or whose turn is over: a client that
-// reads the log from the beginning needs the end only.
+// openStarts is evs without the start of each call that has ended: a client that reads the log from the
+// beginning needs the end only. The call of a stopped turn has no end, so its start stays to tell of it.
 func openStarts(evs []store.Event) []store.Event {
 	ended := map[string]bool{}
 	keep := make([]bool, len(evs))
@@ -105,10 +105,8 @@ func openStarts(evs []store.Event) []store.Event {
 			if e.Kind == KindSessionTool {
 				ended[call] = true
 			} else {
-				keep[i] = !ended[call] && !ended[e.Session]
+				keep[i] = !ended[call]
 			}
-		case KindSessionCache: // the turn's last event
-			ended[e.Session] = true
 		}
 	}
 	out := evs[:0]

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func TestAStartCarriesShortArgumentsWithoutKeys(t *testing.T) {
 	}
 }
 
-func TestTheReplayHasOnlyTheStartsThatStillRun(t *testing.T) {
+func TestTheReplayHasOnlyTheStartsWithoutAnEnd(t *testing.T) {
 	t.Parallel()
 	ev := func(seq int64, kind, session, id string) store.Event {
 		b, _ := json.Marshal(ToolEvent{ID: id, Name: "Bash"})
@@ -93,7 +94,7 @@ func TestTheReplayHasOnlyTheStartsThatStillRun(t *testing.T) {
 	}) {
 		got = append(got, e.Seq)
 	}
-	if want := []int64{2, 4, 5, 6}; len(got) != 4 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] {
+	if want := []int64{2, 3, 4, 5, 6}; !slices.Equal(got, want) {
 		t.Fatalf("kept %v, want %v", got, want)
 	}
 }
