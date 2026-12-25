@@ -150,6 +150,9 @@ func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	if !ownOrigin(w, r) {
 		return
 	}
+	if nearby(r) {
+		r.Header.Del("Sec-WebSocket-Extensions") // nothing to save: no compression
+	}
 	sv.clients.Add(1)
 	defer func() { sv.touch(); sv.clients.Add(-1) }()
 	r, done := sv.trackSocket(r)
