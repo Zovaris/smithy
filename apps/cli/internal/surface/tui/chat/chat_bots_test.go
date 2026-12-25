@@ -168,7 +168,7 @@ func TestTalkingWithABot(t *testing.T) {
 	}
 	m = cpress(cpress(m, ckey("esc")), ckey("esc"))
 	open("new", ckey("enter"))
-	if m.current != "" || m.withBot() != "new" {
+	if m.current != "" || m.withBot() != "new" || !strings.Contains(screen(m), "Write to new, or / for commands") {
 		t.Fatalf("on %q with %q", m.current, m.withBot())
 	}
 	m = cpress(typeIn(m, "hello"), ckey("enter"))

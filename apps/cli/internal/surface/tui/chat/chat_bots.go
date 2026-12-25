@@ -112,8 +112,8 @@ func (m chatView) lastWord(id string) string {
 		msgs = m.msgs
 	}
 	for _, c := range slices.Backward(msgs) {
-		if c.who != "agent" && c.who != "you" {
-			continue
+		if text := c.kind == "" && c.tool == nil && c.sh == nil; !text || c.who != "agent" && c.who != "you" && c.who != "daemon" {
+			continue // "daemon" text is what the agent says while it works
 		}
 		for l := range strings.Lines(c.text) {
 			if l = strings.Trim(strings.TrimSpace(kit.Clean(l)), "#*`> "); l == "" {
@@ -496,7 +496,6 @@ func (m chatView) talkTo(b botNow, fresh bool) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		m.newSession()
 		m.toBot = b.Name
-		m.status("your next message starts a conversation with " + b.Name)
 		return m, nil
 	}
 	m.overlay = overlayNone

@@ -1652,7 +1652,11 @@ func (m chatView) composer(w int) []string {
 	if l, ok := m.commandLine(); ok {
 		out = append(out, row("", l))
 	} else {
-		for _, l := range strings.Split(m.input.View(), "\n") {
+		in := m.input
+		if m.current == "" && m.toBot != "" {
+			in.Placeholder = "Write to " + m.toBot + ", or / for commands"
+		}
+		for _, l := range strings.Split(in.View(), "\n") {
 			if m.shimmer > 0 {
 				l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
 			}
