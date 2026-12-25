@@ -92,6 +92,18 @@ export default function Frame() {
     return () => on.forEach(([k, f]) => removeEventListener(k, f));
   }, []);
 
+  // How much of the window the on-screen keyboard covers, for what has to end above it (the search).
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return;
+    const size = () => {
+      const kb = v.scale > 1.05 ? 0 : Math.max(0, innerHeight - v.height);
+      document.documentElement.style.setProperty("--kb", `${Math.round(kb)}px`);
+    };
+    v.addEventListener("resize", size);
+    return () => v.removeEventListener("resize", size);
+  }, []);
+
   const ss = list(l.store);
   const [f, setF] = useState(0);
   const ids = v.name === "session" ? v.id.split("+") : [];
@@ -125,6 +137,8 @@ export default function Frame() {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      // A window or the full screen covers all this: what opened would be behind it.
+      if (document.querySelector("dialog[open],.calm")) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") setPal((p) => !p);
       else if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const page = e.shiftKey && NAV.find((x) => (x.key === "-" ? "Minus" : "Digit" + x.key) === e.code);

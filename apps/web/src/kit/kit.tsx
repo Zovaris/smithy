@@ -3,7 +3,7 @@ import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { arrive } from "./move";
-import { I, type Icon, Pop } from "./ui";
+import { I, type Icon, Pop, roam } from "./ui";
 import { Face } from "./face";
 export * from "./ui";
 export { Face, Harness, useFaces, Who } from "./face";
@@ -73,21 +73,15 @@ export function Select({
   const [o, setO] = useState(false),
     [s, setS] = useState(v),
     cur = set ? v : s,
+    btn = useRef<HTMLButtonElement>(null),
     l = of.map((x) => (typeof x === "string" ? [x, ""] : x));
-  const keys = (e: KeyboardEvent) => {
-    const b = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".opt")],
-      n = b.indexOf(document.activeElement as HTMLElement);
-    if (/Arrow(Up|Down)/.test(e.key) && b.length) {
-      e.preventDefault();
-      b[(n + (e.key === "ArrowDown" ? 1 : b.length - 1)) % b.length].focus();
-    }
-  };
   return (
-    <span class="an" onKeyDown={keys}>
+    <span class="an" onKeyDown={(e) => roam(e, () => setO(true))}>
       <button
         type="button"
         class="sel"
-        aria-label={label}
+        ref={btn}
+        aria-label={`${label}: ${cur}`}
         aria-haspopup="listbox"
         aria-expanded={o}
         onClick={() => setO(!o)}
@@ -96,7 +90,7 @@ export function Select({
         <span class="cut">{cur}</span>
         <I n="chev" z={14} />
       </button>
-      <Pop open={o} close={() => setO(false)} at="end" w={w} cls="menu">
+      <Pop open={o} close={() => setO(false)} at="end" w={w} cls="menu" list={label}>
         {l.map(([t, d]) => (
           <button
             type="button"
@@ -104,6 +98,7 @@ export function Select({
             role="option"
             aria-selected={t === cur}
             onClick={() => {
+              btn.current?.focus({ preventScroll: true });
               (set ?? setS)(t);
               setO(false);
             }}
@@ -129,9 +124,10 @@ export const Menu = ({
   i?: Icon;
 }) => {
   const [o, setO] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
   return (
-    <span class="an">
-      <button type="button" class="ib s" aria-label={label} aria-expanded={o} onClick={() => setO(!o)}>
+    <span class="an" onKeyDown={(e) => roam(e, () => setO(true))}>
+      <button type="button" class="ib s" ref={btn} aria-label={label} aria-expanded={o} onClick={() => setO(!o)}>
         <I n={i} z={17} />
       </button>
       <Pop open={o} close={() => setO(false)} at="end" w={220} cls="menu">
@@ -140,6 +136,8 @@ export const Menu = ({
             type="button"
             class={`opt ${bad ? "bad" : ""}`}
             onClick={() => {
+              // Before the option goes: a window it opens gives the focus back here.
+              btn.current?.focus({ preventScroll: true });
               setO(false);
               f();
             }}
@@ -152,6 +150,7 @@ export const Menu = ({
     </span>
   );
 };
+const FIELD = ".in :is(input:not([type=checkbox],[type=radio],[type=file]),textarea):not(:disabled)";
 export function Dialog({
   open,
   close,
@@ -168,25 +167,34 @@ export function Dialog({
   w?: number;
 }) {
   const r = useRef<HTMLDialogElement>(null);
+  const out = useRef(false);
   useEffect(() => {
     const d = r.current!;
     if (open && !d.open) {
       d.showModal();
+      // Its first field takes the focus where there is a keyboard; else the window itself, so that no
+      // button looks chosen.
+      if (document.activeElement?.hasAttribute("autofocus")) return;
+      const field = matchMedia("(pointer: fine)").matches && d.querySelector<HTMLElement>(FIELD);
+      (field || d).focus({ preventScroll: true });
     } else if (!open && d.open) d.close();
   }, [open]);
   return createPortal(
     <dialog
       ref={r}
       class="dlg"
+      tabIndex={-1}
       style={{ width: w }}
       aria-label={t}
       onClose={close}
-      onClick={(e) => e.target === r.current && close()}
+      // Only a press that began outside: text selected past the edge of the window must not close it.
+      onPointerDown={(e) => (out.current = e.target === r.current)}
+      onClick={(e) => out.current && e.target === r.current && close()}
     >
       <div>
         <header>
           <h2>{t}</h2>
-          <button class="ib s" aria-label="Close" onClick={close}>
+          <button type="button" class="ib s" aria-label="Close" onClick={close}>
             <I n="x" z={16} />
           </button>
         </header>

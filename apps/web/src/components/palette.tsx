@@ -192,7 +192,11 @@ export default function Palette({ onOpenChange, onAction, theme }: P) {
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
     inp.current?.focus();
-    return () => was?.isConnected && was.focus({ preventScroll: true });
+    return () => {
+      // What it opened may have the focus already.
+      const now = document.activeElement;
+      if (was?.isConnected && (!now || now === document.body)) was.focus({ preventScroll: true });
+    };
   }, []);
   useEffect(() => box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }), [i, q]);
   const key = (e: KeyboardEvent) => {
@@ -229,7 +233,11 @@ export default function Palette({ onOpenChange, onAction, theme }: P) {
         <div class="ls" role="listbox" id={id} aria-label="Results">
           {l.map((x, n) => (
             <>
-              {l[n - 1]?.group !== x.group && <h3 key={"g" + x.group}>{x.group}</h3>}
+              {l[n - 1]?.group !== x.group && (
+                <h3 key={"g" + x.group} role="presentation">
+                  {x.group}
+                </h3>
+              )}
               <button
                 key={x.id}
                 type="button"
