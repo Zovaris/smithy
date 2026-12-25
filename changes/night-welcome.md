@@ -9,6 +9,10 @@
 - In a channel of several people each one has their own name and way of being talked to.
 - Settings has a section You, to change it, to see what smithy knows of the people in your channels, and to delete it. A change applies from your next message.
 
+### Fixed
+
+- A long folder path no longer makes the Storage page scroll sideways on a phone.
+
 ### Details
 
 - Settings `you.*` and `people`, in your own settings file only: a repo cannot set them, and `config_get`, read-only devices and the logs do not show them. `smithy config unset you` deletes yours.
