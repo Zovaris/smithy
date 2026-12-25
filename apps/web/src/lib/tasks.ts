@@ -1,6 +1,6 @@
 // The Board's data: a project's local task files (`smithy tasks`), read and moved through the
 // daemon. A card's column is its Status line; moving it rewrites that line in the file.
-import { api } from "./auth";
+import { getJSON, send } from "./client";
 
 export type { TaskBoard, TaskCard, TaskList } from "./api.gen";
 import type { TaskBoard, TaskCard, TaskList } from "./api.gen";
@@ -12,24 +12,13 @@ export const COLUMNS = [
   { id: "dropped", label: "Dropped", empty: "Nothing dropped." },
 ];
 
-export async function loadTasks(project = ""): Promise<TaskBoard> {
-  const r = await api(
+export function loadTasks(project = ""): Promise<TaskBoard> {
+  return getJSON<TaskBoard>(
     "/v1/tasks" + (project === "*" ? "?all=1" : project ? "?project=" + encodeURIComponent(project) : ""),
   );
-  if (!r.ok) throw new Error(`tasks: HTTP ${r.status}`);
-  return r.json();
 }
 
-export async function moveTask(file: string, status: string): Promise<TaskCard> {
-  const r = await api("/v1/tasks/status", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ file, status }),
-  });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
-  return b;
-}
+export const moveTask = (file: string, status: string) => send<TaskCard>("PUT", "/v1/tasks/status", { file, status });
 
 // moved is the board with one card in a new column, shown at once while the daemon writes the file.
 export function moved(b: TaskBoard, file: string, status: string): TaskBoard {
