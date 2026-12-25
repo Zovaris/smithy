@@ -79,7 +79,7 @@ func Eval(ctx context.Context, code, input string, l Limits) (out string, err er
 	case v.IsString():
 		out = v.String()
 	default:
-		if out, err = v.JSONStringify(); err != nil {
+		if out, err = stringify(rt, v); err != nil {
 			return "", jsErr(err, fn, code)
 		}
 	}
@@ -94,17 +94,31 @@ func Eval(ctx context.Context, code, input string, l Limits) (out string, err er
 // for top-level code, so the script is tried first.
 func evalStep(rt *qjs.Runtime, code string) (v *qjs.Value, fn bool, err error) {
 	v, err = rt.Eval("code.js", qjs.Code(code), qjs.FlagAsync())
-	if err != nil && strings.Contains(err.Error(), "return not in a function") {
+	// Only the engine's own error starts so: one that a tool passed on comes after its program ran.
+	if err != nil && strings.HasPrefix(err.Error(), "SyntaxError: return not in a function") {
 		fn = true
 		v, err = rt.Eval("code.js", qjs.Code("(async () => {"+code+"\n})().then((v) => v === undefined ? \"\" : typeof v === \"string\" ? v : (JSON.stringify(v) ?? \"\"))"))
 	}
 	if err == nil && v.IsPromise() {
-		var r *qjs.Value
-		r, err = v.Await()
-		v.Free()
-		v = r
+		v, err = v.Await() // it frees the promise itself
 	}
 	return v, fn, err
+}
+
+// stringify is JSON.stringify(v), "" for what has no JSON. The engine's own JSONStringify reads the text after
+// it freed it, so a short one such as [1,2] or false came back damaged.
+func stringify(rt *qjs.Runtime, v *qjs.Value) (string, error) {
+	j := rt.Context().Global().GetPropertyStr("JSON")
+	defer j.Free()
+	s, err := j.InvokeJS("stringify", v)
+	if err != nil {
+		return "", err
+	}
+	defer s.Free()
+	if !s.IsString() {
+		return "", nil
+	}
+	return s.String(), nil
 }
 
 var frameRe = regexp.MustCompile(`at (\S+) \(code\.js:(\d+):(\d+)\)`)
