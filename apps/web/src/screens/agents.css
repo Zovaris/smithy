@@ -63,8 +63,10 @@
   text-align: start;
   font-size: 14px;
 }
-.agents-models button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .agents-models button:hover {
+    background: var(--hover);
+  }
 }
 .agents-models button[aria-pressed="true"] {
   background: var(--sel);

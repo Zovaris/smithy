@@ -104,8 +104,10 @@
   min-height: 36px;
   color: var(--t-text-2);
 }
-.reach-native a:hover {
-  color: var(--t-text);
+@media (hover: hover) {
+  .reach-native a:hover {
+    color: var(--t-text);
+  }
 }
 @media (max-width: 720px) {
   .reach-tabs {
