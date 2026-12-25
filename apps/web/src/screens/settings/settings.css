@@ -143,6 +143,12 @@
   font-weight: 400;
   color: var(--t-text-3);
 }
+.num i {
+  font-size: 13px;
+  font-style: normal;
+  color: var(--t-text-3);
+  padding-right: 4px;
+}
 .set-pad {
   padding: 10px 8px;
 }

@@ -11,6 +11,9 @@ const EVENTS: Record<string, string> = {
   limited: "An agent hit its limit",
   spec_written: "Spec written",
   spec_failed: "Spec failed",
+  pr_merged: "Pull request merged",
+  ci_red: "Checks failed",
+  report: "Weekly report",
 };
 const WORDS: Record<string, Record<string, string>> = {
   "notify.kinds": EVENTS,
@@ -58,7 +61,6 @@ const WORDS: Record<string, Record<string, string>> = {
   "tend.daemon": { off: "Off", watch: "Watch", fix: "Fix" },
   "auto.mode": { labeled: "Only the ones you mark", all: "Every one" },
   "auto.merge": { manual: "I do it", auto: "By itself", main: "By itself, also into the default branch" },
-  "auto.sandbox": { off: "Off", native: "The system's own" },
   "agent.permissions": { default: "Its own default", bypass: "Everything" },
   "agent.effort": { low: "Low", medium: "Medium" },
   "btw.model": { session: "The session's own" },
@@ -66,6 +68,7 @@ const WORDS: Record<string, Record<string, string>> = {
   "notify.style": { emoji: "With icons", plain: "Plain text" },
   "sessions.auto_archive": { off: "Never", "10d": "10 days", "30d": "30 days", "90d": "90 days" },
   "session.idle_compact": { off: "Never", "15m": "15 minutes", "30m": "30 minutes", "60m": "1 hour" },
+  "session.auto_compact_percent": { "50": "50%", "60": "60%", "70": "70%", "80": "80%", "90": "90%" },
   "ui.images": { hover: "On hover", inline: "Shown" },
 };
 const of = (key: string) => WORDS[/^connect\.\w+\.kinds$/.test(key) ? "notify.kinds" : key];

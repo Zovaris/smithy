@@ -2141,6 +2141,9 @@
   background: var(--sel);
   font-size: 13px;
 }
+.tags > span:not(:has(button)) {
+  padding-right: 11px;
+}
 .tags > span button {
   width: 18px;
   height: 18px;
@@ -2162,7 +2165,7 @@
   font-size: 13px;
 }
 .adv {
-  margin: 0 auto;
+  margin: 0 auto 22px;
   display: flex;
 }
 .from {

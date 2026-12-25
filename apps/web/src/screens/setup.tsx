@@ -27,7 +27,18 @@ const Servers = lazy(() => import("./settings/servers"));
 const Storage = lazy(() => import("./settings/storage"));
 
 // These sections are the settings themselves: without them there is nothing to draw.
-const NEEDS = ["appearance", "models", "sessions", "keys", "workflow", "tend", "serve", "notifications", "advanced"];
+const NEEDS = [
+  "appearance",
+  "models",
+  "sessions",
+  "safety",
+  "keys",
+  "workflow",
+  "tend",
+  "serve",
+  "notifications",
+  "advanced",
+];
 
 type Hosts = { host: string; added: boolean }[];
 
@@ -78,13 +89,19 @@ function Launch({ st, saved }: { st: Settings; saved: () => unknown }) {
     setOn(v);
     setServe(v).then(saved, (x) => (setOn(!v), say("error: " + why(x))));
   };
+  // It only says something while auto mode is on, or while a pause is still in place.
+  if (on && st.settings.find((r) => r.key === "auto.enabled")?.value !== "true") return null;
   return (
     <SRow
       id="set-launch"
-      t="Launch new work"
-      d={on ? "Serve may launch new work." : "Serve launches nothing new until this is back on."}
+      t="Pause"
+      d={
+        on
+          ? "Keep looking for issues but start nothing new."
+          : "Nothing new starts, and Tend only watches, until you turn this off."
+      }
     >
-      <Switch label="Launch new work" on={on} set={set} />
+      <Switch label="Pause" on={!on} set={(x) => set(!x)} />
     </SRow>
   );
 }
@@ -180,7 +197,7 @@ export default function Setup() {
   };
   const go = (f: Found) => {
     pick(f.sec);
-    if (f.more || f.sec === "channels") setOpened(f.id);
+    if (f.more) setOpened(f.id);
     jump(f.id);
   };
   const ctx: Ctx = { agents: s?.agents ?? [], rows: st?.settings ?? [], saved: loadSt };
@@ -189,20 +206,29 @@ export default function Setup() {
   const config = () => {
     const extra =
       sec === "serve"
-        ? { Auto: <Launch st={st!} saved={loadSt} /> }
-        : sec === "advanced"
-          ? { Guard: <Suggested /> }
+        ? { "Auto mode": <Launch st={st!} saved={loadSt} /> }
+        : sec === "safety"
+          ? { "On the web": <Suggested /> }
           : undefined;
     return (
       <>
         <ConfigBoxes key={sec + opened} parts={partsOf(sec, st!.settings)} ctx={ctx} open={!!opened} extra={extra} />
-        {sec === "serve" && st!.prompt && (
+        {sec === "sessions" && st!.prompt && (
           <section class="box" id="set-prompt">
-            <h2>System prompt</h2>
+            <h2>
+              System prompt
+              <span class="sp" />
+              <span class="set-note">What smithy tells every agent about itself</span>
+            </h2>
             <div>
               <SRow
-                t={st!.prompt.active ? "Your file replaces the default prompt" : "The default prompt is in use"}
-                d={<span class="set-mono set-wrap">{st!.prompt.path}</span>}
+                t={st!.prompt.active ? "Yours is in use" : "Smithy's own is in use"}
+                d={
+                  <span class="set-wrap">
+                    {st!.prompt.active ? "Delete this file to go back to smithy's: " : "To replace it, write yours in "}
+                    <code>{st!.prompt.path}</code>
+                  </span>
+                }
               />
             </div>
           </section>
@@ -223,7 +249,7 @@ export default function Setup() {
     if (sec === "agents") return <Agents s={s!} reload={load} />;
     if (sec === "kit") return <SessionKit s={s!} reload={load} />;
     if (sec === "keys") return <Keys st={st!} saved={loadSt} />;
-    if (sec === "devices") return <Devices />;
+    if (sec === "devices") return <Devices st={st} ctx={ctx} open={!!opened} />;
     if (sec === "appearance") return <Appearance st={st!} ctx={ctx} />;
     if (sec === "servers") return <Servers />;
     if (sec === "models") return <Models st={st!} ctx={ctx} open={!!opened} />;
@@ -234,9 +260,7 @@ export default function Setup() {
       return (
         <>
           <Channels st={st} />
-          {st && (
-            <ConfigBoxes parts={partsOf(sec, st.settings)} ctx={ctx} open={!!opened} fold="Nothing is set here yet" />
-          )}
+          {st && <ConfigBoxes parts={partsOf(sec, st.settings)} ctx={ctx} open={!!opened} />}
         </>
       );
     return config();

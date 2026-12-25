@@ -3,6 +3,9 @@ import { useEffect, useState } from "preact/hooks";
 import { Box, Btn, Empty, I, Row, Seg } from "../../kit/kit";
 import { currentServer } from "../../lib/auth";
 import { type Device, lastSeen, listDevices, type Pairing, pairDevice, qrPath, revokeDevice } from "../../lib/servers";
+import type { Settings } from "../../lib/actions";
+import { partsOf } from "../../lib/settingsnav";
+import { ConfigBoxes, type Ctx } from "./config";
 import { signedBy, signOut } from "../../lib/signout";
 import { Ask, copy, type Question, say, SRow, why } from "./parts";
 
@@ -94,7 +97,7 @@ function Here() {
   );
 }
 
-export default function Devices() {
+export default function Devices({ st, ctx, open }: { st: Settings | null; ctx: Ctx; open?: boolean }) {
   const [tick, setTick] = useState(0);
   const [ds, setDs] = useState<Device[] | null>(null);
   const [err, setErr] = useState("");
@@ -171,6 +174,7 @@ export default function Devices() {
         </div>
       </section>
       <Pair onPaired={() => setTick((n) => n + 1)} />
+      {st && <ConfigBoxes parts={partsOf("devices", st.settings)} ctx={ctx} open={open} />}
       <Ask q={q} close={() => setQ(null)} />
     </>
   );
