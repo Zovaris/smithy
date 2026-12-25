@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- The app uses less battery while bots work: faces, forge and dots move together at 30 frames a second instead of at the rate of the screen, and a page you do not see stops asking for numbers.
+- The app does less while bots work: faces, forge and dots move together at 30 frames a second instead of at the rate of the screen, and a page you do not see stops asking for numbers.
 - "Reduce motion" in Settings now stills everything, as the system's own setting does.
 - On a phone the page no longer moves down when the row of bots appears.
 - The Board says why a read failed.
