@@ -12,8 +12,10 @@
   overflow-wrap: anywhere;
   transition: background-color 0.14s;
 }
-.pl-list > a:hover {
-  background: var(--t-raised);
+@media (hover: hover) {
+  .pl-list > a:hover {
+    background: var(--t-raised);
+  }
 }
 .pl-list .tx b {
   font-weight: 600;

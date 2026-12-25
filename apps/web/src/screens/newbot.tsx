@@ -416,7 +416,7 @@ function Runs({
           <button
             type="button"
             class="sel"
-            aria-label="Agent"
+            aria-label={`Agent: ${agent ? agentName(agent) : role ? `The ${role} role` : "The default agent"}`}
             aria-expanded={pop === "agent"}
             onClick={() => setPop(pop === "agent" ? "" : "agent")}
           >
@@ -447,7 +447,7 @@ function Runs({
             <button
               type="button"
               class="sel"
-              aria-label="Model and effort"
+              aria-label={`Model and effort: ${[model || (cur?.kind === "api" ? "Pick a model" : "Its default model"), effort].filter(Boolean).join(", ")}`}
               aria-expanded={pop === "model"}
               onClick={() => setPop(pop === "model" ? "" : "model")}
             >

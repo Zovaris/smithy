@@ -373,7 +373,7 @@ function View({ view, onOpen }: { view: StatsView; onOpen: (r: StatsRow) => void
         return (
           !!shown.length && (
             <Box t={p.title || view.name} r={<span class="t3">{p.rows.length}</span>}>
-              <div class="tw">
+              <div class="tw" tabIndex={0} role="region" aria-label={p.title || view.name}>
                 <table class="tl2 stats-table">
                   <thead>
                     <tr>

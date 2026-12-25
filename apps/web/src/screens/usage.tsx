@@ -34,7 +34,7 @@ const usd = (n?: number) => (n == null ? "not reported" : "$" + n.toFixed(2));
 
 function Table({ first, rows, agents }: { first: string; rows: [string, Use][]; agents?: boolean }) {
   return (
-    <div class="tw">
+    <div class="tw" tabIndex={0} role="region" aria-label={`Use by ${first.toLowerCase()}`}>
       <table class="usage-table">
         <thead>
           <tr>
@@ -224,7 +224,7 @@ export default function Usage() {
       )}
       {life && week.length > 1 && (
         <Box t="Last 7 days" r={<span class="t3">All projects, ${spent.toFixed(2)}</span>}>
-          <div class="tw">
+          <div class="tw" tabIndex={0} role="region" aria-label="Last 7 days">
             <table class="usage-table usage-week">
               <thead>
                 <tr>

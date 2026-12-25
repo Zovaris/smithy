@@ -423,6 +423,10 @@
   .set-page .set-txt .inp {
     width: 100%;
   }
+  /* Under 16px a phone zooms the page into the field. */
+  .set-page .set-txt .inp {
+    font-size: 16px;
+  }
   .set-range input {
     width: 220px;
   }

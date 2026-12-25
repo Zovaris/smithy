@@ -297,10 +297,11 @@ func (sv *Server) closeAnswered(id, answer, by string) {
 	}
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	if d := sv.decisions[id]; d == nil || d.Outcome != nil {
+	d := sv.decisions[id]
+	if d == nil || d.Outcome != nil {
 		return
 	}
-	if o, err := sv.answerLocked(id, answer, by); err == nil && o.Won {
+	if _, err := sv.recordLocked(d, answer, by); err == nil {
 		sv.markRoutedLocked(id)
 	}
 }

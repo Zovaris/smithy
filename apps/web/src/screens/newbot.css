@@ -95,3 +95,9 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+@media (max-width: 720px) {
+  /* A finger's height around the words, without moving the lines. */
+  .newbot-hint a {
+    padding-block: 14px;
+  }
+}

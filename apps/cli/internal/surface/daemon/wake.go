@@ -268,7 +268,7 @@ func (sv *Server) WakeDue(now time.Time) {
 	looks := map[string]bool{}
 	sv.mu.Lock()
 	for id, l := range sv.sessions {
-		if len(l.s.Wakes) == 0 || l.s.Archived || l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
+		if len(l.s.Wakes) == 0 || l.s.Archived || l.midTurn() {
 			continue
 		}
 		all = append(all, id)

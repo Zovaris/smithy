@@ -26,6 +26,7 @@ import {
 } from "../../lib/storage";
 import { plural } from "../../lib/text";
 import { Ask, Pick, type Question, say, SRow, why } from "./parts";
+import { Failed } from "../failed";
 
 const DAYS = [7, 30, 90, 365];
 // What the count of each kind counts; the rest are files.
@@ -235,14 +236,10 @@ export default function Storage() {
 
   return (
     <>
-      {err && (
-        <p class="set-err" role="alert">
-          Could not read the storage: {err}
-        </p>
-      )}
+      {err && <Failed what="the storage" err={err} again={loadR} />}
       <div id="set-disk">
         {!r && !err && <p class="set-none">Measuring the storage</p>}
-        {r && (
+        {r && !err && (
           <>
             <div class="disk">
               <b>{bytes(r.total)}</b>
@@ -275,13 +272,9 @@ export default function Storage() {
         )}
       </div>
       <div id="set-worktrees">
-        {wErr && (
-          <p class="set-err" role="alert">
-            Could not list the worktrees: {wErr}
-          </p>
-        )}
+        {wErr && <Failed what="the worktrees" err={wErr} again={loadW} />}
         {!wt && !wErr && <p class="set-none">Listing the worktrees</p>}
-        {wt && (
+        {wt && !wErr && (
           <>
             <Box t="Worktrees">
               <SRow t="Delete them after the merge" d="Only a clean one that no session works in.">

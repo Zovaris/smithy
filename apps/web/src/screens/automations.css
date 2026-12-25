@@ -100,8 +100,10 @@
   text-align: start;
   white-space: nowrap;
 }
-.auto-runs > li > button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .auto-runs > li > button:hover {
+    background: var(--hover);
+  }
 }
 .auto-runs > li > button > .cut {
   flex: 1;
@@ -218,9 +220,11 @@
   font-size: 13px;
   color: var(--t-text-2);
 }
-.auto-all:hover {
-  background: var(--hover);
-  color: var(--t-text);
+@media (hover: hover) {
+  .auto-all:hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
 }
 .auto-fields {
   display: flex;
@@ -279,4 +283,9 @@
 }
 .row .runs .ok {
   background: color-mix(in srgb, var(--t-text) 55%, transparent);
+}
+@media (max-width: 720px) {
+  .auto-all {
+    min-height: 44px;
+  }
 }

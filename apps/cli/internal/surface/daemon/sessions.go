@@ -111,6 +111,7 @@ type live struct {
 	history          []Exchange
 	asks             int
 	stopped          bool
+	cut              bool // no turn runs: a restart cut it, and a question it left can still be answered
 	lastDiff         string
 	links            *SessionLinks
 	hidden           []string // links removed by hand (session_unlink)
@@ -281,23 +282,56 @@ func (sv *Server) applySession(e store.Event) {
 	}
 }
 
+const (
+	cutDetail = "the daemon restarted during the turn; send a message to go on"
+	cutAnswer = "closed: smithy restarted, so nobody waits for this answer"
+)
+
+// failOrphans settles what an earlier daemon left. A question whose asker went with it is closed with the
+// reason. One that smithy carries out itself (a merge, a model, a mode, a routine, a bot) still works, so
+// the session it came from needs the person, not a retry.
 func (sv *Server) failOrphans() {
+	open := map[string]*Decision{}
 	for id, d := range sv.decisions {
-		if strings.HasPrefix(id, "perm:") && d.Outcome == nil {
-			_, _ = sv.answerLocked(id, "deny", "smithy")
+		if d.Outcome != nil {
+			continue
+		}
+		kind, _, _ := strings.Cut(id, ":")
+		if l := sv.sessions[d.Session]; kind == "perm" || kind == "workflow" || kind == "ask" && l != nil && l.orphan() {
+			if _, err := sv.recordLocked(d, cutAnswer, "smithy"); err == nil {
+				sv.markRoutedLocked(id)
+			}
+		} else if first := open[d.Session]; d.Session != "" && (first == nil || d.Asked.Before(first.Asked)) {
+			open[d.Session] = d
 		}
 	}
 	for id, l := range sv.sessions {
 		if l.compaction.State == "queued" || l.compaction.State == "running" {
 			_ = sv.writeCompactionLocked(id, compactionRecord{State: "failed", Detail: "compaction was interrupted; retry with /compact"})
 		}
-		if l.owner > 0 && ownerAlive(l.owner, l.ownerStart) {
+		if !l.orphan() {
 			continue
 		}
-		if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
-			sv.setStatusLocked(id, StatusFailed, "the daemon restarted during the turn; send a message to go on")
+		if d := open[id]; d != nil {
+			sv.setStatusLocked(id, StatusNeedsYou, d.Question)
+			l.cut = true
+			continue
 		}
+		sv.setStatusLocked(id, StatusFailed, cutDetail)
 	}
+}
+
+// orphan reports whether a restart cut the session's turn, now or before.
+func (l *live) orphan() bool {
+	if l.owner > 0 && ownerAlive(l.owner, l.ownerStart) {
+		return false
+	}
+	return l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou || l.s.Status == StatusFailed && l.s.Detail == cutDetail
+}
+
+// midTurn reports whether the session works or waits for an answer inside a turn.
+func (l *live) midTurn() bool {
+	return l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou && !l.cut
 }
 
 var ownerAlive = auto.AliveAs
@@ -309,6 +343,7 @@ func (sv *Server) setStatusLocked(id, status, detail string) {
 	}
 	if _, err := sv.appendLocked(KindSessionStatus, id, map[string]string{"status": status, "detail": detail}); err == nil {
 		l.s.Status, l.s.Detail, l.s.Updated = status, detail, time.Now().UTC()
+		l.cut = l.cut && status == StatusNeedsYou
 		if status == StatusWorking {
 			sv.kickChanges(id)
 		} else if status != StatusNeedsYou {
@@ -687,7 +722,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 			r.Close()
 		}
 	}
-	wait := l.s.Status != StatusWorking && l.s.Status != StatusNeedsYou && sv.mustWaitLocked()
+	wait := !l.midTurn() && sv.mustWaitLocked()
 	err := sv.queueLocked(l, msg, by)
 	if err == nil && wait {
 		sv.enqueueLocked(l)
@@ -711,7 +746,7 @@ func (sv *Server) queueLocked(l *live, msg, by string) error {
 		l.history = append(l.history, Exchange{"user", msg})
 		l.s.Active, l.by = time.Now().UTC(), by
 	}
-	if l.s.Status != StatusNeedsYou && l.slot == nil { // else it still waits, for an answer or for its turn
+	if (l.s.Status != StatusNeedsYou || l.cut) && l.slot == nil { // else it still waits, for an answer or for its turn
 		sv.setStatusLocked(l.s.ID, StatusWorking, "")
 	}
 	return err
@@ -761,7 +796,7 @@ func (sv *Server) SetSessionModel(id, model, effort string) (Session, error) {
 	if err := ValidEffort(l.s.Agent, effort); err != nil {
 		return Session{}, fmt.Errorf("%w: %v", errBadRequest, err)
 	}
-	if l.s.Status == StatusWorking || l.s.Status == StatusNeedsYou {
+	if l.midTurn() {
 		return Session{}, fmt.Errorf("%w: the session is mid-turn; wait for it or /stop it first", errBusy)
 	}
 	if _, err := sv.appendLocked(KindSessionModel, id, map[string]string{"model": model, "effort": effort}); err != nil {

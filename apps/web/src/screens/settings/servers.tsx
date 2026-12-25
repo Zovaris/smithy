@@ -25,6 +25,7 @@ import {
 import type { Sess } from "../../lib/store";
 import { transport } from "../../lib/transport";
 import { Ask, Field, Modal, type Question, say, SRow, why } from "./parts";
+import { Failed } from "../failed";
 
 // read is a GET on a server: this machine's daemon straight, a saved one through the /v1/servers proxy.
 async function read<T>(server: string, path: string): Promise<T> {
@@ -261,6 +262,7 @@ export default function Servers() {
   const [l, retry] = useServers();
   const [def, setDef] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [lost, setLost] = useState("");
   const [peers, setPeers] = useState<Peer[]>([]);
   const [add, setAdd] = useState<string | null>(null);
   const [rename, setRename] = useState<{ from: string; to: string } | null>(null);
@@ -268,8 +270,8 @@ export default function Servers() {
   const [trying, setTrying] = useState("");
   const load = () => {
     getJSON<{ default?: string; error?: string }>("/v1/servers").then(
-      (x) => (setDef(x.default ?? ""), setError(x.error ?? "")),
-      (e) => setError(why(e)),
+      (x) => (setDef(x.default ?? ""), setError(x.error ?? ""), setLost("")),
+      (e) => setLost(why(e)),
     );
     listPeers().then(
       (p) => setPeers(p.peers ?? []),
@@ -366,6 +368,7 @@ export default function Servers() {
           />
         ))}
       </div>
+      {lost && <Failed what="the other servers" err={lost} again={changed} />}
       {error && (
         <p class="set-err" role="alert">
           {error}
