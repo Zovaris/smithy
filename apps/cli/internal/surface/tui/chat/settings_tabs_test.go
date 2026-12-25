@@ -15,7 +15,7 @@ func TestConfigTabsSplitTheSettings(t *testing.T) {
 	t.Parallel()
 	m := configChat(knownRows()...)
 	out := ansi.Strip(screen(m))
-	for _, g := range []string{"Appearance", "Agent", "Models", "Notify", "Advanced"} {
+	for _, g := range []string{"Appearance", "You", "Agent", "Models", "Notify", "Advanced"} {
 		if !strings.Contains(out, g) {
 			t.Fatalf("tab %q missing:\n%s", g, out)
 		}
@@ -29,11 +29,11 @@ func TestConfigTabsSplitTheSettings(t *testing.T) {
 		}
 	}
 	m = cpress(m, ckey("tab"))
-	if got := cfgTabName(m); got != "Agent" {
+	if got := cfgTabName(m); got != "You" {
 		t.Fatalf("tab moves to %q", got)
 	}
 	m = cpress(cpress(m, ckey("tab")), ckey("shift+tab"))
-	if got := cfgTabName(m); got != "Agent" {
+	if got := cfgTabName(m); got != "You" {
 		t.Fatalf("shift+tab moves back, at %q", got)
 	}
 	m = cfgOnTab(t, m, "Models")
@@ -162,7 +162,7 @@ func TestConfigTabsHaveABlankLineUnder(t *testing.T) {
 	t.Parallel()
 	m := configChat(knownRows()...)
 	for _, g := range m.cfgTabs() {
-		if out := screen(cfgOnTab(t, m, g)); !blankUnderTabs(t, out, "Appearance   Agent") {
+		if out := screen(cfgOnTab(t, m, g)); !blankUnderTabs(t, out, "Appearance   You   Agent") {
 			t.Fatalf("%s: no blank line under the tabs:\n%s", g, out)
 		}
 	}
@@ -178,7 +178,7 @@ func TestConfigEveryRowSitsUnderAHeading(t *testing.T) {
 	for _, g := range m.cfgTabs() {
 		m := cfgOnTab(t, m, g)
 		lines := strings.Split(screen(m), "\n")
-		y := rowOf(t, m, "Appearance   Agent")
+		y := rowOf(t, m, "Appearance   You   Agent")
 		if s := strings.TrimSpace(lines[y+2]); !heads[s] {
 			t.Fatalf("%s: first row %q sits under no heading", g, s)
 		}

@@ -28,6 +28,7 @@ var enums = map[string][]string{
 	"remote.tailnet":               {"on", "off"},
 	"notify.style":                 {"emoji", "plain"},
 	"auto.merge":                   {"manual", "auto", "main"},
+	"you.talk":                     Talks,
 	"ui.theme":                     {"steel", "frost", "plum", "moss", "dune", "dusk", "rose", "flexoki", "tinta"},
 	"ui.transparency":              {"auto", "on", "off"},
 	"ui.images":                    {"hover", "inline"},
@@ -35,7 +36,7 @@ var enums = map[string][]string{
 	"ui.home_art":                  {"random", "off", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"},
 }
 
-var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.sounds": true, "ui.sounds_needs": true, "ui.sounds_done": true, "ui.sounds_failed": true, "ui.sounds_bot": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
+var bools = map[string]bool{"auto.enabled": true, "auto.paused": true, "tend.offered": true, "you.asked": true, "auto.retry_stronger": true, "auto.sandbox_weaker_net": true, "decide.enabled": true, "guard.enabled": true, "agent.code_mode": true, "ui.reduce_motion": true, "ui.sounds": true, "ui.sounds_needs": true, "ui.sounds_done": true, "ui.sounds_failed": true, "ui.sounds_bot": true, "ui.splash": true, "ui.agent_tabs": true, "board.linear_sync": true, "session.auto_compact": true, "kit.mcp": true, "daemon.socket": true, "files.show_sensitive": true,
 	"ci.none": true, "git.worktree_auto_remove": true, "remote.tailnet_ephemeral": true}
 
 var numbers = map[string]bool{"warden.max": true, "warden.stuck_minutes": true, "ask.timeout": true, "agent.timeout": true,
@@ -50,7 +51,7 @@ var decimals = map[string]bool{"auto.max_cost_per_day": true, "session.goal_max_
 var atLeastOne = map[string]bool{"warden.max": true, "auto.every": true, "schedule.grace": true}
 
 var lists = map[string]bool{"kit.skills_off": true, "route.domain": true, "watch.events": true, "tend.watch": true, "auto.sources": true, "auto.statuses": true, "auto.spec_statuses": true, "auto.sandbox_domains": true, "guard.fetch_block": true, "guard.fetch_allow": true, "notify.kinds": true,
-	"linear.team": true, "linear.project": true, "linear.states": true}
+	"linear.team": true, "linear.project": true, "linear.states": true, "you.accounts": true}
 
 var (
 	chainEntryRe = regexp.MustCompile(`^(session|api:[A-Za-z0-9._/@+-]{1,160}|acp:[a-z][a-z0-9_-]{0,63}|[a-z][a-z0-9_-]{0,63}(:[A-Za-z0-9._:/@+][A-Za-z0-9._:/@+-]{0,127})?)$`)
@@ -433,7 +434,7 @@ func OwnerOnly(key string) bool {
 			return true
 		}
 	}
-	if UserOnly(key) && !channelKey(key) || key == ChannelsKey || strings.HasPrefix(key, ChannelsKey+".") ||
+	if UserOnly(key) && !channelKey(key) && !Personal(key) || key == ChannelsKey || strings.HasPrefix(key, ChannelsKey+".") ||
 		strings.HasPrefix(key, "connect.") && strings.HasSuffix(key, ".users") {
 		return true
 	}

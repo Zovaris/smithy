@@ -16,6 +16,7 @@ type Named struct{ Key, Label string }
 
 // Curated are the settings people change, in the order the TUI's /config lists them first.
 var Curated = []Named{
+	{"you.name", "Your name"}, {"you.language", "Answer me in"}, {"you.talk", "How to talk to me"}, {"you.words", "In my own words"}, {"you.work", "What I work on"},
 	{"ui.theme", "Theme"}, {"chat.transcript", "Transcript"}, {"chat.sidebar", "Sidebar"}, {"ui.agent_tabs", "Show agent tabs"}, {"ui.images", "Chat images"}, {"ui.reduce_motion", "Reduce motion"}, {"ui.splash", "Splash"}, {"ui.home_art", "Home background"}, {"ui.home_art_vis", "Background visibility"}, {"ui.transparency", "Translucent window"}, {"ui.transparency_level", "Transparency"}, {"ui.voice", "Read-aloud voice"}, {"ui.sounds", "Sounds"},
 	{"session.model", "New sessions start with model"}, {"btw.model", "Side questions (/btw) run on"}, {"roles.main", "Main model chain"}, {"roles.btw", "/btw model chain"},
 	{"agent.effort", "Effort"}, {"agent.permissions", "Agent permissions"}, {"agent.code_mode", "Code mode"}, {"agent.timeout", "Turn timeout"}, {"kit.mcp", "smithy MCP server"},
@@ -27,6 +28,7 @@ var Curated = []Named{
 // labels name the other settings so they read without the config key.
 var labels = map[string]string{
 	"usage.interval": "Usage scripts run every (min)", "usage.timeout": "Usage script timeout (s)",
+	"you.accounts": "My accounts in chat apps", "you.asked": "Asked who I am", "people": "Other people in my channels",
 	"tend.offered": "Tend offer answered", "tasks.location": "Task lists live in", "tasks.commit": "Commit specs and tasks", "tasks.ignore": "Keep uncommitted tasks out by",
 	"git.branch": "Branch name template", "git.worktree": "Worktree path template", "git.worktree_auto_remove": "Remove merged worktrees on their own",
 	"git.verify_signatures": "Check commit signatures on pull",
