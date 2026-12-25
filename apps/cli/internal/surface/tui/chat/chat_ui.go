@@ -86,6 +86,8 @@ type chatSession struct {
 	goal, goalState          string
 	dir                      string // the folder it started in; "" for batch events
 	parent, role             string
+	bot, channel, routine    string // the bot that answers in it, where, and the routine that started it
+	cut                      bool   // it goes on in another session
 	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
@@ -354,6 +356,11 @@ func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		m.setMode((m.mode + 1) % 3)
 		return true, nil
 	case "tab":
+		if m.botsOn {
+			n, cmd := m.openBots()
+			*m = n.(chatView)
+			return true, cmd
+		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 		return true, nil
 	case "1", "2", "3", "4", "5":
@@ -405,6 +412,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.ver++
 		*m.at = anchor{}
 	case "agents", "sessions":
+		m.botsOn = false
 		if arg != "" {
 			if m.sessionByID(arg) != nil {
 				m.open(arg)
@@ -721,7 +729,7 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case overlayChannels:
 		return m.channelsKey(msg)
 	case overlayBots:
-		return m.botsKey(k)
+		return m.botsKey(msg)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {
@@ -811,7 +819,10 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // agentsKey is the agents panel: move, open a session, stop it, start a new one.
 func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	switch k {
-	case "tab", "esc":
+	case "tab":
+		m.showArchived, m.sessSearch = false, false
+		return m.openBots()
+	case "esc":
 		m.overlay, m.showArchived, m.sessSearch = overlayNone, false, false
 	case "ctrl+k":
 		return m, m.openPalette("")
@@ -886,7 +897,7 @@ func (m chatView) palItems() []palItem {
 	}
 	cycle := func(m *chatView) tea.Cmd { m.setMode((m.mode + 1) % 3); return nil }
 	step := func(m *chatView, dir int) tea.Cmd { m.setMode((m.mode + chatMode(3+dir)) % 3); return nil }
-	agents := func(m *chatView) tea.Cmd { m.overlay = overlayAgents; return nil }
+	agents := func(m *chatView) tea.Cmd { m.overlay, m.botsOn = overlayAgents, false; return nil }
 	all = append(all,
 		palItem{group: "ACTIONS", glyph: "+", color: t.Muted, label: "New session", hint: "your next message starts it", key: "/new", run: func(m *chatView) tea.Cmd { m.newSession(); return nil }},
 		palItem{group: "ACTIONS", glyph: t.G.Sel, color: t.Muted, label: "Agent and model", hint: m.agentLabel(), key: "ctrl+l", run: func(m *chatView) tea.Cmd { m.openPicker(overlayPicker); return m.loadSetup(false) }},
@@ -895,7 +906,7 @@ func (m chatView) palItems() []palItem {
 			return m.loadSetup(false)
 		}},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Verbosity: " + m.mode.String(), hint: "minimal · expandable · verbose", key: "ctrl+o", run: cycle},
-		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions and waiting items", key: "tab", run: agents},
+		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions; tab again for the bots", key: "tab", run: agents},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Background tasks", hint: "!&cmd starts one", key: "ctrl+t", run: func(m *chatView) tea.Cmd { n, c := m.openJobs(); *m = n; return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Open the web UI", hint: "same sessions in the browser", key: "/web", run: func(m *chatView) tea.Cmd { _, c := m.openWeb(); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
@@ -1240,6 +1251,8 @@ func (m chatView) chipClick(x, y int) (tea.Model, tea.Cmd, bool) {
 	}
 	parts := strings.Split(m.agentModel(), " "+m.th.G.Dot+" ")
 	switch {
+	case m.withBot() != "" && hit(" "+m.withBot()+" "):
+		return run("/bots")
 	case hit(" effort "):
 		return run("/effort")
 	case len(parts) > 1 && hit(" "+parts[1]+" "):

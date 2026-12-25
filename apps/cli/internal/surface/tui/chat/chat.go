@@ -134,6 +134,9 @@ type chatView struct {
 	schedSt      scheduledView      // the open /scheduled
 	chans        channelsView       // the open /channels
 	bots         botsView           // the open /bots
+	botsOn       bool               // tab opens the bots, the view it was left on, and not the sessions
+	toBot        string             // the bot the next message starts a conversation with; "" for a coding session
+	away         bool               // the terminal lost the focus: nothing on screen counts as read
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
 	queue        queuePanel   // /queue state
@@ -743,7 +746,7 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, motion := msg.(tea.MouseMotionMsg); !motion {
 		cmd = tea.Batch(cmd, m.gfxCmd(shown))
 	}
-	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
+	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll(), m.readHere())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -766,6 +769,12 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 	}
 	switch msg := msg.(type) {
+	case tea.BlurMsg:
+		m.away = true
+		return m, nil
+	case tea.FocusMsg:
+		m.away = false
+		return m, nil
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadServices())
 	case statsMsg:
@@ -1568,6 +1577,7 @@ func (m chatView) finish(out []string, w int) tea.View {
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	if m.imagesOnScreen() || m.overlay == overlayAsk && m.askPreviews() {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
@@ -1701,6 +1711,9 @@ func (m chatView) metaChips() string {
 	t := m.th
 	parts := strings.Split(m.agentModel(), " "+t.G.Dot+" ")
 	var out []string
+	if b := m.withBot(); b != "" {
+		out = append(out, m.chip(" "+b+" ", t.Accent, t.Overlay, true))
+	}
 	for i, s := range parts {
 		if s == "" {
 			continue

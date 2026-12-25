@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -163,10 +164,11 @@ func (m chatView) agentTreeRows(iw int) (rows, urls []string) {
 		}
 		return s.id
 	}
+	who := func(s chatSession) string { return cmp.Or(s.bot, harnessName(s.agent)) }
 	for d, s := range ancestors(m.sessions, m.current) {
 		glyph, accent := m.sessionGlyph(s.state)
-		left := dim.Render(strings.Repeat(" ", min(d, 6))+"↑ ") + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title(s)), max(iw-6-ansi.StringWidth(harnessName(s.agent)), 4)))
-		rows = append(rows, two(left, dim.Render(harnessName(s.agent))))
+		left := dim.Render(strings.Repeat(" ", min(d, 6))+"↑ ") + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title(s)), max(iw-6-ansi.StringWidth(who(s)), 4)))
+		rows = append(rows, two(left, dim.Render(who(s))))
 		urls = append(urls, "session:"+s.id)
 	}
 	for _, r := range descendants(m.sessions, m.current, m.sideShut) {
@@ -183,7 +185,7 @@ func (m chatView) agentTreeRows(iw int) (rows, urls []string) {
 		}
 		s := r.s
 		glyph, accent := m.sessionGlyph(s.state)
-		harness := harnessName(s.agent)
+		harness := who(s)
 		left := dim.Render(pad+"└ ") + t.Fg(accent).Render(glyph) + " " + txt.Render(kit.Short(kit.Clean(title(s)), max(iw-6-2*min(r.depth, 6)-ansi.StringWidth(harness), 4)))
 		rows = append(rows, two(left, dim.Render(harness)))
 		urls = append(urls, "session:"+s.id)
