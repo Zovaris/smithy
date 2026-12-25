@@ -199,11 +199,11 @@ to do. The person's own text and the bot's answers keep their language.
 | Home | Say what you want, to a bot or a new session. Under it, what waits for you and what is recent |
 | Decisions, Sessions, Bots, Projects | One list each, with search. Background runs are a list of their own at the end of Sessions |
 | Board | What is being worked on now, large and first. Next, in order, and done under it |
-| Plans | The tickets of a plan and which can start |
+| Plans | Why a plan exists, the conversation it came from, and its tasks: Start on the ones that can, what the others wait for |
 | Automations | Today as a line of time, then routines with their last runs, then what bots wait for |
 | Memory | What was learned and waits for your yes, then what is kept, by project |
 | Agents, Skills, Tools, Apps | What smithy can use, who uses it, how much, and a switch |
-| Stats | What was done, and what works now |
+| Stats | What was done in the last 24 hours, 7 days or 30 days, and what works now |
 | Usage | What is left of each subscription, and what each hour, day, agent and model cost |
 | Bench | The same 20 tasks with your skills and without them, to know if they are worth their tokens |
 | Settings | One list of sections; a row is a name, one line of help and its control |
