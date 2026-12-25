@@ -120,10 +120,12 @@ func (sv *Server) readFrom(t *Tail, file string, off int64, h string, rotated bo
 			}
 			continue
 		}
+		// First what the line asks, then that it was read: a daemon killed in between reads it again, and a
+		// question known already is not asked twice.
+		sv.Ingest(e, t.Source)
 		if err := sv.commit(e, t.Source, cur); err != nil {
 			return err
 		}
-		sv.Ingest(e, t.Source)
 	}
 }
 
