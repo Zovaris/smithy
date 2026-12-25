@@ -251,7 +251,7 @@ func TestGhMergeInABotSessionPointsToTheTool(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(real, "gh"), []byte("#!/bin/sh\necho real \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	path := gatedPath(sdir, real+":/usr/bin:/bin")
+	path := gatedPath(sdir, real+":/usr/bin:/bin", useMergeTool)
 	gh := func(args ...string) (string, error) {
 		c := exec.Command(filepath.Join(sdir, "bin", "gh"), args...)
 		c.Env = []string{"PATH=" + path}
@@ -267,7 +267,7 @@ func TestGhMergeInABotSessionPointsToTheTool(t *testing.T) {
 	if out, err := gh("pr", "create", "--title", "a b"); err != nil || out != "real pr create --title a b\n" {
 		t.Errorf("%q %v", out, err)
 	}
-	if got := gatedPath(sdir, "/nowhere"); got != "/nowhere" {
+	if got := gatedPath(sdir, "/nowhere", useMergeTool); got != "/nowhere" {
 		t.Error(got)
 	}
 }
@@ -291,8 +291,23 @@ func TestMergeRefusalIsForABotsSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	helper, err := sv.newSession(bot, "claude", "", "", dir, "help", "session:"+bot, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deeper, err := sv.newSession(helper.ID, "claude", "", "", dir, "help", "session:"+helper.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, err := sv.newSession(plain.ID, "claude", "", "", dir, "help", "session:"+plain.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct{ name, id, key, want string }{
 		{"a bot's session", bot, "k", useMergeTool},
+		{"one that the bot started", helper.ID, "k", askTheBot},
+		{"one that that one started", deeper.ID, "k", askTheBot},
+		{"one that a person's session started", mine.ID, "k", ""},
 		{"another session", plain.ID, "k", ""},
 		{"no session", "", "", ""},
 	} {
@@ -300,6 +315,9 @@ func TestMergeRefusalIsForABotsSession(t *testing.T) {
 		t.Setenv("SMITHY_SESSION_KEY", c.key)
 		if got := MergeRefusal(t.Context()); got != c.want {
 			t.Errorf("%s: %q", c.name, got)
+		}
+		if got := sv.mergeWay(c.id); c.id != "" && got != c.want {
+			t.Errorf("%s, by its gh: %q", c.name, got)
 		}
 	}
 }

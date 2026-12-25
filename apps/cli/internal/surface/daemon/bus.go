@@ -78,6 +78,9 @@ func (sv *Server) setBus(r Runner, id string) {
 			as.SetApps(func() bool { return sv.hasApps(k) })
 		}
 	}
+	if ms, ok := r.(interface{ SetMergeWay(func() string) }); ok {
+		ms.SetMergeWay(func() string { return sv.mergeWay(id) })
+	}
 	if hs, ok := r.(hookSetter); ok {
 		hs.SetHook(func() ([]string, func()) { return sv.hookEnv(id) })
 	}
