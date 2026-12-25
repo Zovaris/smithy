@@ -14,14 +14,16 @@ it("names the tool of any MCP server without the machine's spelling", () => {
   expect(toolArg({ name: "Bash", args: { command: "echo a,b" } })).toBe("echo a,b");
 });
 
-it("says what the last call does, and nothing before the first", () => {
-  expect(
-    doing(turn({ name: "Bash", args: { command: "ls" } }, { name: "Read", args: { file_path: "/w/README.md" } })),
-  ).toBe("Reading README.md");
-  expect(doing(turn({ name: "edit", args: { path: "a/b.ts" } }))).toBe("Editing b.ts");
-  expect(doing(turn({ name: "Bash", args: { command: "go test ./...\necho" } }))).toBe("Running go test ./...");
-  expect(doing(turn({ name: "Bash", args: { command: "x".repeat(90) } }))).toHaveLength("Running ".length + 60);
-  expect(doing(turn({ name: "mcp__linear__get_issue", args: { id: "A-1" } }))).toBe("Using linear: get issue");
+it("says which call runs now, and nothing when none does", () => {
+  const now = (name: string, args: unknown): Tool => ({ name, args, running: true });
+  const ls = { name: "Bash", args: { command: "ls" } };
+  expect(doing(turn(ls, now("Read", { file_path: "/w/README.md" })))).toBe("Reading README.md");
+  expect(doing(turn(ls))).toBe("");
+  expect(doing(turn(now("Read", { path: "a.ts" }), now("Read", { path: "b.ts" })))).toBe("Reading b.ts and 1 more");
+  expect(doing(turn(now("edit", { path: "a/b.ts" })))).toBe("Editing b.ts");
+  expect(doing(turn(now("Bash", { command: "go test ./...\necho" })))).toBe("Running go test ./...");
+  expect(doing(turn(now("Bash", { command: "x".repeat(90) })))).toHaveLength("Running ".length + 60);
+  expect(doing(turn(now("mcp__linear__get_issue", { id: "A-1" })))).toBe("Using linear: get issue");
   expect(doing([{ kind: "you", text: "go", at: "" }])).toBe("");
   expect(doing(undefined)).toBe("");
 });

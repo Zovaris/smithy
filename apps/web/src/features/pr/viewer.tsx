@@ -69,6 +69,7 @@ export default function PRViewer({
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [tick, setTick] = useState(0);
+  const [more, setMore] = useState(false);
   const [number, setNumber] = useState(0);
   const [pick, setPick] = useState<PRList | "loading" | null>(null);
   const picked = useRef(false);
@@ -377,7 +378,9 @@ export default function PRViewer({
       }
       acts={
         <>
-          <Seg v={splitOn ? "Split" : "Unified"} of={["Unified", "Split"]} set={(x) => setSplit(x === "Split")} />
+          <span class="pr-split">
+            <Seg v={splitOn ? "Split" : "Unified"} of={["Unified", "Split"]} set={(x) => setSplit(x === "Split")} />
+          </span>
           {!sha && <Btn s k="g" i="turn" label="Read it again" on={() => void load(true)} />}
           {d ? (
             <Btn s i="merge" on={toPR}>
@@ -473,7 +476,28 @@ export default function PRViewer({
         </section>
       )}
       <div class="ly-in pr-in" hidden={pick !== null}>
-        <nav class="ly-nav" aria-label="Files, talk, checks and commits">
+        {/* On a phone the change comes first and what it is made of opens over it. */}
+        {!!v?.files.length && (
+          <button type="button" class="pr-more" aria-expanded={more} onClick={() => setMore(!more)}>
+            <I n="list" z={16} />
+            <span class="cut">
+              {[
+                plural(v.files.length, "file"),
+                v.commits.length > 0 && plural(v.commits.length, "commit"),
+                pr && pr.threads.length > 0 && plural(pr.threads.length, "thread"),
+                pr && pr.checks.length > 0 && plural(pr.checks.length, "check"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+            <I n="chev" z={14} />
+          </button>
+        )}
+        <nav
+          class={more ? "ly-nav pr-nav open" : "ly-nav pr-nav"}
+          aria-label="Files, talk, checks and commits"
+          onClick={(e) => (e.target as Element).closest("button") && setMore(false)}
+        >
           {!!v?.files.length && <h3>Files</h3>}
           {v?.files.map((f, i) => (
             <button type="button" class={"ly-row" + (i === cf ? " on" : "")} onClick={() => toFile(i)} title={f.path}>

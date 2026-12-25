@@ -1,5 +1,5 @@
 // How a tool call reads to a person: the tool's name, and what the agent does with it.
-import { argLine, type Item, type Tool } from "./store";
+import { argLine, type Item, taken, type Tool } from "./store";
 
 const MCP = /mcp__(.+?)__([\w-]+)/g;
 
@@ -20,15 +20,23 @@ const VERB: [RegExp, string][] = [
 ];
 const MOST = 60;
 
-/** doing is the last call of the turn that runs, as "Reading README.md"; "" before its first call. */
+/** open is the calls of the turn that runs which have not ended, the first one first. */
+export function open(items: Item[] | undefined): Tool[] {
+  const it = items?.[taken(items) - 1];
+  return it?.kind === "agent"
+    ? it.parts.flatMap((p) => (p.kind === "tools" ? p.tools.filter((t) => t.running) : []))
+    : [];
+}
+
+/** doing is the call that runs now, as "Reading README.md", and how many run with it; "" while none does. */
 export function doing(items: Item[] | undefined): string {
-  const it = items?.at(-1);
-  if (it?.kind !== "agent") return "";
-  const t = it.parts.flatMap((p) => (p.kind === "tools" ? p.tools : [])).at(-1);
+  const all = open(items);
+  const t = all.at(-1);
   if (!t) return "";
+  const more = all.length > 1 ? ` and ${all.length - 1} more` : "";
   const verb = VERB.find(([r]) => r.test(t.name))?.[1];
   const arg = toolArg(t).trim().split("\n")[0];
-  if (!verb || !arg) return "Using " + toolName(t.name);
+  if (!verb || !arg) return "Using " + toolName(t.name) + more;
   const what = verb === "Reading" || verb === "Editing" ? (arg.replace(/\/+$/, "").split("/").pop() ?? arg) : arg;
-  return `${verb} ${what.length > MOST ? what.slice(0, MOST - 1).trimEnd() + "…" : what}`;
+  return `${verb} ${what.length > MOST ? what.slice(0, MOST - 1).trimEnd() + "…" : what}${more}`;
 }

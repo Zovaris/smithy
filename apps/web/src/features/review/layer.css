@@ -68,8 +68,10 @@
   text-align: start;
   color: var(--t-text-2);
 }
-.ly-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ly-row:hover {
+    background: var(--hover);
+  }
 }
 .ly-row.on {
   background: var(--sel);
@@ -193,6 +195,7 @@
     width: 44px;
     height: 44px;
   }
+  .ly-bar > .sp,
   .ly-keys {
     display: none;
   }
@@ -207,7 +210,7 @@
     height: 44px;
   }
   .ly-find {
-    flex: 1 1 100%;
+    flex: 1 1 180px;
     height: 44px;
     font-size: 16px;
   }

@@ -40,6 +40,8 @@ type Props = {
   focus?: boolean;
   // onSend answers "" once the message is on its way, else why not.
   onSend: (text: string) => Promise<string>;
+  // past is what you wrote here before, oldest first: ↑ in an empty box brings it back.
+  past?: () => string[];
   asks?: Dec[];
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
@@ -48,6 +50,8 @@ type Props = {
   onFind?: (q: string) => Promise<string[]>;
 };
 
+// What one message holds, in bytes: the daemon takes no more.
+const MOST = 64 * 1024;
 type Item = Cmd | { name: string; kind: "file"; hint: string };
 const HEADS = { skill: "Skills", action: "Commands", file: "Files" };
 const why = (x: unknown) => String((x as Error)?.message ?? x);
@@ -73,6 +77,7 @@ export function Composer({
   focus,
   asks,
   onSend,
+  past,
   onAction,
   onStop,
   onShell,
@@ -103,6 +108,7 @@ export function Composer({
   const pickr = useRef<HTMLInputElement>(null);
   const list_ = useRef<HTMLDivElement>(null);
   const on = useRef(true);
+  const back = useRef(0);
   const id = useId();
   const c = ax?.chip(text, skills);
   const it = intent(text);
@@ -213,7 +219,11 @@ export function Composer({
     } else write("/" + x.name + " ");
   };
 
+  // Stop takes the place of Send at once: the second tap of a double one is not for it.
+  const sent = useRef(-1e4);
+  const halt = () => performance.now() - sent.current > 600 && onStop?.();
   const submit = async (bg = false) => {
+    sent.current = performance.now();
     const t = text.trim();
     if (c?.need && !c.rest.trim()) return setNudge(true);
     if (it.kind === "action") {
@@ -233,6 +243,8 @@ export function Composer({
       return setBusy(false);
     }
     if (!canSend) return;
+    if (new Blob([t]).size > MOST)
+      return setErr("This is too long to send. Put it in a file of the project and name it here with @");
     setBusy(true);
     // In a chat the box is free at once; a message that did not go comes back to it.
     const chat = key !== "home";
@@ -282,6 +294,16 @@ export function Composer({
         if (text.startsWith("/")) setText("");
         return;
       }
+    }
+    if (past && (e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && !e.metaKey) {
+      const l = past();
+      const was = text && text === l[l.length - back.current] ? back.current : 0;
+      const to = was + (e.key === "ArrowUp" ? 1 : -1);
+      // In a text you changed, or one of many lines, the arrows move the caret.
+      if ((text && !was) || (was && text.includes("\n")) || to < 0 || to > l.length) return;
+      e.preventDefault();
+      back.current = to;
+      return write(to ? l[l.length - to] : "");
     }
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -505,14 +527,7 @@ export function Composer({
             tools
           )}
           {working && onStop && empty ? (
-            <button
-              type="button"
-              class="send stop"
-              aria-label="Stop"
-              title="Stop (esc)"
-              disabled={cold}
-              onClick={onStop}
-            >
+            <button type="button" class="send stop" aria-label="Stop" title="Stop (esc)" disabled={cold} onClick={halt}>
               <i />
             </button>
           ) : (
@@ -531,7 +546,7 @@ export function Composer({
         {err && (
           <p class="cm-err" role="alert">
             <I n="warn" z={15} />
-            <span>{err}</span>
+            <span>{err.replace(/^./, (x) => x.toUpperCase())}</span>
             <Btn s k="g" i="x" label="Close" on={() => setErr("")} />
           </p>
         )}

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	livech "github.com/Zovaris/smithy/apps/cli/internal/surface/live"
 )
 
@@ -73,7 +75,7 @@ func (sv *Server) Hub() *livech.Hub {
 				return nil, false
 			}
 			out := make([]livech.Item, 0, len(evs))
-			for _, e := range evs {
+			for _, e := range openStarts(evs) {
 				out = append(out, livech.Item{Seq: e.Seq, Data: e})
 			}
 			return out, true
@@ -86,6 +88,34 @@ func (sv *Server) Hub() *livech.Hub {
 		go sv.pumpEvents(last, wake)
 	})
 	return sv.live.hub
+}
+
+// openStarts is evs without the start of each call that has ended: a client that reads the log from the
+// beginning needs the end only. The call of a stopped turn has no end, so its start stays to tell of it.
+func openStarts(evs []store.Event) []store.Event {
+	ended := map[string]bool{}
+	keep := make([]bool, len(evs))
+	for i, e := range slices.Backward(evs) {
+		keep[i] = true
+		switch e.Kind {
+		case KindSessionTool, KindSessionToolStart:
+			var t struct{ ID string }
+			_ = json.Unmarshal(e.Data, &t)
+			call := e.Session + "|" + t.ID
+			if e.Kind == KindSessionTool {
+				ended[call] = true
+			} else {
+				keep[i] = !ended[call]
+			}
+		}
+	}
+	out := evs[:0]
+	for i, e := range evs {
+		if keep[i] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // pumpEvents publishes each new store event to the events topic, for the daemon's lifetime.

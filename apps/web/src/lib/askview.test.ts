@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAsk, denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
+import { answers, isAsk, denyOnly, hasPreview, highlight, joinAnswers, option, pieces, step } from "./askview";
 import type { Dec } from "./store";
 
 const dec = (o: Partial<Dec>): Dec => ({
@@ -63,6 +63,15 @@ describe("askview", () => {
     });
     expect(step(d, 1)).toMatchObject({ question: "Flag it?", options: ["yes", "no"], other: true });
     expect(step(dec({}), 0).question).toBe("Q?");
-    expect(joinAnswers(d.questions!, ["/b", ""])).toBe("Which page? → /b\nFlag it? → skipped");
+    const answer = joinAnswers(d.questions!, ["/b", ""]);
+    expect(answer).toBe("Which page? → /b\nFlag it? → skipped");
+    // The daemon keeps an answer on one line.
+    for (const a of [answer, answer.replace("\n", " ")])
+      expect(answers({ ...d, answer: a })).toEqual([
+        { q: "Which page?", a: "/b" },
+        { q: "Flag it?", a: "skipped" },
+      ]);
+    expect(answers(dec({ answer: "mine" }))).toEqual([{ q: "Q?", a: "mine" }]);
+    expect(step(dec({ questions: [{ question: "a" }, { question: "b" }] }), 1).free).toBe(true);
   });
 });

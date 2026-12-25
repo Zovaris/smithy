@@ -3,7 +3,7 @@
 // runner sent no duration for is a point at its finish time. The clock runs only while someone works:
 // the hours a chat waits for your next message are not in it.
 import { resultLine } from "./agenttree";
-import type { Item, Sess, Store } from "./store";
+import { type Item, type Sess, type Store, taken } from "./store";
 import { toolArg } from "./toolname";
 
 export type Step = {
@@ -12,7 +12,8 @@ export type Step = {
   arg: string;
   start: number;
   end: number;
-  status: "ok" | "err" | "run";
+  // cut is a call whose turn was stopped before it ended.
+  status: "ok" | "err" | "run" | "cut";
   sub?: Step[];
   result?: string;
 };
@@ -27,7 +28,8 @@ export function secs(t?: string): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-function calls(items: Item[]): Step[] {
+// until is now while the session works: a call that has not ended lasts until then.
+function calls(items: Item[], until: number): Step[] {
   const out: Step[] = [];
   for (const it of items) {
     if (it.kind === "shell") {
@@ -53,8 +55,8 @@ function calls(items: Item[]): Step[] {
           name: t.name,
           arg: toolArg(t),
           start: end - secs(t.took),
-          end,
-          status: t.is_error ? "err" : "ok",
+          end: t.running && until ? until : end,
+          status: t.running ? (until ? "run" : "cut") : t.is_error ? "err" : "ok",
         });
       }
     }
@@ -67,7 +69,8 @@ const live = (s: Sess) => s.status === "working" || s.status === "needs_you";
 type Span = [from: number, to: number];
 
 // turns is when the session worked: each turn from the message that asked for it to its last event.
-function turns(items: Item[], until: number): Span[] {
+function turns(all: Item[], until: number): Span[] {
+  const items = all.slice(0, taken(all));
   return items.flatMap((it, i): Span[] => {
     const last = i === items.length - 1;
     if (it.kind === "you") return last && until ? [[Date.parse(it.at), until]] : [];
@@ -91,11 +94,11 @@ function worked(spans: Span[]): (t: number) => number {
 
 // run is the session's timeline: its calls and sub-sessions in start order, on the clock of its work.
 export function run(st: Store, s: Sess, now = Date.now()): Run {
-  const steps = calls(st.convo[s.id] ?? []);
+  const steps = calls(st.convo[s.id] ?? [], live(s) ? now : 0);
   let count = steps.length;
   for (const k of Object.values(st.sessions)) {
     if (k.parent !== s.id) continue;
-    const sub = calls(st.convo[k.id] ?? []);
+    const sub = calls(st.convo[k.id] ?? [], live(k) ? now : 0);
     count += 1 + sub.length;
     const start = Date.parse(k.created),
       end = live(k) ? now : Date.parse(k.updated) || start;

@@ -10,8 +10,10 @@
   text-align: start;
   color: var(--t-text-2);
 }
-.ct-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ct-row:hover {
+    background: var(--hover);
+  }
 }
 .ct-row.on {
   background: var(--sel);

@@ -18,8 +18,10 @@
     background-color 0.12s,
     box-shadow 0.14s;
 }
-.talks .ro:hover {
-  background: color-mix(in srgb, var(--t-text) 4%, var(--t-card));
+@media (hover: hover) {
+  .talks .ro:hover {
+    background: color-mix(in srgb, var(--t-text) 4%, var(--t-card));
+  }
 }
 .talks .ro[aria-checked="true"] {
   background: color-mix(in srgb, var(--t-text) 6%, var(--t-card));

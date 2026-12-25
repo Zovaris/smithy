@@ -78,9 +78,11 @@
   font-weight: 500;
   color: var(--t-text);
 }
-.cm-later:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .cm-later:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .cm-as[aria-pressed="true"] {
   color: var(--t-text);

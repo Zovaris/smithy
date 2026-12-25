@@ -8,10 +8,20 @@ import { setSessionGoal } from "../../lib/actions";
 import { act, pane } from "../../lib/act";
 import { crumbs } from "../../lib/agenttree";
 import { currentServer } from "../../lib/auth";
-import { newTopic, talkPlace, talkTitle, useBotsNow } from "../../lib/bots";
-import { beside, clearNotes, notesOf, showBeside, toggleBeside, useChatState } from "../../lib/chatstate";
+import { newTopic, ownWork, talkPlace, talkTitle, useBotsNow } from "../../lib/bots";
+import {
+  beside,
+  clearNotes,
+  draftOf,
+  notesOf,
+  setDraft,
+  showBeside,
+  toggleBeside,
+  useChatState,
+} from "../../lib/chatstate";
 import { copyText } from "../../lib/copy";
 import type { Detail } from "../../lib/detail";
+import { splitAttached } from "../../lib/images";
 import { openPR } from "../../lib/jump";
 import { keys } from "../../lib/keys";
 import { archiveSession, sendMessage, stopSession, useLive } from "../../lib/live";
@@ -19,7 +29,7 @@ import { fails, notifyUndo } from "../../lib/notify";
 import { pref, setPref, usePref } from "../../lib/prefs";
 import { go, href } from "../../lib/router";
 import { clampSize, dropped, focus, other, show, without } from "../../lib/split";
-import { agentName, alone, place, type Sess } from "../../lib/store";
+import { agentName, alone, place, type Sess, taken } from "../../lib/store";
 import { strays } from "../../lib/strays";
 import { VIRTUAL_FROM } from "../../lib/virtual";
 import { setSchedule } from "../../lib/workflows";
@@ -196,6 +206,8 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
   const report = useReport(s, store.ctx?.[s.id]?.used);
   const detail = usePref("detail", "expandable") as Detail;
   const notes = notesOf(s.id);
+  const [back, setBack] = useState<string>();
+  const [sent, setSent] = useState(0);
   const two = ids.length > 1;
   const asks = store.decisions.filter((d) => d.answer == null && d.session === s.id);
   const toggle = (n: string) => (o: boolean) => setPop(o ? n : "");
@@ -233,9 +245,25 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
 
   const send = async (text: string) => {
     const mine = notesOf(s.id);
+    setBack(undefined);
+    setSent((n) => n + 1);
     await sendMessage(s.id, mine.length ? (await import("../../lib/diff")).withComments(text, mine) : text);
     if (mine.length) clearNotes(s.id);
     return "";
+  };
+  // What waited for its turn goes back to the box: the stop drops it.
+  const stop = async () => {
+    const left = items.slice(taken(items)).flatMap((x) => (x.kind === "you" && !ownWork(x.by) ? [x.text] : []));
+    try {
+      await stopSession(s.id);
+    } catch (e) {
+      return fails("Could not stop it")(e);
+    }
+    if (!left.length) return;
+    const all = left.map(splitAttached);
+    const now = draftOf(s.id);
+    setDraft(s.id, { imgs: [...all.flatMap((x) => x.images), ...now.imgs] });
+    setBack([...all.map((x) => x.text), now.text].filter(Boolean).join("\n\n"));
   };
   const say = (t: string) => void send(t).catch(fails("Could not send it"));
   const goal = s.goal_state;
@@ -259,6 +287,7 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
         items={items}
         detail={detail}
         retry={say}
+        sent={sent}
         find={find && { ...find, found: setFound }}
         hello={
           <Suspense fallback={null}>
@@ -279,7 +308,9 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
           working={s.status === "working" || s.status === "needs_you"}
           asks={asks}
           elsewhere={strays(store.decisions).length}
-          onStop={() => void stopSession(s.id).catch(fails("Could not stop it"))}
+          draft={back}
+          past={() => items.flatMap((x) => (x.kind === "you" && !ownWork(x.by) ? [splitAttached(x.text).text] : []))}
+          onStop={() => void stop()}
           onAction={run}
           // A machine you are only connected to runs no commands typed here.
           onShell={

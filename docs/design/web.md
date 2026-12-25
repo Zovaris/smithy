@@ -75,6 +75,9 @@ Going home to a chat, the composer travels to its new place and keeps the text a
 back half way turns it around. A page never waits for an animation: the new one is there and the old
 one fades over it in 110ms.
 
+A chat keeps the reader's place: it follows the newest only from the end, opens where it was left, and
+folds what goes away. What you send while it works waits under the working line until its turn.
+
 ## Boxes and rows
 
 Every list is a **Box**: a title (15px, 600) above a card (20px corners, one hairline around), with a

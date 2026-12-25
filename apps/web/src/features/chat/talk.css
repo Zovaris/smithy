@@ -18,10 +18,12 @@
   color: var(--t-text-2);
   max-width: 180px;
 }
-.tk-up a:hover {
-  color: var(--t-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .tk-up a:hover {
+    color: var(--t-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .tk-up a::after {
   content: "/";
@@ -96,6 +98,11 @@
   box-shadow: inset 0 0 0 2px var(--t-ember);
 }
 @media (max-width: 720px) {
+  /* The name is in the bar over it: this line says where it works. */
+  .tk .sub > .cut.t3 {
+    display: block;
+    margin-right: auto;
+  }
   .tk-up {
     max-width: 70%;
   }

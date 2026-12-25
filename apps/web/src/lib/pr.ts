@@ -39,11 +39,16 @@ export type Row =
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)/;
 
 // body is a file's diff without the header lines its file row stands for.
-export const body = (d: string) =>
-  d
-    .replace(/\n$/, "")
-    .split("\n")
-    .filter((l) => !/^(diff --git |index |--- |\+\+\+ )/.test(l));
+// Under the first @@ every line is of the file, whatever it starts with.
+export function body(d: string): string[] {
+  const l = d.replace(/\n$/, "").split("\n");
+  const at = l.findIndex((x) => x.startsWith("@@"));
+  const head = at < 0 ? l : l.slice(0, at);
+  return [
+    ...head.filter((x) => !/^(diff --git |index |--- |\+\+\+ |new file mode |deleted file mode )/.test(x)),
+    ...l.slice(head.length),
+  ];
+}
 
 // rows lays out every file: its header, its diff (unified, or split side by side) and each review
 // thread under its line (LEFT threads on the old line, RIGHT on the new); threads off the diff
@@ -65,7 +70,7 @@ export function rows(v: PRView, diffs: Record<number, PRFileDiff>, splitOn: bool
     const d = diffs[f];
     if (!d) out.push({ k: "note", text: "Reading…" });
     else if (d.notice) out.push({ k: "note", text: d.notice });
-    else if (!d.diff.trim()) out.push({ k: "note", text: "No line changes." });
+    else if (!body(d.diff).some((l) => l.trim())) out.push({ k: "note", text: "No line changes." });
     else {
       let o = 0,
         n = 0;

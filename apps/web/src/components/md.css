@@ -35,6 +35,13 @@
 .md li {
   margin: 4px 0;
 }
+.md li > :is(p, ul, ol, blockquote, .snip, .md-table),
+.md .md-task > div > :is(p, ul, ol, blockquote, .snip, .md-table) {
+  margin: 6px 0 8px;
+}
+.md .md-task > div {
+  min-width: 0;
+}
 .md li::marker {
   color: var(--t-text-3);
 }
@@ -81,11 +88,16 @@
   font-size: 14px;
 }
 .md :is(th, td) {
+  /* Not the first cell of the app's own tables, a row of an icon and a name with a line over it. */
+  display: table-cell;
+  border-top: 0;
   border-bottom: 1px solid var(--t-line);
   padding: 7px 26px 7px 0;
   text-align: start;
   vertical-align: top;
   min-width: 64px;
+  /* A narrow column keeps its words whole: the table scrolls instead. */
+  overflow-wrap: break-word;
 }
 .md th {
   font-weight: 500;

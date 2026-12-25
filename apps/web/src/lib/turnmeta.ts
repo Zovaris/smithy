@@ -1,4 +1,4 @@
-import type { Item } from "./store";
+import { type Item, taken } from "./store";
 
 // turnText is an agent turn's prose, what copy and read aloud take.
 export const turnText = (it: Item) =>
@@ -16,7 +16,8 @@ const MAX_TPS = 2000;
 /** failure is why a turn failed, for a person: a command line's own help is no reason, so it goes under more. */
 export function failure(detail = ""): { text: string; more?: string } {
   if (/\busage: smithy\b|\bRun smithy help\b/.test(detail)) return { text: "The agent could not start", more: detail };
-  return { text: detail.replace(/^smithy agent: /, "") };
+  const text = detail.replace(/^smithy agent: /, "");
+  return /^exit status \d+$/.test(text) ? { text: "The agent stopped and did not say why", more: text } : { text };
 }
 
 type Span = { secs: number; tokens: number; real: boolean } | null;
@@ -82,14 +83,14 @@ export function liveRate(it: Item | undefined, now: number): string {
 
 // running is the turn in progress: the last item when it is an agent turn and the session works.
 export const running = (items: Item[] | undefined, working: boolean) => {
-  const it = items?.[items.length - 1];
+  const it = items?.[taken(items) - 1];
   return working && it?.kind === "agent" ? it : undefined;
 };
 
 // speed is the Session block's "38 tok/s last · 35 avg", as the TUI's work block; "" before a
 // measured turn.
 export function speed(items: Item[] | undefined, updated: string, working: boolean): string {
-  const l = items ?? [];
+  const l = (items ?? []).slice(0, taken(items ?? []));
   let last = "";
   for (let k = l.length - 1; k >= 0 && !last; k--) {
     const sp = l[k].kind === "agent" && !(l[k] as { failed?: boolean }).failed ? span(l, k, updated, working) : null;
@@ -110,7 +111,7 @@ export function sessionRate(
   let tokens = 0,
     secs = 0,
     real = true;
-  const l = items ?? [];
+  const l = (items ?? []).slice(0, taken(items ?? []));
   l.forEach((_, k) => {
     const sp = span(l, k, updated, running);
     if (!sp || (l[k] as { failed?: boolean }).failed || sp.secs < 1 || !(sp.tokens > 0)) return;

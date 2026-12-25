@@ -129,7 +129,8 @@ export default function Ask({ d: whole, later, typed, solo, own: field }: P) {
     return () => removeEventListener("keydown", on);
   });
 
-  const main = primary(d);
+  // Yes and no are only a guess for an open question: neither is put forward.
+  const main = d.free && ask ? undefined : primary(d);
   const pre = !simple && hasPreview(d) ? d.previews?.[cur]?.trim() : "";
   const under = [d.topic, ...rest.filter((l) => !/^https?:\S+$/.test(l.trim()))].filter(Boolean).join(" · ");
   return (

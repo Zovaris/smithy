@@ -111,7 +111,7 @@ func sessionNote(e store.Event, title string) (connect.Note, bool) {
 	case StatusDone:
 		n.Kind, n.Title = KindSessionDone, "Session done"
 	case StatusFailed:
-		n.Kind, n.Title, n.Text = KindSessionFailed, "Session failed", line1(d["detail"], 300)
+		n.Kind, n.Title, n.Text = KindSessionFailed, "Session failed", line1(strings.TrimPrefix(d["detail"], "smithy agent: "), 300)
 	default:
 		return connect.Note{}, false
 	}

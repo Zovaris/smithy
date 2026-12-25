@@ -96,6 +96,9 @@ export const talkPlace = (s: Sess, b?: BotInfo) => {
   const app = s.channel.split("/")[0];
   return b?.channels.length === 1 && b.channels[0].app === app ? "#" + b.channels[0].name : app;
 };
+/** ownWork says that a message was not written by a person: a routine, another session or its own wake-up sent it. */
+export const ownWork = (by = ""): boolean => /^(wake$|routine:|session:)/.test(by);
+
 /** comesBack is every time the bot goes back to one of its conversations by itself, the next one first. */
 export const comesBack = (b: BotNow) =>
   b.talks

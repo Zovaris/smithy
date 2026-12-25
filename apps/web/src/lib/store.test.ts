@@ -18,6 +18,7 @@ import {
   sessionOf,
   sessions,
   setNames,
+  taken,
   tree,
   groupSessions,
   projectGroups,
@@ -40,6 +41,13 @@ const ev = (kind: string, data: unknown, session = "s-1", time = "2026-11-25T10:
 const run = (...es: Ev[]): Store => es.reduce(fold, blank());
 const started = (id = "s-1", title = "Add retry") =>
   ev("session_started", { id, agent: "claude", model: "sonnet", dir: "/r", title, status: "done" }, id);
+
+it("reads every line of a change, also one that looks like a header", () => {
+  const [f, g] = parse(
+    "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1 +1 @@\n--- old note\n+++ i;\ndiff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1 @@\n+x\n",
+  );
+  expect([f.path, f.add, f.del, g.path, g.add]).toEqual(["q.sql", 1, 1, "n", 1]);
+});
 
 describe("fold", () => {
   it("records a child's parent and orders children under their parent", () => {
@@ -223,6 +231,70 @@ describe("fold", () => {
       { kind: "tools", tools: [{ name: "Read", at: "2026-11-25T10:00:00Z" }] },
       { kind: "text", text: "Clean." },
     ]);
+  });
+  it("keeps what it said between its steps when the final reply is only the end", () => {
+    const s = run(
+      started(),
+      ev("session_text", { text: "I read it first." }),
+      ev("session_tool", { name: "Read" }),
+      ev("session_text", { text: "It is\n\nfixed." }),
+      ev("session_message", { role: "agent", text: "It is fixed." }),
+    );
+    expect((s.convo["s-1"][0] as any).parts.map((p: any) => p.text ?? p.kind)).toEqual([
+      "I read it first.",
+      "tools",
+      "It is\n\nfixed.",
+    ]);
+  });
+  it("shows a call from its start, and puts its end in the same place", () => {
+    const tools = (s: Store) =>
+      (s.convo["s-1"][0] as any).parts.flatMap((p: any) => (p.kind === "tools" ? p.tools : [p.text]));
+    let s = run(
+      started(),
+      ev("session_tool_start", { id: "a", name: "Bash", args: { command: "sleep" } }),
+      ev("session_tool_start", { id: "b", name: "Read" }),
+    );
+    expect(tools(s).map((t: any) => [t.id, t.running])).toEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+    s = fold(s, ev("session_text", { text: "Meanwhile." }));
+    s = fold(s, ev("session_tool", { id: "a", name: "Bash", output: "ok" }));
+    expect(tools(s).map((t: any) => t.output ?? t.running ?? t)).toEqual(["ok", true, "Meanwhile."]);
+    expect(tools(fold(s, ev("session_tool", { id: "c", name: "Bash" })))).toHaveLength(4);
+  });
+  describe("a message sent while a turn runs", () => {
+    const you = (text: string) => ev("session_message", { role: "user", text });
+    const says = (text: string) => ev("session_text", { text });
+    const status = (status: string, detail = "") => ev("session_status", { status, detail });
+    const shape = (s: Store) =>
+      s.convo["s-1"].map((i: any) => (i.kind === "you" ? i.text + (i.wait ? ":" + i.wait : "") : i.parts[0]?.text));
+    const two = () =>
+      run(started(), status("done"), you("one"), status("working"), says("A"), you("two"), you("three"));
+    it("waits after the answer that goes on, then gets its own", () => {
+      let s = run(started(), status("done"), you("one"), status("working"), you("two"));
+      s = [says("A"), ev("session_tool", { name: "Read" })].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two:next"]);
+      expect(taken(s.convo["s-1"])).toBe(2);
+      s = [ev("session_message", { role: "agent", text: "A" }), ev("session_cache", {}), says("B")].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two", "B"]);
+      s = [ev("session_cache", {}), status("done"), you("three")].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two", "B", "three"]);
+    });
+    it("goes one by one", () => {
+      expect(shape(fold(two(), ev("session_cache", {})))).toEqual(["one", "A", "two", "three:next"]);
+    });
+    it("is lost when the session is stopped, and does not take the next answer", () => {
+      const was = two();
+      const s = [status("done", "stopped"), ev("session_cache", {}), you("four"), status("working"), says("D")].reduce(
+        fold,
+        was,
+      );
+      expect(shape(s)).toEqual(["one", "A", "two:lost", "three:lost", "four", "D"]);
+    });
+    it("had its answer in a log that does not say where a turn ends", () => {
+      expect(shape(fold(two(), status("done")))).toEqual(["one", "A", "two", "three"]);
+    });
   });
   it("uses the final reply when nothing streamed", () => {
     const s = run(

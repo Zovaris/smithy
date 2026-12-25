@@ -38,6 +38,7 @@ const (
 	KindSessionMessage    = "session_message"
 	KindSessionText       = "session_text"
 	KindSessionTool       = "session_tool"
+	KindSessionToolStart  = "session_tool_start" // a call began: a ToolEvent with its name and short arguments
 	KindSessionDiff       = "session_diff"
 	KindSessionUsage      = "session_usage"
 	KindSessionCache      = "session_cache"
@@ -1102,6 +1103,38 @@ func (e *emitter) Tool(t ToolEvent) {
 		sv.notePRsLocked(e.id, t)
 		sv.kickChanges(e.id)
 	}
+}
+
+// ToolStart says that a call began, so a client shows what runs now and not only what ended. A
+// harness that reports a call only at its end sends none.
+func (e *emitter) ToolStart(t ToolEvent) {
+	e.flush()
+	_, _ = e.sv.Append(KindSessionToolStart, e.id, ToolEvent{ID: t.ID, Name: t.Name, Args: shortArgs(t.Args)})
+}
+
+func toolStart(e Emit, t ToolEvent) {
+	if s, ok := e.(interface{ ToolStart(ToolEvent) }); ok {
+		s.ToolStart(t)
+	}
+}
+
+// maxStartArg is the longest argument a call's start carries; its end brings them whole.
+const maxStartArg = 200
+
+// shortArgs keeps the text arguments of a call, each cut to one short piece.
+func shortArgs(raw json.RawMessage) json.RawMessage {
+	var all map[string]any
+	if json.Unmarshal(raw, &all) != nil {
+		return nil
+	}
+	short := map[string]string{}
+	for k, v := range all {
+		if s, ok := v.(string); ok {
+			short[k] = clipBytes(proof.Redact(s), maxStartArg)
+		}
+	}
+	b, _ := json.Marshal(short)
+	return b
 }
 
 func (e *emitter) Usage(u usage.Usage) {
