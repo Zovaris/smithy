@@ -8,7 +8,7 @@ import { label, split } from "../../components/ui";
 import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
-import { option } from "../../lib/askview";
+import { answers, option } from "../../lib/askview";
 import { itself, ownWork, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
@@ -56,11 +56,16 @@ function jumpAt(e: Event) {
 
 const Did = ({ d }: { d: Dec }) =>
   d.answer == null ? null : (
-    <div class="did">
-      <I n="check" z={15} />
-      <span class="cv-q">{split(d.question).title.split("\n")[0]}</span>
-      <b>{option(label(d.answer)).label}</b>
-    </div>
+    <>
+      {answers(d).map(({ q, a }) => (
+        <div class="did">
+          <I n="check" z={15} />
+          <span class="cv-q">
+            {split(q).title.split("\n")[0]} <b>{d.options.includes(a) ? option(label(a)).label : option(a).label}</b>
+          </span>
+        </div>
+      ))}
+    </>
   );
 
 function ToolRow({ t, open, live }: { t: Tool; open: boolean; live: boolean }) {
@@ -515,6 +520,12 @@ export function Conversation({ s, store, items: all, detail = "expandable", hell
                 why={s.status === "working" || s.status === "needs_you" ? "It reads this when it finishes" : LOST}
               />
             ))}
+            {s.status === "done" && s.detail === "stopped" && end?.kind === "you" && !end.wait && !waits.length && (
+              <div class="did">
+                <I n="stop" z={15} />
+                It was stopped before it answered
+              </div>
+            )}
             {failed && (
               <div class="did bad" role="alert">
                 <I n="warn" z={15} />

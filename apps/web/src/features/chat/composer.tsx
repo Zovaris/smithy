@@ -219,7 +219,11 @@ export function Composer({
     } else write("/" + x.name + " ");
   };
 
+  // Stop takes the place of Send at once: the second tap of a double one is not for it.
+  const sent = useRef(-1e4);
+  const halt = () => performance.now() - sent.current > 600 && onStop?.();
   const submit = async (bg = false) => {
+    sent.current = performance.now();
     const t = text.trim();
     if (c?.need && !c.rest.trim()) return setNudge(true);
     if (it.kind === "action") {
@@ -523,14 +527,7 @@ export function Composer({
             tools
           )}
           {working && onStop && empty ? (
-            <button
-              type="button"
-              class="send stop"
-              aria-label="Stop"
-              title="Stop (esc)"
-              disabled={cold}
-              onClick={onStop}
-            >
+            <button type="button" class="send stop" aria-label="Stop" title="Stop (esc)" disabled={cold} onClick={halt}>
               <i />
             </button>
           ) : (
@@ -549,7 +546,7 @@ export function Composer({
         {err && (
           <p class="cm-err" role="alert">
             <I n="warn" z={15} />
-            <span>{err}</span>
+            <span>{err.replace(/^./, (x) => x.toUpperCase())}</span>
             <Btn s k="g" i="x" label="Close" on={() => setErr("")} />
           </p>
         )}
