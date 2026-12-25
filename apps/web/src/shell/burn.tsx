@@ -62,10 +62,11 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
   const on = useFire();
   const mode = useMode();
   const h = useHeat(live.store, s, live.conn === "reconnecting" ? 0.08 : undefined);
+  h.covered = () => covered;
   const w0 = working(live.store).filter((x) => x.id !== s.id);
   return (
     <>
-      <div class={`forge ${on ? "on" : ""}`}>{on && <Dots key={mode + w} make={(cv) => forge(cv, h, still())} />}</div>
+      <div class={`forge ${on ? "on" : ""}`}>{on && <Dots key={mode} make={(cv) => forge(cv, h, still())} />}</div>
       {w >= 1240 && show && (
         <div class="shop">
           {on &&
@@ -106,6 +107,9 @@ export function Burn({ s, w, show, live }: { s: Sess; w: number; show: boolean; 
     </>
   );
 }
+
+// The calm view covers the page, and burns its own fire.
+let covered = false;
 
 /** CalmView waits for smithy:calm, which the forge's button and /chill send from any page. */
 export function CalmView({ live, w }: { live: Live; w: number }) {
@@ -155,6 +159,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const full = () => void toggleFull(document.documentElement, document);
   useEffect(() => {
     enter(r.current, 0, 0, 0, 500);
+    const cover = setTimeout(() => (covered = true), 500);
     const i = setInterval(() => setT(new Date()), 1000);
     const k = (e: KeyboardEvent) => {
       const typing = !!(e.target as HTMLElement).closest?.("input, textarea");
@@ -168,6 +173,8 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
     addEventListener("keydown", k);
     return () => {
       clearInterval(i);
+      clearTimeout(cover);
+      covered = false;
       removeEventListener("keydown", k);
       if (document.fullscreenElement) void document.exitFullscreen();
     };
@@ -175,7 +182,7 @@ function Calm({ live, w, close }: { live: Live; w: number; close: () => void }) 
   const d = all[n % (all.length || 1)];
   return (
     <div class="calm" ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Calm view">
-      <Dots key={mode + w} make={(cv) => forge(cv, h, still(), true)} />
+      <Dots key={mode} make={(cv) => forge(cv, h, still(), true)} />
       <button type="button" class="ib" aria-label="Close" onClick={close}>
         <I n="x" />
       </button>

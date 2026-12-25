@@ -1,6 +1,7 @@
 // What stands behind the home and the chat: the glow of the bot you are writing to, in the same dots the
 // paintings are printed with (features/chat/homepaint), lines that flow, and the forge that burns while someone works.
 import { isDark } from "../features/chat/homepaint";
+import { beat } from "./beat";
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const B = [
   0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54,
@@ -111,7 +112,8 @@ const token = (cv: Element, n: string) => {
   return x.getImageData(0, 0, 1, 1).data;
 };
 export const CELL = 4;
-export type Heat = { left: number[][]; right: number[][]; level: number; steps: number };
+/** covered says that something stands over the whole fire: it is not drawn. */
+export type Heat = { left: number[][]; right: number[][]; level: number; steps: number; covered?: () => boolean };
 export const rgb = hex;
 type Loop = { stop: () => void };
 // The graphics card draws the moving dots: one shader for the page, nothing laid out or masked
@@ -130,16 +132,10 @@ const PV =
     "attribute vec4 q;uniform vec2 S;uniform float D;varying vec2 v;void main(){vec2 c=floor(q.xy)*4.+2.;gl_Position=vec4(c.x/S.x*2.-1.,1.-c.y/S.y*2.,0.,1.);gl_PointSize=4.*D;v=q.zw;}",
   PF =
     "precision mediump float;uniform vec3 C,E;varying vec2 v;void main(){float a=(1.-smoothstep(.26,.4,length(gl_PointCoord-.5)))*v.x;gl_FragColor=vec4(mix(C,E,v.y)*a,a);}";
-const FPS = 24,
-  off = { stop() {} };
+const off = { stop() {} };
 function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): Loop {
-  const r = cv.parentElement!.getBoundingClientRect(),
-    D = Math.min(2, devicePixelRatio || 1),
+  const box = cv.parentElement!,
     gl = cv.getContext("webgl", { alpha: true, antialias: false, depth: false, powerPreference: "low-power" });
-  cv.style.width = r.width + "px";
-  cv.style.height = r.height + "px";
-  cv.width = Math.round(r.width * D);
-  cv.height = Math.round(r.height * D);
   if (!gl) return off;
   const prog = (v: string, f: string) => {
     const p = gl.createProgram()!;
@@ -162,7 +158,6 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
     dark = isDark(),
     n3 = (l: number[][]) => new Float32Array(l.flatMap((c) => [c[0] / 255, c[1] / 255, c[2] / 255])),
     col = (k: string) => n3([[...token(cv, k)]]);
-  gl.viewport(0, 0, cv.width, cv.height);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -186,8 +181,6 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
   ])
     gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.useProgram(p);
-  gl.uniform2f(u("S"), r.width, r.height);
-  gl.uniform1f(u("D"), D);
   gl.uniform1f(u("M"), mode);
   gl.uniform1f(u("A"), dark ? 0.82 : 0.66);
   gl.uniform1f(u("G"), dark ? 0.36 : 0.42);
@@ -197,15 +190,12 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
     uV = u("V"),
     uL = u("L"),
     uR = u("R"),
-    sp: number[][] = [],
-    W = r.width / CELL,
-    Hh = r.height / CELL,
-    room = Math.max(1, W / 2 - (mode > 1 ? 0 : 400 / CELL));
+    sp: number[][] = [];
   let lv = heat?.level ?? 0,
     seen = heat?.steps,
-    raf = 0,
-    last = 0,
-    dead = false;
+    W = 0,
+    Hh = 0,
+    room = 1;
   const q = heat && prog(PV, PF),
     qb = gl.createBuffer(),
     spark = (side: number, k: number) => {
@@ -220,11 +210,27 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
         0.28 + Math.random() * 0.4,
       ]);
     };
-  if (q) {
-    gl.useProgram(q);
-    gl.uniform2f(gl.getUniformLocation(q, "S"), r.width, r.height);
-    gl.uniform1f(gl.getUniformLocation(q, "D"), D);
-  }
+  // The window can be dragged to any size: the same card draws on, only the sheet changes.
+  const fit = () => {
+    const w = box.clientWidth,
+      h = box.clientHeight,
+      D = Math.min(2, devicePixelRatio || 1);
+    if (cv.width === Math.round(w * D) && cv.height === Math.round(h * D)) return false;
+    cv.style.width = w + "px";
+    cv.style.height = h + "px";
+    cv.width = Math.round(w * D);
+    cv.height = Math.round(h * D);
+    W = w / CELL;
+    Hh = h / CELL;
+    room = Math.max(1, W / 2 - (mode > 1 ? 0 : 400 / CELL));
+    gl.viewport(0, 0, cv.width, cv.height);
+    for (const x of q ? [p, q] : [p]) {
+      gl.useProgram(x);
+      gl.uniform2f(gl.getUniformLocation(x, "S"), w, h);
+      gl.uniform1f(gl.getUniformLocation(x, "D"), D);
+    }
+    return true;
+  };
   const draw = (t: number, dt: number) => {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -268,22 +274,22 @@ function run(cv: HTMLCanvasElement, still: boolean, mode: number, heat?: Heat): 
     gl.vertexAttribPointer(b, 4, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.POINTS, 0, sp.length);
   };
+  let last = 0;
+  fit();
   draw(0, 0);
-  if (!still) {
-    const go = (t: number) => {
-      if (dead) return;
-      raf = requestAnimationFrame(go);
-      if (t - last < 1000 / FPS - 3) return;
-      const dt = Math.min(0.12, (t - last) / 1000);
-      last = t;
-      draw(t / 1000, dt);
-    };
-    raf = requestAnimationFrame(go);
-  }
+  const o = new ResizeObserver(() => fit() && draw(last / 1000, 0));
+  o.observe(box);
+  const rest = still
+    ? () => {}
+    : beat((t) => {
+        if (heat?.covered?.()) return;
+        draw(t / 1000, Math.min(0.12, (t - last) / 1000));
+        last = t;
+      });
   return {
     stop: () => {
-      dead = true;
-      cancelAnimationFrame(raf);
+      rest();
+      o.disconnect();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
