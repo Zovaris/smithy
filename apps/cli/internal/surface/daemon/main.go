@@ -340,6 +340,20 @@ func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
 	}
 }
 
+// readUntil runs f, a read of git, GitHub or Linear that can wait a long time on the network, and
+// comes back when it is done or ctx ends, whichever is first: a stop never waits for it.
+func readUntil(ctx context.Context, f func()) {
+	if ctx.Err() != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); f() }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
 func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
 	st, err := store.Open(store.DefaultPath())

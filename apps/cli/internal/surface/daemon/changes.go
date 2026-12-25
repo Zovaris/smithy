@@ -114,8 +114,8 @@ func (c *Changes) Run(ctx context.Context, sv *Server, interval time.Duration) {
 	}
 	c.mu.Unlock()
 	for _, s := range sv.Sessions() {
-		if !s.Archived && ctx.Err() == nil {
-			sv.refreshChanges(s.ID, false)
+		if !s.Archived {
+			readUntil(ctx, func() { sv.refreshChanges(s.ID, false) })
 		}
 	}
 	t := time.NewTicker(interval)
@@ -130,11 +130,11 @@ func (c *Changes) Run(ctx context.Context, sv *Server, interval time.Duration) {
 			c.pending = nil
 			c.mu.Unlock()
 			for id := range ids {
-				sv.refreshChanges(id, false)
+				readUntil(ctx, func() { sv.refreshChanges(id, false) })
 			}
 		case <-t.C:
 			for _, id := range sv.workingSessions() {
-				sv.refreshChanges(id, false)
+				readUntil(ctx, func() { sv.refreshChanges(id, false) })
 			}
 		}
 	}
