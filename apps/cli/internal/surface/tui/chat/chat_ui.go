@@ -124,7 +124,7 @@ func (m *chatView) event(kind, session string, at time.Time, data json.RawMessag
 			return
 		}
 	}
-	if session != "" {
+	if session != "" && kind != daemon.KindRoutine { // it tells of a run that ended, and how is known already
 		m.track(session, kind)
 	}
 	switch kind {

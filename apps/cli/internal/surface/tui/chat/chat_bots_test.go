@@ -220,6 +220,17 @@ func TestBotsTalkingAreShownByName(t *testing.T) {
 	}
 }
 
+// The event that a routine's run ended does not make its session run again.
+func TestARoutineThatEndedIsNotRunning(t *testing.T) {
+	t.Parallel()
+	m, _, _ := botScene(t)
+	m = chatStep(m, sev(1, daemon.KindSessionStatus, "s-3", map[string]string{"status": daemon.StatusFailed}))
+	m = chatStep(m, sev(2, daemon.KindRoutine, "s-3", map[string]string{"text": "x"}))
+	if s := m.sessionByID("s-3"); s.state != "failed" {
+		t.Fatalf("it is %s", s.state)
+	}
+}
+
 func TestABotsNoReplyLine(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{

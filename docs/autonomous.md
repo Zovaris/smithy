@@ -389,8 +389,11 @@ Bots page shows them and cancels them; you can also tell the bot.
 
 **Bots that ask each other.** A bot can ask another one when that is the one for it ("have the reviewer look at
 this first"). The question opens a conversation of the other bot that you can read in the web app, and its answer
-goes back to the bot that asked. A question goes through three bots at most and never back to one that is
-waiting, one question gets five answers at most, and a conversation asks eight times an hour.
+goes back to the bot that asked. Name several with `@` and it asks each of them and tells you what all said; in the
+TUI each side reads the other by name. A question goes through three bots at most and never back to one that is
+waiting, each of the two sends the other five messages at most about it, and a conversation asks eight times an hour.
+A bot that was asked does no more by itself than the one that asked: when one in the line is in manual mode, a merge
+or a routine takes your button.
 
 **What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
 compacted into a summary, a usage limit with the time it ends, and why a turn failed.

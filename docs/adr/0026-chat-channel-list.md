@@ -131,6 +131,10 @@ channels of a bot share its one connection, because a bot token has a single rec
   work, and two of them could go on without end. A question is a session with a parent, as subagents are, and what
   comes back is marked as another agent's words.
 - **What ends it is in code**: 15 minutes at least, six wakes in a row without a person, three bots in one line of
-  questions, five answers to one, eight questions an hour. No instruction has to hold for that.
+  questions, five messages each way about one, eight questions an hour. No instruction has to hold for that.
+- **The strictest bot in a line of questions decides.** Else a bot in manual mode gets its merge by asking one in auto
+  mode. What another agent writes never counts as a person being there.
+- **No room for several bots.** A person names them with `@` in a conversation with one, which asks the others. A
+  shared room needs a rule for who speaks next, and each bot would read, and pay for, all that the others say.
 - **An event gives addresses and no titles.** Anybody can open a pull request, and its title would be the first
   thing the run reads.
