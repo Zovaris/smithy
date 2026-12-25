@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PRView } from "./api.gen";
-import { fileAt, needsPick, next, pages, prQuery, rows, text } from "./pr";
+import { body, fileAt, needsPick, next, pages, prQuery, rows, text } from "./pr";
 import { mention, prSession } from "./jump";
 
 const A =
@@ -35,6 +35,12 @@ const v: PRView = {
 };
 
 describe("pr rows", () => {
+  it("keeps every changed line, also one that looks like a header", () => {
+    const d =
+      "diff --git a/q.sql b/q.sql\nnew file mode 100644\nindex 1..2\n--- a/q.sql\n+++ b/q.sql\n@@ -1 +1 @@\n--- old note\n+++ i;\n";
+    expect(body(d)).toEqual(["@@ -1 +1 @@", "--- old note", "+++ i;"]);
+    expect(body("diff --git a/x b/x\nnew file mode 100644\nindex 0..0\n")).toEqual([]);
+  });
   it("lays files out with threads under their lines and unloaded files as notes", () => {
     const r = rows(v, { 0: { path: "a.go", diff: A } }, false);
     const kinds = r.map(

@@ -193,6 +193,7 @@
     width: 44px;
     height: 44px;
   }
+  .ly-bar > .sp,
   .ly-keys {
     display: none;
   }
@@ -207,7 +208,7 @@
     height: 44px;
   }
   .ly-find {
-    flex: 1 1 100%;
+    flex: 1 1 180px;
     height: 44px;
     font-size: 16px;
   }

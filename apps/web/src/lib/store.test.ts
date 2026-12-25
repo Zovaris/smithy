@@ -42,6 +42,13 @@ const run = (...es: Ev[]): Store => es.reduce(fold, blank());
 const started = (id = "s-1", title = "Add retry") =>
   ev("session_started", { id, agent: "claude", model: "sonnet", dir: "/r", title, status: "done" }, id);
 
+it("reads every line of a change, also one that looks like a header", () => {
+  const [f, g] = parse(
+    "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1 +1 @@\n--- old note\n+++ i;\ndiff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1 @@\n+x\n",
+  );
+  expect([f.path, f.add, f.del, g.path, g.add]).toEqual(["q.sql", 1, 1, "n", 1]);
+});
+
 describe("fold", () => {
   it("records a child's parent and orders children under their parent", () => {
     const s = run(

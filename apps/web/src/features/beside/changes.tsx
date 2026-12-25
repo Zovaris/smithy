@@ -144,6 +144,8 @@ function Diff({ f, notes, add, drop }: DiffP) {
   return (
     <div class="diff" role="group" aria-label={"Changes in " + f.path}>
       {f.lines.map((l, i) => {
+        // The first part needs no line to divide it from another.
+        if (!i && l.t === "hunk" && !l.text.replace(/^@@[^@]*@@ ?/, "")) return null;
         const here = l.t === "add" || l.t === "ctx" ? notes.filter((n) => n.line === l.n) : [];
         const body = (
           <>

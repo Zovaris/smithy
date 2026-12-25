@@ -1,6 +1,12 @@
 .pr-in[hidden] {
   display: none;
 }
+.pr-split {
+  display: contents;
+}
+.pr-more {
+  display: none;
+}
 .pr-pick {
   padding: 8px;
 }
@@ -84,6 +90,44 @@
   color: var(--t-text-2);
 }
 @media (max-width: 720px) {
+  .pr-split,
+  .pr-nav:not(.open) {
+    display: none;
+  }
+  /* The few things to do here fit beside the title. */
+  .ly .ph:has(> .pr-split) > .ly-t {
+    flex: 1 1 40%;
+    width: auto;
+    align-self: center;
+  }
+  .pr-in {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .pr-in > .ly-pane {
+    grid-row: 3;
+  }
+  .pr-nav {
+    max-height: 45vh;
+  }
+  .pr-more {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--sel);
+    font-size: 14px;
+    text-align: start;
+  }
+  .pr-more .cut {
+    flex: 1;
+    min-width: 0;
+  }
+  .pr-more[aria-expanded="true"] > svg:last-child {
+    rotate: 180deg;
+  }
   .pr-row:not(.pr-pair) {
     grid-template-columns: 0 5ch 1fr;
   }
