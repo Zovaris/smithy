@@ -237,6 +237,23 @@ func (sv *Server) saveWorkflow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, in)
 }
 
+// removeWorkflow is DELETE /v1/workflows/{name}: its file goes, its past runs stay.
+func (sv *Server) removeWorkflow(w http.ResponseWriter, r *http.Request) {
+	name, ok := sv.workflowWrite(w, r)
+	if !ok {
+		return
+	}
+	if sv.Workflows.Running()[name] {
+		writeJSON(w, 409, map[string]string{"error": "workflow " + name + " is running"})
+		return
+	}
+	if err := sv.Workflows.Store.Remove(name); err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]string{"removed": name})
+}
+
 var errRename = errors.New("the name in the file must stay the workflow's name")
 
 func readAllCapped(w http.ResponseWriter, r *http.Request, n int64) ([]byte, error) {

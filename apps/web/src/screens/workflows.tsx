@@ -2,6 +2,7 @@
 // its file with validation. Also how one run's steps read, which the routines use.
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dialog, Fold, I, Row } from "../kit/kit";
+import { Confirm } from "../components/pick";
 import { clock, moment, went } from "../lib/automations";
 import { watch } from "../lib/live";
 import { fails, notify } from "../lib/notify";
@@ -10,6 +11,7 @@ import {
   loadWorkflow,
   ms,
   opensSession,
+  removeWorkflow,
   result,
   runBlock,
   runWorkflow,
@@ -180,7 +182,7 @@ function Editor({
   );
 }
 
-function Detail({ w, onEdit }: { w: Workflow; onEdit: (source: string) => void }) {
+function Detail({ w, onEdit, onDrop }: { w: Workflow; onEdit: (source: string) => void; onDrop: () => void }) {
   const [d, setD] = useState<WorkflowDetail | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -207,6 +209,9 @@ function Detail({ w, onEdit }: { w: Workflow; onEdit: (source: string) => void }
       <div class="acts2">
         <Btn i="edit" on={() => onEdit(d.source)}>
           Edit the file
+        </Btn>
+        <Btn k="g" i="trash" on={onDrop}>
+          Delete
         </Btn>
         <span class="t3 cut auto-path">{w.file}</span>
       </div>
@@ -238,6 +243,7 @@ export default function Workflows({
 }) {
   const [form, setForm] = useState<{ name: string; inputs: Record<string, string> } | null>(null);
   const [edit, setEdit] = useState<{ w: Workflow; source: string } | null>(null);
+  const [drop, setDrop] = useState<Workflow | null>(null);
   const run = (name: string, inputs?: Record<string, string>) =>
     runWorkflow(name, inputs).then(
       () => (void notify(name + " started"), setOpen(name), setTimeout(reload, 300)),
@@ -318,7 +324,15 @@ export default function Workflows({
                   </p>
                   {w.error && <p class="auto-bad">{w.error}</p>}
                   {why && <p class="t3">{why}</p>}
-                  <Detail w={w} onEdit={(source) => setEdit({ w, source })} />
+                  <Detail
+                    w={w}
+                    onEdit={(source) => setEdit({ w, source })}
+                    onDrop={() =>
+                      w.schedules?.length
+                        ? notify("Delete the routine " + w.schedules[0] + " first. It runs this workflow.")
+                        : setDrop(w)
+                    }
+                  />
                 </div>
               </Fold>
             </>
@@ -333,6 +347,16 @@ export default function Workflows({
           close={() => (setEdit(null), reload())}
         />
       )}
+      <Confirm
+        open={!!drop}
+        close={() => setDrop(null)}
+        t={`Delete ${drop?.name}?`}
+        act="Delete"
+        keep="Keep it"
+        on={() => drop && void removeWorkflow(drop.name).then(reload, fails("Could not delete " + drop.name))}
+      >
+        Its file goes. Its past runs stay on disk.
+      </Confirm>
       <Dialog
         open={!!form}
         close={() => setForm(null)}

@@ -133,6 +133,8 @@ export const loadWorkflows = (all?: boolean) => call<WorkflowList>(scoped("/v1/w
 export const loadWorkflow = (name: string) => call<WorkflowDetail>(at(name));
 export const runWorkflow = (name: string, inputs: Record<string, string> = {}) =>
   call<{ status: string }>(at(name) + "/run", json("POST", JSON.stringify({ inputs })));
+export const removeWorkflow = (name: string) => call<{ removed: string }>(at(name), { method: "DELETE" });
+
 const sat = (name: string) => "/v1/schedules/" + encodeURIComponent(name);
 export const loadSchedules = () => call<{ schedules: Schedule[] }>("/v1/schedules");
 export const loadSchedule = (name: string) => call<ScheduleDetail>(sat(name));
@@ -328,7 +330,7 @@ export function draftOf(f: Draft): { run: RunRequest } | { task: TaskBody } | st
   if (f.name && !/^[a-z0-9][a-z0-9-]{0,42}$/.test(f.name)) return "Name: a-z, 0-9 and -, up to 43 characters.";
   const dir = f.dir || undefined;
   if (f.kind === "now") return { run: { prompt: f.prompt.trim(), dir, save: f.name || undefined } };
-  if (!f.name) return "Name it to put it on cron (a-z, 0-9 and -).";
+  if (!f.name) return "Give it a name.";
   const task = {
     prompt: f.prompt.trim(),
     agent: f.agent.trim() || undefined,

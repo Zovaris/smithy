@@ -405,6 +405,21 @@ func (s Store) RemoveSchedule(name string) error {
 	return os.Remove(f)
 }
 
+// Remove deletes workflow name, even one that no longer parses. One that a schedule runs stays until
+// that schedule goes. Its past runs stay on disk.
+func (s Store) Remove(name string) error {
+	f, err := s.file(name)
+	if err != nil {
+		return err
+	}
+	for _, n := range fileNames(s.schedDir()) {
+		if sc, _, err := s.GetSchedule(n); err == nil && sc.Workflow == name {
+			return fmt.Errorf("workflow: %s runs by itself as %s, delete that one first", name, n)
+		}
+	}
+	return os.Remove(f)
+}
+
 // SaveSchedule writes sc (validated); it never enables it.
 func (s Store) SaveSchedule(sc Schedule) error {
 	if err := sc.Validate(); err != nil {
