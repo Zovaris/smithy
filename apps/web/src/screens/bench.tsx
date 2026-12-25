@@ -144,16 +144,11 @@ export default function Bench() {
       {runs && !runs.length && !st.running && (
         <Empty
           i="chart"
-          t={pick ? "Do your skills help?" : "No CLI agent is ready"}
+          t={pick ? "Do your skills help?" : "No agent is ready"}
           d={
-            pick ? (
-              <>
-                The bench gives an agent smithy's own tasks, each in a fresh repo, and counts what their tests accept.
-                Run it twice and compare. From a terminal: <code>smithy bench run --agent {pick}</code>
-              </>
-            ) : (
-              "Set one up to run the bench."
-            )
+            pick
+              ? "An agent does the same small coding tasks each time, and smithy counts how many pass. Run it, change a skill or the model, and run it again to compare."
+              : "Install one to run the bench."
           }
         >
           {pick ? (

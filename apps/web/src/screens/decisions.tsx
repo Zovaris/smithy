@@ -2,14 +2,15 @@
 // was answered lately (#/decisions).
 import { useState } from "preact/hooks";
 import { Loading } from "../components/loading";
+import { ProjScope, useScope } from "../components/projscope";
 import { label, split } from "../components/ui";
 import AskPanel from "../features/chat/ask";
 import { DecisionRow, kindIcon, short } from "../kit/decision";
-import { Box, Btn, Empty, Fold, I, Page, Row, Seg } from "../kit/kit";
+import { Box, Btn, Empty, Fold, I, Page, Row } from "../kit/kit";
 import { option } from "../lib/askview";
 import { APP } from "../lib/channels";
 import { useLive } from "../lib/live";
-import { byProject, current, decisionHere, scopeAll, setScopeAll } from "../lib/scope";
+import { byProject, current, decisionHere } from "../lib/scope";
 import { ageShort } from "../lib/sesslist";
 import { ago, type Dec, open, type Sess } from "../lib/store";
 import "./decisions.css";
@@ -19,8 +20,7 @@ const secret = (d: Dec) => d.id.startsWith("secret:");
 
 export default function Decisions() {
   const { store, synced } = useLive();
-  const [all, set] = useState(scopeAll);
-  const setAll = (v: boolean) => (setScopeAll(v), set(v));
+  const [all, setAll] = useScope();
   const cur = current();
   const every = open(store).sort((a, b) => b.asked.localeCompare(a.asked));
   const here = every.filter((d) => decisionHere(cur, store.sessions, d.session));
@@ -37,18 +37,7 @@ export default function Decisions() {
     .reverse();
   const away = every.length - shown.length;
   return (
-    <Page
-      t="Decisions"
-      tools={
-        cur && (
-          <Seg
-            v={all ? "All projects" : "This project"}
-            of={["This project", "All projects"]}
-            set={(v) => setAll(v === "All projects")}
-          />
-        )
-      }
-    >
+    <Page t="Decisions" tools={<ProjScope all={all} set={setAll} />}>
       {!synced && !shown.length ? (
         <Loading page={false} label="Reading the decisions" />
       ) : (
@@ -56,7 +45,7 @@ export default function Decisions() {
           <Empty
             n="smithy"
             t={away ? "Nothing waits on you in this project" : "Nothing waits on you"}
-            d="When a bot or a session needs you, the question shows here and in your chat app."
+            d="When a bot or a session needs you, the question shows here, and in your chat app if you connected one."
           >
             {away > 0 && (
               <Btn i="inbox" on={() => setAll(true)}>

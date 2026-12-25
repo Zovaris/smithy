@@ -41,7 +41,7 @@ export function freed(f: StorageFreed, what: string): string {
 // cleanVerb is the button a part's clean action shows.
 export const CLEAN: Record<string, string> = {
   sessions: "Delete old",
-  vacuum: "Vacuum",
+  vacuum: "Compact",
   logs: "Clear",
   caches: "Clear",
 };

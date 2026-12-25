@@ -11,6 +11,12 @@
 .usage-cap {
   margin: 0;
 }
+.spent > div {
+  flex-wrap: wrap;
+}
+.usage-past {
+  margin-left: auto;
+}
 .usage-over u {
   background: var(--t-fail) !important;
 }

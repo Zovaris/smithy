@@ -4,13 +4,13 @@ import { useEffect, useState } from "preact/hooks";
 import { Box, Btn, Empty, Harness, I, Page, Seg } from "../kit/kit";
 import { Columns } from "../components/charts";
 import { from, none, when } from "../components/limits";
+import { ProjScope, useScope } from "../components/projscope";
 import { Heat } from "../features/lifetime/lifetime";
 import { columns, kilo, type Life, loadLife, weekRows } from "../features/lifetime/model";
 import { clock } from "../lib/automations";
 import { type Budget, loadBudget } from "../lib/budget";
 import { useLive } from "../lib/live";
 import { type Period, period, setPeriod } from "../lib/period";
-import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { agentName } from "../lib/store";
 import {
   cached,
@@ -101,7 +101,7 @@ function Hours({ of }: { of: HourUse[] }) {
 export default function Usage() {
   const live = useLive();
   const limits = useLimits(live);
-  const [all, setAll] = useState(scopeAll);
+  const [all, setAll] = useScope();
   const [gen, setGen] = useState(0);
   const [range, setRange] = useState(() => OF[period()]);
   const [budget, setBudget] = useState<Budget | null>(null);
@@ -117,26 +117,17 @@ export default function Usage() {
   }, [all, gen]);
 
   const tally = tallies?.[RANGE[range]];
-  const here = current();
   const over = budget?.cap != null && budget.today >= budget.cap;
   const week = life ? weekRows(life.week) : [];
   const messages = (n: number) => `${n} ${n === 1 ? "message" : "messages"}`;
   const spent = life?.week.reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
+  const month = life?.series.slice(-30).reduce((a, d) => a + (d.cost ?? 0), 0) ?? 0;
   return (
     <Page
       t="Usage"
       tools={
         <>
-          {here && (
-            <Seg
-              v={all ? "Every project" : projectName(here)}
-              of={[projectName(here), "Every project"]}
-              set={(v) => {
-                setScopeAll(v === "Every project");
-                setAll(v === "Every project");
-              }}
-            />
-          )}
+          <ProjScope all={all} set={setAll} />
           <Btn k="g" i="turn" label="Reload" on={() => setGen(gen + 1)} />
         </>
       }
@@ -162,6 +153,11 @@ export default function Usage() {
                 `of a $${budget.cap} cap${over ? ", reached" : ""}`
               )}
             </small>
+            {life && (
+              <small class="usage-past">
+                ${spent.toFixed(2)} in 7 days, ${month.toFixed(2)} in 30
+              </small>
+            )}
           </div>
           {budget.cap != null && (
             <i class={`cap ${over ? "usage-over" : ""}`}>
@@ -227,7 +223,7 @@ export default function Usage() {
         </>
       )}
       {life && week.length > 1 && (
-        <Box t="Last 7 days" r={<span class="t3">Every project, ${spent.toFixed(2)}</span>}>
+        <Box t="Last 7 days" r={<span class="t3">All projects, ${spent.toFixed(2)}</span>}>
           <div class="tw">
             <table class="usage-table usage-week">
               <thead>

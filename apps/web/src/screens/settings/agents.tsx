@@ -53,7 +53,7 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
         lead={<Harness a={r.name} z={36} />}
         t={
           <>
-            {name} {cur && <Badge k="ember">{"default" + (s.default.model ? ", " + s.default.model : "")}</Badge>}
+            {name} {cur && <Badge>{"default" + (s.default.model ? ", " + s.default.model : "")}</Badge>}
           </>
         }
         d={
@@ -63,7 +63,7 @@ function Agent({ r, s, reload, ask }: { r: Ready; s: Setup; reload: () => void; 
         }
         right={
           <>
-            <Badge k={r.ready ? "ok" : ""}>{r.ready ? "ready" : "missing"}</Badge>
+            <Badge k={r.ready ? "ok" : ""}>{r.ready ? "ready" : r.kind === "api" ? "no key" : "not installed"}</Badge>
             {r.ready ? (
               <Btn on={() => setOpen(!open)}>{cur ? "Change model" : "Use"}</Btn>
             ) : r.kind === "api" ? (
@@ -142,8 +142,8 @@ export default function Agents({ s, reload }: { s: Setup; reload: () => void }) 
           ? `New sessions start with ${agentName(s.default.agent)}${s.default.model ? ", " + s.default.model : ""}.`
           : "Pick the one new sessions start with."}
       </p>
-      {box("Agent CLIs", "cli")}
-      {box("API agents", "api")}
+      {box("On this machine", "cli")}
+      {box("By API", "api")}
       <Ask q={q} close={() => setQ(null)} />
     </div>
   );

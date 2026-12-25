@@ -99,8 +99,8 @@ export default function Import() {
       {list && !list.length && (
         <Empty
           i="down"
-          t="No sessions from Claude Code, Codex or OpenCode on this machine."
-          d="What you do in those programs shows up here, ready to bring in."
+          t="No sessions from other agents here"
+          d="What you do with an agent outside smithy, on this machine, shows up here."
         >
           <Btn k="p" i="plus" on={() => go({ name: "new" })}>
             New session
@@ -124,7 +124,7 @@ export default function Import() {
           ))}
         </Box>
       )}
-      {!!list?.length && !rows.length && <Empty i="search" t="No session matches." />}
+      {!!list?.length && !rows.length && <Empty i="search" t="No session matches" />}
     </Page>
   );
 }
