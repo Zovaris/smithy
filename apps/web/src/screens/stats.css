@@ -145,3 +145,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* The page reads itself every few seconds; on a phone the button would stand alone on a line. */
+@media (max-width: 720px) {
+  .stats-again {
+    display: none;
+  }
+}

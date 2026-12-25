@@ -229,7 +229,7 @@ function List({ p }: { p: Api }) {
       )}
       {!!all.length && !found.length && <Empty i="search" t="No project has that name" d="Try another word." />}
       {!!quiet.length && (
-        <Box t="Other folders" r={<span class="t3">{quiet.length}</span>}>
+        <Box t={found.some(busy) ? "Other folders" : "Folders"} r={<span class="t3">{quiet.length}</span>}>
           {quiet.map((k) => (
             <Row
               key={k.dir}
@@ -284,6 +284,8 @@ function List({ p }: { p: Api }) {
   );
 }
 
+// Who needs you first, then who works, then the last used: the order of the row of faces.
+const rank = (s: Sess) => (s.status === "needs_you" ? 0 : s.status === "working" ? 1 : 2);
 const TABS = ["Sessions", "Pull requests", "Bots", "Automations", "Worktrees"] as const;
 
 // Project is one project: where it is, what happens in it and what belongs to it.
@@ -295,7 +297,7 @@ function Project({ dir, p }: { dir: string; p: Api }) {
   const now = Date.now();
   const mine = ss
     .filter((s) => inside(s.dir, dir) && !s.archived && !s.parent && !s.cut_to)
-    .sort((a, b) => (b.active || b.updated).localeCompare(a.active || a.updated));
+    .sort((a, b) => rank(a) - rank(b) || (b.active || b.updated).localeCompare(a.active || a.updated));
   const code = mine.filter((s) => !s.bot);
   const bots = [...new Set(mine.flatMap((s) => (s.bot ? [s.bot] : [])))];
   const k = p.known.find((x) => x.dir === dir);

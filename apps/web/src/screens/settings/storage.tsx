@@ -24,9 +24,12 @@ import {
   type StorageWorktree,
   type StorageWorktrees,
 } from "../../lib/storage";
+import { plural } from "../../lib/text";
 import { Ask, Pick, type Question, say, SRow, why } from "./parts";
 
 const DAYS = [7, 30, 90, 365];
+// What the count of each kind counts; the rest are files.
+const UNIT: Record<string, [string, string]> = { sessions: ["session", "sessions"], plans: ["plan", "plans"] };
 
 function current(): string {
   try {
@@ -74,7 +77,7 @@ export default function Storage() {
       : p.key === "sessions_archived"
         ? `${p.count ?? 0} sessions, ${r?.prunable ?? 0} older than ${days} days`
         : p.count
-          ? `${p.count}`
+          ? plural(p.count, ...(UNIT[p.key] ?? ["file", "files"]))
           : "";
     return (
       <Row

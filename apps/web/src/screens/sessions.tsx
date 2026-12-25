@@ -11,7 +11,7 @@ import { archiveSession, stopSession, useLive } from "../lib/live";
 import { fails, tell } from "../lib/notify";
 import { loadProjects, type ProjectList } from "../lib/projects";
 import { go, href } from "../lib/router";
-import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
+import { current, inside, projectName, scopeAll, setScopeAll } from "../lib/scope";
 import { ageShort, firstPage, nextPage, PAGE_SIZE, pageURL, prevPage, runsOf, type Filter } from "../lib/sesslist";
 import { agentName, alone, background, place, sessions, STATUS_WORD, type Sess } from "../lib/store";
 import "./sessions.css";
@@ -22,6 +22,7 @@ const TABS = [
   ["needs_you", "Needs you"],
   ["archived", "Archived"],
 ] as const;
+const busy = (st: string) => st === "working" || st === "needs_you";
 // How many background runs show before you ask for the rest.
 const RUNS = 5;
 const ENDED: [string, string][] = [
@@ -56,7 +57,6 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
   const c = store.changes?.[s.id];
   const pr = c?.pr?.number ? "#" + c.pr.number : s.prs?.length ? "#" + s.prs[s.prs.length - 1].split("/").pop() : "";
   const bg = background(s);
-  const busy = s.status === "working" || s.status === "needs_you";
   const to = href({ name: "session", id: s.id });
   return (
     <Row
@@ -106,7 +106,7 @@ export function SessionRow({ s, after }: { s: Sess & { prs?: string[] }; after?:
                 s.status === "cancelled" || s.status === "failed" ? "Resume" : "Open",
                 () => (location.hash = to),
               ],
-              ...(busy
+              ...(busy(s.status)
                 ? [
                     ["stop", "Stop", () => void stopSession(s.id).then(after, fails("Could not stop"))] as [
                       "stop",
@@ -176,16 +176,38 @@ export default function Sessions() {
   const total = res?.total ?? rows.length;
   const from = pg.at * PAGE_SIZE;
   const agents = [...new Set(live.map((s) => s.agent))].sort();
-  const count = (st: string) => live.filter((s) => !s.archived && !background(s) && s.status === st).length;
+  const count = (st: string) =>
+    live.filter(
+      (s) =>
+        !s.archived &&
+        !background(s) &&
+        s.status === st &&
+        (!f.agent || s.agent === f.agent) &&
+        (!f.project || inside(s.dir, f.project)),
+    ).length;
   const runs = pg.at ? [] : runsOf(live, f);
   const [every, setEvery] = useState(false);
+  // A tab with nothing in it is good news, not a search that failed.
+  const idle =
+    f.q || f.agent || f.project
+      ? null
+      : f.status === "needs_you"
+        ? "No session needs you"
+        : f.status === "working"
+          ? "No session is working"
+          : null;
   const filtered = !!(f.q || f.status || f.agent || f.project);
   return (
     <Page
       t="Sessions"
       tools={
         <>
-          <a class="btn ses-in" href="#/import" aria-label="Bring one in" title="Bring one in">
+          <a
+            class="btn ses-in"
+            href="#/import"
+            aria-label="Bring one in from another agent"
+            title="Bring one in from another agent"
+          >
             <I n="down" z={16} />
             <span>Bring one in</span>
           </a>
@@ -195,17 +217,15 @@ export default function Sessions() {
         </>
       }
     >
-      <div class="bar2">
+      <div class="bar2 ses-tabs">
         <Glide cls="seg" label="Which sessions">
           {TABS.map(([v, t]) => (
             <button type="button" key={t} aria-pressed={tab === v} onClick={() => set({ status: v })}>
               {t}
+              {busy(v) && count(v) > 0 && <span class="ses-n">{count(v)}</span>}
             </button>
           ))}
         </Glide>
-        <span class="t3 s13">
-          {count("working")} working, {count("needs_you")} need you
-        </span>
         <span class="sp" />
         <button type="button" class="ib" aria-label="Reload" title="Reload" onClick={again}>
           <I n="turn" />
@@ -271,9 +291,12 @@ export default function Sessions() {
         (old && !f.q && !f.agent && !f.project ? (
           <Empty i="archive" t="Nothing archived" d="Sessions you put away stay here, with everything they did." />
         ) : filtered ? (
-          <Empty i="search" t="No session matches these filters.">
-            <Btn i="x" on={() => (setScopeAll(true), set({ q: "", status: "", agent: "", project: "" }))}>
-              Clear the filters
+          <Empty i={idle ? "chat" : "search"} t={idle ?? "No session matches these filters"}>
+            <Btn
+              i={idle ? "list" : "x"}
+              on={() => (setScopeAll(true), set({ q: "", status: "", agent: "", project: "" }))}
+            >
+              {idle ? "All sessions" : "Clear the filters"}
             </Btn>
           </Empty>
         ) : (

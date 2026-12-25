@@ -550,6 +550,7 @@ func (sv *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("GET /v1/workflows", sv.listWorkflows)
 	mux.HandleFunc("GET /v1/workflows/{name}", sv.getWorkflow)
 	mux.HandleFunc("PUT /v1/workflows/{name}", sv.saveWorkflow)
+	mux.HandleFunc("DELETE /v1/workflows/{name}", sv.removeWorkflow)
 	mux.HandleFunc("POST /v1/workflows/validate", sv.validateWorkflow)
 	mux.HandleFunc("POST /v1/workflows/examples", sv.workflowExamples)
 	mux.HandleFunc("POST /v1/workflows/{name}/run", sv.runWorkflow)

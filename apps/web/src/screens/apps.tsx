@@ -1,6 +1,7 @@
 // Apps: what smithy works with by itself, and hundreds more through Composio, with who may use each.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge, Box, Brand, Btn, Check, Dialog, Empty, Face, I, Menu, Page, Row, Search, Switch } from "../kit/kit";
+import { Confirm } from "../components/pick";
 import { swap, toast, untoast } from "../kit/notices";
 import { removeKey, setKey } from "../lib/actions";
 import { openExternal } from "../lib/href";
@@ -430,6 +431,7 @@ export default function Apps() {
   const [q, setQ] = useState("");
   const [key, setK] = useState(false);
   const [open, setOpen] = useState("");
+  const [drop, setDrop] = useState(false);
   useEffect(() => {
     const on = (e: Event) => void again().then(() => setOpen((e as CustomEvent<string>).detail));
     addEventListener("smithy:app", on);
@@ -516,7 +518,7 @@ export default function Apps() {
                 </Btn>
               )}
               {!data.env && (
-                <Btn k="g" i="trash" on={forget}>
+                <Btn k="g" i="trash" on={() => setDrop(true)}>
                   Remove
                 </Btn>
               )}
@@ -546,7 +548,7 @@ export default function Apps() {
                       Change
                     </Btn>
                     {!data.env && (
-                      <Btn k="d" i="trash" on={forget}>
+                      <Btn k="d" i="trash" on={() => setDrop(true)}>
                         Remove
                       </Btn>
                     )}
@@ -557,6 +559,16 @@ export default function Apps() {
           )}
         </>
       )}
+      <Confirm
+        open={drop}
+        close={() => setDrop(false)}
+        t="Remove the Composio key?"
+        act="Remove"
+        keep="Keep it"
+        on={forget}
+      >
+        Your bots stop using these apps until you add a key again. The apps stay connected in Composio.
+      </Confirm>
       <Key open={key} close={() => setK(false)} done={again} />
       <Who app={app} bots={data?.bots ?? []} personal={data?.personal} close={() => setOpen("")} done={again} />
     </Page>

@@ -210,8 +210,9 @@ export default function Skills() {
               </Empty>
             ))}
           <p class="t3 reach-note">
-            A switch works from the next session smithy starts, and changes no file. {named(data.silent)} do not say
-            which skills they use, so their sessions are not in the counts.
+            A skill teaches your agents how to do one thing. A switch works from the next session smithy starts, and
+            changes no file. {named(data.silent)} do not say which skills they use, so their sessions are not in the
+            counts.
           </p>
         </>
       )}

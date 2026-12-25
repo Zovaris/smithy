@@ -35,9 +35,6 @@
   padding: 0 10px;
   margin: 0 0 18px;
 }
-.segs .pl-stop {
-  background: var(--t-fail-text);
-}
 .pl-steps {
   padding: 0 10px;
 }

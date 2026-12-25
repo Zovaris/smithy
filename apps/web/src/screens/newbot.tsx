@@ -304,7 +304,7 @@ function Form({ list, b }: { list: BotList; b?: BotInfo }) {
           {(dirty && need) ||
             (b
               ? "New conversations use what you save. Open ones keep what they started with."
-              : "You can also ask any bot for a new one, in a chat.")}
+              : "Next, you can give it something to do by itself, such as every morning.")}
         </p>
       </form>
       {b && (

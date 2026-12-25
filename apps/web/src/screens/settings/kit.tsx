@@ -7,6 +7,8 @@ import { agentName } from "../../lib/store";
 import { say, SRow, why } from "./parts";
 
 export default function SessionKit({ s, reload }: { s: Setup; reload: () => void }) {
+  // An agent can be ready and have no folder of its own yet: it makes it the first time it is opened.
+  const ready = (h: string) => s.agents.some((a) => a.name === h && a.ready);
   const [kit, put] = useState(s.kit);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState("");
@@ -74,14 +76,22 @@ export default function SessionKit({ s, reload }: { s: Setup; reload: () => void
                 <span class="set-wrap">
                   {h.present
                     ? `${h.smithy.length} of ${h.smithy.length + h.missing.length} smithy skills, ${h.other.length} other, MCP: ${h.mcp.join(", ") || "none"}`
-                    : "Not installed on this machine."}
+                    : ready(h.harness)
+                      ? `Open ${agentName(h.harness)} once in a terminal, then install the skills here.`
+                      : "Not installed on this machine."}
                   {h.present && !!h.missing.length && <span>Missing: {h.missing.join(", ")}</span>}
                   {h.present && h.mcp_error && <span class="set-warn">{h.mcp_error}</span>}
                 </span>
               }
               right={
                 <Badge k={!h.present ? "" : h.missing.length ? "wait" : "ok"}>
-                  {!h.present ? "not installed" : h.missing.length ? "needs skills" : "ready"}
+                  {!h.present
+                    ? ready(h.harness)
+                      ? "not opened yet"
+                      : "not installed"
+                    : h.missing.length
+                      ? "needs skills"
+                      : "ready"}
                 </Badge>
               }
             />

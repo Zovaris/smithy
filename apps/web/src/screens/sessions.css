@@ -2,6 +2,11 @@
   flex: 1;
   min-width: 200px;
 }
+.ses-n {
+  margin-left: 6px;
+  color: var(--t-text-3);
+  font-variant-numeric: tabular-nums;
+}
 .ses-pager {
   display: flex;
   align-items: center;
@@ -11,6 +16,15 @@
 }
 /* On the phone the row keeps its name, its state and its menu. */
 @media (max-width: 720px) {
+  /* The tabs scroll beside Reload instead of pushing it to a line of its own. */
+  .ses-tabs {
+    flex-wrap: nowrap;
+  }
+  .ses-tabs > .seg {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .box .row.cols .rt > .c4,
   .ses-in span {
     display: none;
