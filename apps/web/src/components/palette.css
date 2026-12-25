@@ -1,5 +1,8 @@
 .palh {
   margin-left: auto;
+  /* the name keeps its room first */
+  flex: 0 6 auto;
+  min-width: 64px;
   max-width: 46%;
   color: var(--t-text-3);
   font-size: 13px;

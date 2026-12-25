@@ -52,7 +52,8 @@ const LOAD: Record<Page, () => Promise<{ default: P }>> = {
 };
 const PAGE = Object.fromEntries(Object.entries(LOAD).map(([k, f]) => [k, lazy(f)])) as Record<Page, P>;
 const CloseGuard = lazy(() => import("../components/closeguard"));
-const Palette = lazy(() => import("../components/palette"));
+const loadSearch = () => import("../components/palette");
+const Palette = lazy(loadSearch);
 const InfoPanel = lazy(() => import("../components/info"));
 const SessionTool = lazy(() => import("../features/review/tool"));
 const Talk = lazy(() => import("../features/chat/talk"));
@@ -121,7 +122,11 @@ export default function Frame() {
         .then((x) => !x.chosen && go({ name: "setup" }))
         .catch(() => {});
     // Every page is ready before it is asked for, once the first one is on screen.
-    const t = setTimeout(() => Object.values(LOAD).forEach((load) => void load().catch(() => {})), 2500);
+    // The search too: the first letters typed into it would be lost while it loads.
+    const t = setTimeout(
+      () => [loadSearch, ...Object.values(LOAD)].forEach((load) => void load().catch(() => {})),
+      2500,
+    );
     return () => clearTimeout(t);
   }, []);
   useEffect(() => (setPop(""), setPal(false)), [v]);

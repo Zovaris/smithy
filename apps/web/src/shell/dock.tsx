@@ -102,10 +102,9 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
           class={`tile ${hid ? "ask" : ""}`}
           href="#/bots"
           aria-current={loc === "/bots" ? "page" : undefined}
-          aria-label={`+${all.length - bs.length} all bots${hid ? ", one needs you" : ""}`}
+          aria-label={hid ? `+${all.length - bs.length} all bots, one needs you` : undefined}
         >
-          <span class="more">+{all.length - bs.length}</span>
-          <span>all bots</span>
+          <span class="more">+{all.length - bs.length}</span> <span>all bots</span>
         </a>
       )}
       {w > 720 && (
