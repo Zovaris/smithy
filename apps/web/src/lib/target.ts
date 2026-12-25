@@ -53,7 +53,8 @@ export function readTarget(o: { injected?: unknown; shell?: boolean; hash: strin
   const hash = rest.length ? "#" + rest.join("&") : "";
   const inj = o.injected as Partial<Target> | undefined;
   let t: Target | null = null;
-  if (inj && typeof inj.base === "string") t = norm({ base: inj.base, token: inj.token ?? "" });
+  // The shell gives an empty base when it found no daemon: the one set by hand counts then.
+  if (inj?.base && typeof inj.base === "string") t = norm({ base: inj.base, token: inj.token ?? "" });
   else if (base) t = norm({ base, token });
   else {
     try {
@@ -64,9 +65,9 @@ export function readTarget(o: { injected?: unknown; shell?: boolean; hash: strin
     }
   }
   if (!t) return { target: null, hash };
-  const error = checkBase(t.base, o.page, !!inj && !!o.shell);
+  const error = checkBase(t.base, o.page, !!o.shell);
   if (error) return { target: null, hash, error };
-  if (!inj && base) saveTarget(o.store, t);
+  if (!inj?.base && base) saveTarget(o.store, t);
   return { target: t, hash };
 }
 
@@ -97,6 +98,30 @@ export const winRadius = (w: { __SMITHY_SHELL__?: { radius?: unknown } }): numbe
   return typeof r === "number" && r > 0 && r <= 64 ? r : 0;
 };
 
+type AppWindow = {
+  isFullscreen(): Promise<boolean>;
+  innerSize(): Promise<{ width: number }>;
+  scaleFactor(): Promise<number>;
+};
+type Win = {
+  innerWidth: number;
+  innerHeight: number;
+  screen: { width: number; height: number };
+  __TAURI__?: { window?: { getCurrentWindow(): AppWindow } };
+};
+// buttons is what the page has to know of the window buttons: full screen hides them, and they keep
+// their size when the page is zoomed. The window says both: its size cannot tell full screen on a
+// screen with a notch, where the page is shorter than the screen. Without an answer the size decides.
+export async function buttons(w: Win): Promise<{ hidden: boolean; zoom: number }> {
+  try {
+    const win = w.__TAURI__!.window!.getCurrentWindow();
+    const [hidden, size, scale] = await Promise.all([win.isFullscreen(), win.innerSize(), win.scaleFactor()]);
+    return { hidden, zoom: size.width / scale / w.innerWidth || 1 };
+  } catch {
+    return { hidden: w.innerHeight >= w.screen.height && w.innerWidth >= w.screen.width, zoom: 1 };
+  }
+}
+
 // initApp starts the app build: the shell's __SMITHY_TARGET__ and transport, else #server= or the
 // kept target.
 export function initApp(): void {
@@ -106,12 +131,11 @@ export function initApp(): void {
     document.documentElement.dataset.titlebar = bar;
     const r = winRadius(window as { __SMITHY_SHELL__?: { radius?: unknown } });
     if (r) document.documentElement.style.setProperty("--win-r", r + "px");
-    // Full screen hides the window buttons: the window then fills the screen.
     const fs = () =>
-      document.documentElement.toggleAttribute(
-        "data-fullscreen",
-        window.innerHeight >= screen.height && window.innerWidth >= screen.width,
-      );
+      void buttons(window as unknown as Win).then((b) => {
+        document.documentElement.toggleAttribute("data-fullscreen", b.hidden);
+        document.documentElement.style.setProperty("--win-z", String(b.zoom));
+      });
     fs();
     window.addEventListener("resize", fs);
   }

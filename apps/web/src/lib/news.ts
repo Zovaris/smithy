@@ -22,6 +22,16 @@ export const newsIcon = (kind: string): Icon =>
         : "check";
 const bad = (kind: string) => /fail|red|error|limit/.test(kind);
 
+// A click on the desktop app's notification names the notice it was about.
+addEventListener("smithy:notice", (e) => {
+  const open = () => {
+    const n = list.find((n) => n.id === (e as CustomEvent<number>).detail);
+    if (n) openNews(n);
+    return !!n;
+  };
+  if (!open()) void loadNews().then(open);
+});
+
 /** openNews goes where a notice points and marks it read. */
 export function openNews(n: Notice): void {
   void readNews([n.id]);

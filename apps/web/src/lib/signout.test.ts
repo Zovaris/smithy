@@ -33,6 +33,9 @@ describe("signedBy", () => {
     expect(signedBy({})).toBe("login");
     setTarget({ base: "", token: "t" });
     expect(signedBy({})).toBe("token");
-    expect(signedBy({ __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke: async () => null } } })).toBe("app");
+    const app = { __SMITHY_TRANSPORT__: {}, __TAURI__: { core: { invoke: async () => null } } };
+    expect(signedBy({ ...app, __SMITHY_TARGET__: { base: "http://127.0.0.1:7478" } })).toBe("app");
+    // The app found no daemon and was connected to a server by hand: leaving it has to be possible.
+    expect(signedBy({ ...app, __SMITHY_TARGET__: { base: "" } })).toBe("token");
   });
 });

@@ -7,9 +7,11 @@ import { desktopShell } from "./servers";
 import { TARGET } from "./target";
 
 // signedBy is what lets this page in: a token this browser remembers, a Tailscale login (nothing to
-// forget here), or the desktop app, which reads its machine's own.
-export function signedBy(w: Parameters<typeof desktopShell>[0]): "token" | "login" | "app" {
-  if (desktopShell(w)) return "app";
+// forget here), or the desktop app, which reads its machine's own (one connected by hand keeps a token).
+export function signedBy(
+  w: Parameters<typeof desktopShell>[0] & { __SMITHY_TARGET__?: { base?: string } },
+): "token" | "login" | "app" {
+  if (desktopShell(w) && w.__SMITHY_TARGET__?.base) return "app";
   return getTarget().token ? "token" : "login";
 }
 
