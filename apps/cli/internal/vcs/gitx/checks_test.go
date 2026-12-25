@@ -151,6 +151,7 @@ func TestVerifyWithATokenThatMayNotReadChecks(t *testing.T) {
 no() { echo "gh: Resource not accessible by personal access token (HTTP 403)" >&2; exit 1; }
 case "$*" in
 *statusCheckRollup*) no ;;
+"pr merge"*) echo merged >merged ;;
 "pr view"*) echo '{"url":"https://github.com/o/r/pull/5","state":"OPEN","headRefOid":"`+head+`","mergeable":"MERGEABLE","isDraft":false,"baseRefName":"main"}' ;;
 */status*) echo '{"total_count":0,"statuses":[]}' ;;
 */check-runs*) no ;;
@@ -172,6 +173,12 @@ esac
 		b, _ := io.ReadAll(r)
 		if s := string(b); !strings.HasPrefix(s, want) || (conclusion == "success") != strings.Contains(s, "not the checks of other apps") {
 			t.Errorf("%s: %q", conclusion, s)
+		}
+		if c := PRMain([]string{"merge", "5"}); c != 1 {
+			t.Errorf("%s: merge with checks nobody saw: exit %d", conclusion, c)
+		}
+		if _, err := os.Stat("merged"); err == nil {
+			t.Errorf("%s: it merged", conclusion)
 		}
 	}
 }

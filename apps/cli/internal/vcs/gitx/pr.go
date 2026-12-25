@@ -217,8 +217,8 @@ func prMerge(args []string) int {
 	if why != "" {
 		return die(p, "not merging %s: %s", ref, why)
 	}
-	if unseen != "" {
-		fmt.Fprintln(os.Stderr, p+":", unseen)
+	if unseen != "" { // what nobody saw is not green; a person can look and merge there
+		return die(p, "not merging %s: %s. Look at them on GitHub, and merge it there", ref, unseen)
 	}
 	if err := ghx.PRMerge(ref, method); err != nil {
 		return die(p, "%s", err)
