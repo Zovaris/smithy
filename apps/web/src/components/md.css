@@ -88,6 +88,9 @@
   font-size: 14px;
 }
 .md :is(th, td) {
+  /* Not the first cell of the app's own tables, a row of an icon and a name with a line over it. */
+  display: table-cell;
+  border-top: 0;
   border-bottom: 1px solid var(--t-line);
   padding: 7px 26px 7px 0;
   text-align: start;
