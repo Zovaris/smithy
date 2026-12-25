@@ -187,18 +187,26 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
 		decisions: map[string]*Decision{}, routed: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()
-	if err := st.Each(0, func(e store.Event) error {
+	last, err := st.LastSeq()
+	if err != nil {
+		return nil, err
+	}
+	if err := st.EachBut(0, notApplied, func(e store.Event) error {
 		sv.apply(e)
-		sv.lastSeq, sv.scanned = e.Seq, e.Seq
+		last = max(last, e.Seq)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
+	sv.lastSeq, sv.scanned = last, last
 	sv.mu.Lock()
 	sv.failOrphans()
 	sv.mu.Unlock()
 	return sv, nil
 }
+
+// notApplied are the kinds apply does nothing with, most of a long log: a start does not read them.
+var notApplied = []string{KindSessionText, KindSessionDiff, KindSessionCache, KindSessionChanges, "event", "log"}
 
 func (sv *Server) apply(e store.Event) {
 	switch e.Kind {
