@@ -3,6 +3,7 @@
 import { createPortal, lazy, Suspense } from "preact/compat";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { navigate, useHashLocation } from "wouter-preact/use-hash-location";
+import { Loading } from "../components/loading";
 import { Glide, I, type Icon, Page, Row, Search, Select, Switch } from "../kit/kit";
 import { loadSettings, setServe, type Settings } from "../lib/actions";
 import { getJSON, postJSON } from "../lib/client";
@@ -10,6 +11,7 @@ import { loadSetup as refresh } from "../lib/live";
 import { versionLine } from "../lib/parity";
 import { type Found, openSection, partsOf, search, SECTIONS } from "../lib/settingsnav";
 import { loadSetup, type Setup as S } from "../lib/setup";
+import { Failed } from "./failed";
 import Agents from "./settings/agents";
 import { ConfigBoxes, type Ctx } from "./settings/config";
 import Devices from "./settings/devices";
@@ -242,12 +244,16 @@ export default function Setup() {
   const body = () => {
     if (NEEDS.includes(sec) && !st)
       return stErr ? (
-        <p class="set-err">This section needs this machine's daemon token: {stErr}</p>
+        <Failed what="the settings" err={stErr} again={load} />
       ) : (
-        <p class="set-none">Reading the settings</p>
+        <Loading page={false} label="Reading the settings" />
       );
     if ((sec === "agents" || sec === "kit") && !s)
-      return err ? <p class="set-err">Could not read the agents: {err}</p> : <p class="set-none">Reading the agents</p>;
+      return err ? (
+        <Failed what="the agents" err={err} again={load} />
+      ) : (
+        <Loading page={false} label="Reading the agents" />
+      );
     if (sec === "agents") return <Agents s={s!} reload={load} />;
     if (sec === "kit") return <SessionKit s={s!} reload={load} />;
     if (sec === "keys") return <Keys st={st!} saved={loadSt} />;

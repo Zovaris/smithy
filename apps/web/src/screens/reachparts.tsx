@@ -1,8 +1,8 @@
 // What the pages Skills, Tools and Apps share: their tabs at the title and how each loads.
 import { useEffect, useState } from "preact/hooks";
-import { Btn, Empty, Glide } from "../kit/kit";
-import { loadFailed } from "../lib/loaderr";
+import { Glide } from "../kit/kit";
 import { why } from "../lib/notify";
+import { Failed } from "./failed";
 import "./reach.css";
 
 export const Tabs = ({ at }: { at: "skills" | "tools" | "apps" }) => (
@@ -31,11 +31,7 @@ export function useLoad<T>(load: () => Promise<T>) {
 /** Wait stands where a page's content will be: while it loads, and when it could not. */
 export const Wait = ({ what, err, again }: { what: string; err: string; again: () => void }) =>
   err ? (
-    <Empty i="warn" t={`Could not load ${what}`} d={loadFailed(what, err)}>
-      <Btn i="turn" on={again}>
-        Try again
-      </Btn>
-    </Empty>
+    <Failed what={what} err={err} again={again} />
   ) : (
     <div class="sk1 reach-wait" role="status" aria-label={`Loading ${what}`}>
       <i />

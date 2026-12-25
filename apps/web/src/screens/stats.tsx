@@ -5,6 +5,8 @@ import { lazy, Suspense } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dialog, Page, Row, Search, Seg } from "../kit/kit";
 import { Columns, Shares } from "../components/charts";
+import { Loading } from "../components/loading";
+import { ProjScope, useScope } from "../components/projscope";
 import { Read } from "../components/read";
 import type { Slot, StatsReport, StatsRow, StatsView } from "../lib/api.gen";
 import { change, loadForge, sections, usedCols } from "../lib/forge";
@@ -14,11 +16,12 @@ import { moment } from "../lib/automations";
 import { useLive } from "../lib/live";
 import { asPeriod, before, from, mark, pairs, type Period, period, PERIODS, setPeriod, total } from "../lib/period";
 import { href } from "../lib/router";
-import { current, projectName, scopeAll, setScopeAll } from "../lib/scope";
+import { current } from "../lib/scope";
 import { count, speeds, usd } from "../lib/stats";
 import { open as waiting } from "../lib/store";
 import { overview, wallUnit } from "../lib/overview";
 import { useWide } from "../lib/wide";
+import { Failed } from "./failed";
 import "./stats.css";
 
 const Lifetime = lazy(() => import("../features/lifetime/lifetime"));
@@ -29,7 +32,7 @@ const FAST = 24; // how many sessions the chart of tokens a second has room for
 const session = (id: string) => href({ name: "session", id });
 
 export default function Stats() {
-  const [all, setAll] = useState(scopeAll);
+  const [all, setAll] = useScope();
   const [per, setPer] = useState(period);
   const [rep, setRep] = useState<StatsReport | null>(null);
   const [err, setErr] = useState("");
@@ -52,23 +55,13 @@ export default function Stats() {
   }, [all, per]);
   const view = rep?.views.find((v) => v.name === tab);
   const tabs = [...(rep?.views.map((v) => v.name) ?? ["Overview"]), TOTALS];
-  const here = current();
   const goto = (name: string) => tabs.includes(name) && setTab(name);
   return (
     <Page
       t="Stats"
       tools={
         <>
-          {here && (
-            <Seg
-              v={all ? "Every project" : projectName(here)}
-              of={[projectName(here), "Every project"]}
-              set={(v) => {
-                setScopeAll(v === "Every project");
-                setAll(v === "Every project");
-              }}
-            />
-          )}
+          <ProjScope all={all} set={setAll} />
           {/* An older daemon does not count by period. */}
           {(!rep || rep.period) && (
             <Seg
@@ -81,32 +74,37 @@ export default function Stats() {
               }}
             />
           )}
-          <Btn
-            k="g"
-            i="turn"
-            label="Reload"
-            load={busy}
-            on={() => {
-              setBusy(true);
-              void load().finally(() => setBusy(false));
-            }}
-          />
+          <span class="stats-again">
+            <Btn
+              k="g"
+              i="turn"
+              label="Reload"
+              load={busy}
+              on={() => {
+                setBusy(true);
+                void load().finally(() => setBusy(false));
+              }}
+            />
+          </span>
         </>
       }
     >
       <div class="scrollx stats-tabs">
         <Seg v={tab} of={tabs} set={setTab} />
       </div>
-      {err && (
-        <p class="stats-err" role="alert">
-          Could not read the stats: {err}
-        </p>
-      )}
+      {err &&
+        (rep ? (
+          <p class="stats-err" role="alert">
+            Could not read the stats again: {err}
+          </p>
+        ) : (
+          <Failed what="the stats" err={err} again={() => void load()} />
+        ))}
       <div class="swap" key={tab}>
         {tab === TOTALS && rep ? (
           <Totals rep={rep} all={all} />
         ) : !rep ? (
-          !err && <p class="stats-nil">Reading the stats…</p>
+          !err && <Loading page={false} label="Reading the stats" />
         ) : !view ? (
           <p class="stats-nil">The daemon sent no stats views.</p>
         ) : (

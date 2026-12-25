@@ -2,6 +2,7 @@
 // propose, you keep or reject; you can add, edit, pin, forget, export and import.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Box, Btn, Dialog, Empty, Harness, I, Menu, Page, Row, Search, Seg } from "../kit/kit";
+import { Loading } from "../components/loading";
 import { Pick, type Choice } from "../components/pick";
 import { notify, notifyUndo } from "../lib/notify";
 import { href } from "../lib/router";
@@ -25,6 +26,7 @@ import {
   type Memory,
   type MemoryProject,
 } from "../lib/memory";
+import { Failed } from "./failed";
 import "./memory.css";
 
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
@@ -94,7 +96,7 @@ export default function MemoryPage() {
   const groups = [...new Set(kept.map(at))].sort((a, b) => (a === "user" ? -1 : b === "user" ? 1 : 0));
   const choices: Choice[] = [
     ["", "All"],
-    ["user", "Yours"],
+    ["user", "About you"],
     ...projects.map((p): Choice => [p.id, projectName(p.dir)]),
   ];
   const label = choices.find((c) => c[0] === group)?.[1] ?? "All";
@@ -128,15 +130,18 @@ export default function MemoryPage() {
         </>
       }
     >
-      {err && (
-        <p class="mem-note bad" role="alert">
-          {err}
-        </p>
-      )}
+      {err &&
+        (data ? (
+          <p class="mem-note bad" role="alert">
+            {err}
+          </p>
+        ) : (
+          <Failed what="the memory" err={err} again={() => void reload()} />
+        ))}
       {data?.pinnedOver && (
         <p class="mem-note">Pinned memories take over half of what agents get. The rest compete for what is left.</p>
       )}
-      {!data && !err && <p class="mem-note">Reading memory…</p>}
+      {!data && !err && <Loading page={false} label="Reading the memory" />}
       {!!data?.proposals.length && (
         <Box t="Learned, waiting for you" r={<span class="t3">Nobody uses them until you keep them</span>}>
           {data.proposals.map((m) => (
@@ -234,12 +239,7 @@ export default function MemoryPage() {
         <Empty
           i="book"
           t="Nothing kept yet"
-          d={
-            <>
-              What agents learn about you and your projects. You keep each one or not. From a terminal:{" "}
-              <code>smithy memory add "Uses pnpm, not npm"</code>
-            </>
-          }
+          d='What agents learn about you and your projects shows here, and you say what stays. You can also write one, such as "Uses pnpm, not npm".'
         >
           <Btn k="p" i="plus" on={() => setForm("new")}>
             Add a memory

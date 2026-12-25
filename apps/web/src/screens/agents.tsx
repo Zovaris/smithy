@@ -2,6 +2,7 @@
 // sessions start with, how to install the rest, and the providers reached by API.
 import { useEffect, useState } from "preact/hooks";
 import { Badge, Box, Btn, Dial, Dialog, Fold, Harness, I, Page, Row, Search } from "../kit/kit";
+import { Loading } from "../components/loading";
 import { Confirm } from "../components/pick";
 import { when } from "../components/limits";
 import { binary, harnessOf, loadVersion, skillsLine, split } from "../lib/agents";
@@ -22,6 +23,7 @@ import {
 import { agentName, type AgentLimits, windowName } from "../lib/shellbar";
 import { useModelName } from "../lib/modelname";
 import { useLimits } from "../shell/limits";
+import { Failed } from "./failed";
 import "./agents.css";
 
 const title = (r: Ready) => r.display || agentName(r.name);
@@ -44,15 +46,18 @@ export default function Agents() {
   const [pick, setPick] = useState<Ready | null>(null);
   const [ask, setAsk] = useState<Ready | null>(null);
   const [busy, setBusy] = useState("");
-  const load = () => loadSetup().then((x) => (x ? (setS(x), setErr("")) : setErr("the daemon did not answer")));
+  const load = () =>
+    loadSetup().then((x) => (x ? (setS(x), setErr("")) : setErr("smithy did not answer. Try again in a moment.")));
   useEffect(() => void load(), []);
 
   if (!s)
     return (
       <Page t="Agents">
-        <p class={err ? "agents-bad" : "agents-nil"}>
-          {err ? "Could not read the agents: " + err : "Looking for agents…"}
-        </p>
+        {err ? (
+          <Failed what="the agents" err={err} again={() => void load()} />
+        ) : (
+          <Loading page={false} label="Looking for agents" />
+        )}
       </Page>
     );
   const { ready, missing, api } = split(s.agents);
