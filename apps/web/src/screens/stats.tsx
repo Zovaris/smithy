@@ -9,6 +9,7 @@ import { Loading } from "../components/loading";
 import { ProjScope, useScope } from "../components/projscope";
 import { Read } from "../components/read";
 import type { Slot, StatsReport, StatsRow, StatsView } from "../lib/api.gen";
+import { every } from "../lib/every";
 import { change, loadForge, sections, usedCols } from "../lib/forge";
 import { openExternal, safeHref } from "../lib/href";
 import { sentence, share } from "../lib/ledger";
@@ -50,8 +51,7 @@ export default function Stats() {
   };
   useEffect(() => {
     void load();
-    const t = setInterval(load, EVERY);
-    return () => clearInterval(t);
+    return every(EVERY, load);
   }, [all, per]);
   const view = rep?.views.find((v) => v.name === tab);
   const tabs = [...(rep?.views.map((v) => v.name) ?? ["Overview"]), TOTALS];
