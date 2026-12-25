@@ -42,7 +42,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `shift+enter`, `alt+enter`, `ctrl+j` | new line |
 | `/` | every command |
 | `@` | attach a file from this folder |
-| `tab` | agents and sessions (`a`: every project) |
+| `tab` | sessions (`a`: every project); again, your [bots](settings.md#bots) |
 | `ctrl+k` | palette; `ctrl+k` and `ctrl+l` also redraw the screen |
 | `ctrl+l` | agent and model |
 | `ctrl+o` | transcript mode: minimal, expandable, verbose |

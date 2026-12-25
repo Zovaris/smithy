@@ -184,7 +184,9 @@ func TestChatDecideErrorIsShown(t *testing.T) {
 
 func TestChatAgentsOverlay(t *testing.T) {
 	t.Parallel()
-	m := chatStep(newChatScene(), ckey("tab"))
+	m := newChatScene()
+	m.flows = &fakeFlows{}
+	m = chatStep(m, ckey("tab"))
 	out := screen(m)
 	for _, s := range []string{"Sessions · ", "1 running", "▪  TK-29", "✗  TES-9"} {
 		if !strings.Contains(out, s) {
@@ -194,10 +196,15 @@ func TestChatAgentsOverlay(t *testing.T) {
 	if strings.Contains(out, "Waiting on you") {
 		t.Fatalf("the sessions panel lists decisions; /decisions holds them:\n%s", out)
 	}
-	if m = chatStep(m, ckey("tab")); m.overlay != overlayNone {
-		t.Fatal("tab does not close the overlay")
+	m = chatStep(m, ckey("down"))
+	sel := m.agentSel
+	if m = chatStep(m, ckey("tab")); m.overlay != overlayBots {
+		t.Fatal("tab does not go to the bots")
 	}
-	m = chatStep(chatStep(m, ckey("tab")), ckey("esc"))
+	if m = chatStep(m, ckey("tab")); m.overlay != overlayAgents || m.agentSel != sel {
+		t.Fatalf("tab does not come back to the session it was on: %v %d", m.overlay, m.agentSel)
+	}
+	m = chatStep(m, ckey("esc"))
 	if m.overlay != overlayNone {
 		t.Fatal("esc does not close the overlay")
 	}

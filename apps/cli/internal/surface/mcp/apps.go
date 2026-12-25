@@ -23,7 +23,7 @@ func AppsTools(connect func() (Apps, error)) []Tool {
 		return c.UseApps(ctx, q)
 	}
 	return []Tool{
-		{Name: "apps_search", Description: "Find actions in the apps the person connected and lets you use (mail, calendar, documents and so on). Say what you want to do in one line; it returns the actions that fit, with the arguments each takes. Use it before apps_run.",
+		{Name: "apps_search", Description: "Find actions in the apps the person connected and lets you use (mail, calendar, documents and so on). Say what you want to do in one line; it returns the actions that fit, the best with all its arguments and the others in a line each; to read all about one of those, search for it by its name. Use it before apps_run.",
 			Schema: Object(map[string]any{"work": Str("what you want to do, for example: read the unread mail of today")}, "work"),
 			Call: func(ctx context.Context, a Args) (string, error) {
 				work, err := a.Line("work", 500, true)

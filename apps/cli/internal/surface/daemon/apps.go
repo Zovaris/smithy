@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/codemode"
 	authstore "github.com/Zovaris/smithy/apps/cli/internal/data/auth"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/net/composio"
@@ -32,6 +33,8 @@ const (
 	appCallWait = 90 * time.Second
 	maxAppReply = 60 << 10 // what an agent gets back of one action
 	maxAppFound = 8
+	maxAppLine  = 200      // what one that is not the best says of itself
+	maxAppInput = 12 << 10 // the arguments told with an error
 
 	alwaysAllow = "always allow" // the answer that stops the questions about one action
 )
@@ -242,6 +245,9 @@ func (sv *Server) UseApps(ctx context.Context, key string, q api.AppsReq) (strin
 	return sv.runApp(ctx, c, s, book, apps, q)
 }
 
+// searchApps tells the action that fits best with all about its arguments, and the others in a line each: the whole
+// of eight is up to 60 KB that the agent carries from then on. A line is enough to pick one, and enough to run many;
+// what it leaves out comes with the error of a run whose arguments do not fit.
 func (sv *Server) searchApps(ctx context.Context, c appClient, apps []string, work string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, appCallWait)
 	defer cancel()
@@ -252,6 +258,10 @@ func (sv *Server) searchApps(ctx context.Context, c appClient, apps []string, wo
 	}); err != nil {
 		return "", appErr(err)
 	}
+	// A search for one by its name is about that one, wherever Composio puts it.
+	if i := slices.IndexFunc(found, func(f composio.Found) bool { return strings.EqualFold(f.Slug, strings.TrimSpace(work)) }); i > 0 {
+		found = slices.Insert(slices.Delete(slices.Clone(found), i, i+1), 0, found[i])
+	}
 	var b strings.Builder
 	n := 0
 	for _, f := range found {
@@ -261,7 +271,14 @@ func (sv *Server) searchApps(ctx context.Context, c appClient, apps []string, wo
 		if n++; n > maxAppFound {
 			break
 		}
-		fmt.Fprintf(&b, "%s (%s): %s\narguments: %s\n\n", f.Slug, f.Toolkit, text.Clean(f.Description), f.Input)
+		if n == 1 {
+			fmt.Fprintf(&b, "%s (%s): %s\narguments: %s\n", f.Slug, f.Toolkit, text.Clean(f.Description), f.Input)
+			continue
+		}
+		if n == 2 {
+			b.WriteString("\nAlso, with ? for what may be left out. Search for one by its name to read all about its arguments:\n")
+		}
+		fmt.Fprintf(&b, "%s: %s\n", codemode.Signature(f.Slug, f.Input), line1(text.Clean(f.Description), maxAppLine))
 	}
 	if n == 0 {
 		return "Nothing fits in the apps open to you: " + strings.Join(apps, ", ") + ". Say it in other words, or tell the person which app is missing.", nil
@@ -279,6 +296,9 @@ func (sv *Server) runApp(ctx context.Context, c appClient, s Session, book appBo
 	app := t.Toolkit.Slug
 	if !slices.Contains(apps, app) {
 		return "", fmt.Errorf("%w: %s is not open to this conversation. Open to you: %s", errBusDenied, or(app, q.Tool), strings.Join(apps, ", "))
+	}
+	if why := codemode.Misfit(t.Input, q.Args); why != "" { // before a person is asked about it
+		return "", fmt.Errorf("%w: %s did not run: %s. Its arguments: %s", errBusDenied, t.Slug, why, clipBytes(string(t.Input), maxAppInput))
 	}
 	if u := book[app]; u.Ask && !t.Reads() && !slices.Contains(u.Always, t.Slug) {
 		args, _ := json.MarshalIndent(q.Args, "", "  ")

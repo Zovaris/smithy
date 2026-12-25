@@ -10,7 +10,7 @@
  │    ▌  ✓  › TK-6  TK-6 · turn                                                         done  
  │ Pi    ✗  TES-9  TES-9 · failed                                                     failed   a
  │ fai                                                                                        
- │      ↑↓ move   / search   f status   g agent   x archive   v archived   a all   enter open…
+ │      ↑↓ move   enter open   tab bots   x archive   v archived   / search   f status   g ag…
  ✓ ▪ 1 command  ▪ 1 edit  ▪ 2 reads                                                            4.5s
  │ 
  │ Done: a Pi limit now marks the account limited until its reset.

@@ -290,7 +290,7 @@ func (p *Personal) Tool(ctx context.Context, slug string) (Tool, error) {
 	if !ok || f.Toolkit == "" {
 		return Tool{}, &Error{Status: http.StatusNotFound, msg: "Composio has no action " + line(slug) + "."}
 	}
-	t := Tool{Slug: slug}
+	t := Tool{Slug: slug, Input: f.Input}
 	t.Toolkit.Slug = strings.ToLower(f.Toolkit)
 	return t, nil
 }

@@ -449,7 +449,7 @@ func (m chatView) intro(w int) []string {
 	if title == "" {
 		title = "new session"
 	}
-	meta := nonEmpty(strings.Split(m.agentModel(), " "+t.G.Dot+" ")...)
+	meta := nonEmpty(append([]string{s.bot}, strings.Split(m.agentModel(), " "+t.G.Dot+" ")...)...)
 	if m.branch != "" {
 		meta = append(meta, "on "+m.branch)
 	}

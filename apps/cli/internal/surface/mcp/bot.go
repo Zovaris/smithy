@@ -10,7 +10,7 @@ import (
 
 // BotTool lets a bot ask another one, or propose a new one, which a person creates with a button.
 func BotTool(connect func() (Chat, error)) Tool {
-	return Tool{Name: "bot", Description: "The bots here: each has a name, instructions of its own, and maybe a chat channel where it answers. list shows them with their channels and routines. ask sends one of them a question or a piece of work when it is the one for it: it works in a conversation of its own, which the person can open, and its answer comes back to you here as a message. propose asks the person, with a button in this conversation, whether to create a new one: nothing exists until they press it. Tell them what it returned.",
+	return Tool{Name: "bot", Description: "The bots here: each has a name, instructions of its own, and maybe a chat channel where it answers. list shows them with their channels and routines. ask sends one of them a question or a piece of work when it is the one for it: it works in a conversation of its own, which the person can open, and its answer comes back to you here as a message. When the person writes @name, ask that bot; with several names, ask each and tell what all of them said. propose asks the person, with a button in this conversation, whether to create a new one: nothing exists until they press it. Tell them what it returned.",
 		Schema: Object(map[string]any{"action": Str("list, ask or propose"),
 			"text":         Str("ask: what you want from it, complete in itself: it does not know this conversation"),
 			"name":         Str("ask: the bot. propose: up to 32 lowercase letters, digits, - and _"),

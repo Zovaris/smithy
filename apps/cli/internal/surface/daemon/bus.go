@@ -78,6 +78,9 @@ func (sv *Server) setBus(r Runner, id string) {
 			as.SetApps(func() bool { return sv.hasApps(k) })
 		}
 	}
+	if ms, ok := r.(interface{ SetMergeWay(func() string) }); ok {
+		ms.SetMergeWay(func() string { return sv.mergeWay(id) })
+	}
 	if hs, ok := r.(hookSetter); ok {
 		hs.SetHook(func() ([]string, func()) { return sv.hookEnv(id) })
 	}
@@ -176,6 +179,10 @@ func (sv *Server) BusSend(key, to, msg string) (Mail, error) {
 	if len(recent) >= MaxMailPerMinute {
 		sv.mu.Unlock()
 		return Mail{}, fmt.Errorf("%w: %d messages in the last minute; wait for answers", errBusy, MaxMailPerMinute)
+	}
+	if from.s.Bot != "" && t.s.Bot != "" && from.saidLocked(t.s.ID) >= maxAnswers {
+		sv.mu.Unlock()
+		return Mail{}, fmt.Errorf("%w: you two said enough about this question (%d messages each). Go on with what you have", errBusDenied, maxAnswers)
 	}
 	from.sent = append(from.sent, now)
 	sv.mu.Unlock()

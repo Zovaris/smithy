@@ -66,11 +66,13 @@ func (f *fakeComposio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(p, "/link"):
 		say(`{"redirect_url":"https://connect.composio.dev/l","connected_account_id":"ca_1"}`)
 	case strings.HasSuffix(p, "/search"):
-		say(`{"results":[{"primary_tool_slugs":["GMAIL_SEND","NOTION_READ"]}],"tool_schemas":{"GMAIL_SEND":{"toolkit":"gmail","description":"Sends a mail","input_schema":{"type":"object"}},"NOTION_READ":{"toolkit":"notion"}}}`)
+		say(`{"results":[{"primary_tool_slugs":["GMAIL_SEND","NOTION_READ"],"related_tool_slugs":["GMAIL_LABEL"]}],"tool_schemas":{"GMAIL_LABEL":{"toolkit":"gmail","description":"Puts a label on a mail","input_schema":{"type":"object","required":["id","label"],"properties":{"id":{"type":"string","description":"The mail."},"label":{"type":"string"},"note":{"type":"string"}}}},"GMAIL_SEND":{"toolkit":"gmail","description":"Sends a mail","input_schema":{"type":"object"}},"NOTION_READ":{"toolkit":"notion"}}}`)
 	case strings.HasSuffix(p, "/execute"):
 		say(`{"result_type":"completed","data":{"done":"yes"}}`)
 	case p == "/tools/GMAIL_SEND":
 		say(`{"slug":"GMAIL_SEND","name":"Send a mail","tags":["createHint"],"toolkit":{"slug":"gmail"}}`)
+	case p == "/tools/GMAIL_LABEL":
+		say(`{"slug":"GMAIL_LABEL","name":"Label","tags":["updateHint"],"toolkit":{"slug":"gmail"},"input_parameters":{"type":"object","required":["id","label"],"properties":{"id":{"type":"string","description":"The mail."},"label":{"type":"string"}}}}`)
 	case p == "/tools/GMAIL_READ":
 		say(`{"slug":"GMAIL_READ","name":"Read mail","tags":["readOnlyHint"],"toolkit":{"slug":"gmail"}}`)
 	case p == "/tools/NOTION_READ":
@@ -234,6 +236,27 @@ func TestAppsAreClosedUntilTheUserOpensThem(t *testing.T) {
 	}
 	if evs, _ := sv.st.Since(0); slices.ContainsFunc(evs, func(e store.Event) bool { return strings.Contains(string(e.Data), testAppsKey) }) {
 		t.Fatal("the key is in the event log")
+	}
+}
+
+func TestAppsAreFoundWithHowToCallThem(t *testing.T) {
+	sv, _, f, _, key := opened(t)
+	open(t, "gmail", api.AppUse{Sessions: true, Ask: true})
+	said, err := sv.UseApps(t.Context(), key, api.AppsReq{Work: "mail"})
+	if err != nil || !strings.Contains(said, `arguments: {"type":"object"}`) || !strings.Contains(said, "GMAIL_LABEL(args: { id: string; label: string; note?: string }): Puts a label") || strings.Contains(said, "The mail.") {
+		t.Fatalf("the best is whole and the others are a line: %q %v", said, err)
+	}
+	said, err = sv.UseApps(t.Context(), key, api.AppsReq{Work: "gmail_label"})
+	if err != nil || !strings.Contains(said, "The mail.") || strings.Index(said, "GMAIL_LABEL") > strings.Index(said, "GMAIL_SEND") {
+		t.Fatalf("one by its name is told whole: %q %v", said, err)
+	}
+	// Nobody is asked about a call that cannot work, and the error says how it goes.
+	_, err = sv.UseApps(t.Context(), key, api.AppsReq{Tool: "GMAIL_LABEL", Args: map[string]any{"id": "1", "tag": "new"}})
+	if err == nil || !strings.Contains(err.Error(), "it needs label and it does not take tag") || !strings.Contains(err.Error(), "The mail.") {
+		t.Fatalf("wrong arguments: %v", err)
+	}
+	if len(sv.Pending()) != 0 || f.count("POST /tool_router/session/trs_1/execute") != 0 {
+		t.Fatal("it asked, or ran")
 	}
 }
 

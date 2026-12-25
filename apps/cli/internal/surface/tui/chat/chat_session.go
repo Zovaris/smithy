@@ -57,7 +57,7 @@ func (m chatView) send(text string) (chatView, tea.Cmd) {
 		return m, m.drain()
 	}
 	m.qEdit = false
-	api, dir, id := m.sess, m.dir, m.current
+	api, dir, id, bot := m.sess, m.dir, m.current, m.toBot
 	if id == "" && m.proj.dir == "" {
 		if pa, ok := api.(projectAPI); ok {
 			return m.askProject(pa, text)
@@ -71,6 +71,10 @@ func (m chatView) send(text string) (chatView, tea.Cmd) {
 		return m, func() tea.Msg {
 			ctx, cancel := daemonCtx()
 			defer cancel()
+			if b, ok := api.(botAPI); ok && bot != "" {
+				s, err := b.StartBot(ctx, bot, dir, text)
+				return sessionStartedMsg{s: s, err: err}
+			}
 			s, err := api.StartSession(ctx, "", dir, text)
 			return sessionStartedMsg{s: s, err: err}
 		}
@@ -119,7 +123,7 @@ func (m *chatView) open(id string) {
 	if m.overlay == overlayQueue {
 		m.overlay, m.queue = overlayNone, queuePanel{}
 	}
-	m.current, m.msgs, m.offset, m.focus = id, m.convs[id], 0, -1
+	m.current, m.msgs, m.offset, m.focus, m.toBot = id, m.convs[id], 0, -1, ""
 	if s, ok := m.session(); ok && s.dir != "" && !m.hereDir(s.dir) {
 		m.switchProject(daemon.ProjectRoot(s.dir))
 	}
@@ -138,6 +142,7 @@ func (m *chatView) open(id string) {
 // newSession clears the screen; the next message starts a session.
 func (m *chatView) newSession() {
 	m.open("")
+	m.toBot = ""
 	m.msgs, m.offset = nil, 0
 	*m.at = anchor{}
 }
@@ -230,6 +235,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 	case daemon.KindSessionCut:
 		var c struct{ To string }
 		if json.Unmarshal(data, &c) == nil && c.To != "" {
+			if s := m.sessionByID(id); s != nil {
+				s.cut = true
+			}
 			m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " cut: this session continues in " + c.To + "; its history stays here"})
 		}
 		return true
@@ -306,15 +314,10 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		}
 		m.touch(id)
 		m.notePoint(id, d.Role, d.Text)
-		if d.Role == "user" && strings.HasPrefix(d.By, "session:") {
-			if !strings.HasPrefix(d.Text, "Message from session ") {
-				m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " started by " + strings.TrimPrefix(d.By, "session:") + ": " + kit.Clean(d.Text)})
+		if note, ok := m.unwritten(id, d.By, d.Text); ok && d.Role == "user" {
+			if note != "" {
+				m.into(id, chatMsg{who: "daemon", kind: "system", text: note})
 			}
-			m.now(id, "")
-			return true
-		}
-		if d.Role == "user" && d.By == "wake" {
-			m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Dot + " came back by itself: " + kit.Clean(d.Text)})
 			m.now(id, "")
 			return true
 		}
@@ -331,11 +334,14 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			m.into(id, chatMsg{who: "agent", text: strings.TrimSpace(d.Text)})
 			m.addStreamed(id, len(d.Text))
 		}
+		if s := m.sessionByID(id); s != nil && s.bot != "" {
+			m.hushed(id)
+		}
 	case daemon.KindSessionMail:
 		var ml api.Mail
 		if json.Unmarshal(data, &ml) == nil && ml.From != "" && ml.To != "" {
-			m.into(ml.To, chatMsg{who: "daemon", kind: "system", text: "← " + ml.From + ": " + kit.Clean(ml.Text)})
-			m.into(ml.From, chatMsg{who: "daemon", kind: "system", text: "→ " + ml.To + ": " + kit.Clean(ml.Text)})
+			m.into(ml.To, chatMsg{who: "daemon", kind: "system", text: "← " + m.nameOf(ml.From) + ": " + kit.Clean(ml.Text)})
+			m.into(ml.From, chatMsg{who: "daemon", kind: "system", text: "→ " + m.nameOf(ml.To) + ": " + kit.Clean(ml.Text)})
 		}
 	case daemon.KindSessionText:
 		var d struct{ Text string }
@@ -474,6 +480,7 @@ func (m *chatView) meta(id string, s api.Session) {
 		if s.Role != "" {
 			m.sessions[i].role = s.Role
 		}
+		m.sessions[i].bot, m.sessions[i].channel, m.sessions[i].routine, m.sessions[i].cut = s.Bot, s.Channel, s.Routine, s.CutTo != ""
 		m.sessions[i].goal, m.sessions[i].goalState = s.Goal, s.GoalState
 		if !s.Created.IsZero() {
 			m.sessions[i].since = s.Created

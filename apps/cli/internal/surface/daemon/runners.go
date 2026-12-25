@@ -265,6 +265,7 @@ type cliRunner struct {
 	exe, agent, model, dir, sdir string
 	effort                       string
 	busID, busKey                string
+	mergeWay                     func() string // why its gh does not merge, "" when it may; nil: it may
 	n                            int
 	readonly                     bool
 	noTools                      bool // a /btw side question: claude runs with no tools at all
@@ -401,6 +402,9 @@ func (c *roleChain) walk(attempt func() (string, string, error), move func(roles
 // the smithy MCP server's send, inbox and start tools.
 func (r *cliRunner) SetBus(id, key string) { r.busID, r.busKey = id, key }
 
+// SetMergeWay says, at each turn, how the session merges instead of with gh (mergeWay).
+func (r *cliRunner) SetMergeWay(way func() string) { r.mergeWay = way }
+
 // SetApps says, at each turn, whether the session may use one of the user's connected apps.
 func (r *cliRunner) SetApps(has func() bool) { r.apps = has }
 
@@ -515,8 +519,10 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
 	}
 	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
-	if r.busKey != "" && r.instr != "" && !r.readonly {
-		path = gatedPath(r.sdir, path)
+	if r.busKey != "" && r.mergeWay != nil && !r.readonly {
+		if why := r.mergeWay(); why != "" {
+			path = gatedPath(r.sdir, path, why)
+		}
 	}
 	return append(env, "PATH="+path)
 }

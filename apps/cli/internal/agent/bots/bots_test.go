@@ -3,6 +3,7 @@ package bots
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -76,5 +77,29 @@ func TestAFileFromItsParts(t *testing.T) {
 		if _, err := Check(name, s); err == nil {
 			t.Errorf("%s passed", name)
 		}
+	}
+}
+
+// What a person wrote is kept when its bot goes, each time.
+func TestARemovedBotLeavesItsFile(t *testing.T) {
+	t.Setenv("SMITHY_HOME", t.TempDir())
+	for _, text := range []string{"First.", "Second.", "Third."} {
+		if err := Save("mail", text); err != nil {
+			t.Fatal(err)
+		}
+		if err := Remove("mail"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if slices.Contains(Names(), "mail") || slices.Contains(Names(), "archived") {
+		t.Fatalf("still listed: %v", Names())
+	}
+	for file, want := range map[string]string{"mail.md": "First.", "mail.2.md": "Second.", "mail.3.md": "Third."} {
+		if b, err := os.ReadFile(filepath.Join(Dir(), "archived", file)); err != nil || strings.TrimSpace(string(b)) != want {
+			t.Errorf("%s: %q %v", file, b, err)
+		}
+	}
+	if err := Remove(Main); err == nil {
+		t.Error("one that comes with smithy was removed")
 	}
 }

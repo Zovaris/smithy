@@ -292,7 +292,7 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 		if !m.here(s) {
 			where = filepath.Base(s.dir)
 		}
-		for _, x := range []string{where, s.role, s.agent, s.model, s.id} {
+		for _, x := range []string{s.bot, where, s.role, s.agent, s.model, s.id} {
 			if x != "" {
 				parts = append(parts, x)
 			}
@@ -344,6 +344,6 @@ func (m chatView) agentsBox(screen []string, w, h int) []string {
 	if m.showArchived {
 		archive, shelfHint = "unarchive", "active"
 	}
-	foot := "  " + keyHints(t, "↑↓", "move", "/", "search", "f", "status", "g", "agent", "x", archive, "v", shelfHint, "a", projHint(m.allProj), "enter", "open", "s", "stop", "n", "new")
+	foot := "  " + keyHints(t, "↑↓", "move", "enter", "open", "tab", "bots", "x", archive, "v", shelfHint, "/", "search", "f", "status", "g", "agent", "a", projHint(m.allProj), "s", "stop", "n", "new")
 	return m.overBox(screen, m.floatBox(bw, bh, query, sum, items, m.agentSel-lo, foot), w)
 }

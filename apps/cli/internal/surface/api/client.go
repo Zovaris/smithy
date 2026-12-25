@@ -544,6 +544,13 @@ func (c *Client) StartSession(ctx context.Context, agent, dir, msg string) (Sess
 	return s, err
 }
 
+// StartBot is POST /v1/sessions for a conversation with a bot; msg is its first message.
+func (c *Client) StartBot(ctx context.Context, bot, dir, msg string) (Session, error) {
+	var s Session
+	err := c.call(ctx, "POST", "/v1/sessions", map[string]string{"bot": bot, "dir": dir, "message": msg}, &s)
+	return s, err
+}
+
 // SendSession is POST /v1/sessions/{id}/messages.
 func (c *Client) SendSession(ctx context.Context, id, text string) error {
 	return c.call(ctx, "POST", "/v1/sessions/"+url.PathEscape(id)+"/messages", map[string]string{"text": text}, nil)

@@ -90,7 +90,7 @@ func describe(specs []apiloop.ToolSpec) string {
 		"console.log is captured. Calls are synchronous and return parsed JSON (or the text); a failed call throws. " +
 		"The last expression is the result. Available:\n")
 	for _, s := range specs {
-		fmt.Fprintf(&b, "- tools.%s(args: %s): %s\n", s.Name, tsType(s.Schema), text.FirstLine(s.Description))
+		fmt.Fprintf(&b, "- tools.%s: %s\n", Signature(s.Name, s.Schema), text.FirstLine(s.Description))
 	}
 	return b.String()
 }
@@ -101,6 +101,7 @@ type schema struct {
 	Required   []string           `json:"required"`
 	Items      *schema            `json:"items"`
 	Enum       []any              `json:"enum"`
+	Default    any                `json:"default"`
 }
 
 func tsType(raw json.RawMessage) string {
@@ -173,7 +174,11 @@ const prelude = `(() => {
       try { return JSON.parse(out); } catch (_) { return out; }
     };
   }
-  Object.defineProperty(globalThis, "tools", { value: Object.freeze(tools), enumerable: true });
+  // A name that is no tool is called all the same, so the answer can say which one is close.
+  const any = new Proxy(Object.freeze(tools), {
+    get: (t, n) => (n in t || typeof n !== "string" || n === "then" || n === "toJSON" ? t[n] : () => call(n, "{}")),
+  });
+  Object.defineProperty(globalThis, "tools", { value: any, enumerable: true });
   for (const k of ["std", "os", "bjson", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "fetch", "require"]) {
     try { delete globalThis[k]; } catch (_) {}
   }
@@ -184,6 +189,7 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 	ctx, cancel := context.WithTimeoutCause(ctx, w.lim.Time, errTime)
 	defer cancel()
 	var logs bytes.Buffer
+	var did ran
 	rt, done, err := sandbox(ctx, w.lim, &logs)
 	if err != nil {
 		return "", err
@@ -191,7 +197,7 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 	defer done()
 	defer func() {
 		if r := recover(); r != nil {
-			out, err = logs.String(), limitErr(ctx, fmt.Errorf("%v", r))
+			out, err = logs.String(), stopped(ctx, fmt.Errorf("%v", r), false, code, did, logs.String())
 		}
 		func() {
 			defer func() { _ = recover() }()
@@ -200,10 +206,11 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 	}()
 	jc := rt.Context()
 	names := []string{}
-	offered := map[string]bool{}
-	for _, s := range w.inner.Specs() {
+	specs := w.inner.Specs()
+	offered := map[string]json.RawMessage{}
+	for _, s := range specs {
 		names = append(names, s.Name)
-		offered[s.Name] = true
+		offered[s.Name] = s.Schema
 	}
 	nb, _ := json.Marshal(names)
 	jc.Global().SetPropertyStr("__smithy_names", jc.NewString(string(nb)))
@@ -213,8 +220,9 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 			return nil, errors.New("tool call needs a name and arguments")
 		}
 		c := apiloop.ToolCall{Name: args[0].String(), Args: json.RawMessage(args[1].String())}
-		if !offered[c.Name] {
-			return nil, fmt.Errorf("unknown tool %q", c.Name)
+		input, ok := offered[c.Name]
+		if !ok {
+			return nil, noSuch(c.Name, specs)
 		}
 		sink := apiloop.SinkFrom(ctx)
 		if ok, why := w.inner.Permit(ctx, c); !ok {
@@ -232,8 +240,14 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 			sink.Tool(c, r)
 		}
 		if err != nil {
+			var a map[string]any
+			_ = json.Unmarshal(c.Args, &a)
+			if why := Misfit(input, a); why != "" {
+				err = fmt.Errorf("%w (%s: tools.%s)", err, why, Signature(c.Name, input))
+			}
 			return nil, err
 		}
+		did.add(c.Name)
 		return this.Context().NewString(res), nil
 	})
 	pv, err := rt.Eval("prelude.js", qjs.Code(prelude))
@@ -241,20 +255,14 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 		return "", fmt.Errorf("code mode setup: %w", err)
 	}
 	pv.Free()
-	v, err := rt.Eval("program.js", qjs.Code(code))
-	if err == nil && v.IsPromise() {
-		var r *qjs.Value
-		r, err = v.Await()
-		v.Free()
-		v = r
-	}
+	v, fn, err := evalStep(rt, code)
 	if err != nil {
-		return logs.String(), limitErr(ctx, err)
+		return logs.String(), stopped(ctx, err, fn, code, did, logs.String())
 	}
 	defer v.Free()
 	res := v.String()
-	if !v.IsUndefined() {
-		if s, jerr := v.JSONStringify(); jerr == nil && s != "" {
+	if !fn && !v.IsUndefined() { // a function's result is text already
+		if s, jerr := stringify(rt, v); jerr == nil && s != "" {
 			res = s
 		}
 	}
@@ -262,7 +270,7 @@ func (w *wrapped) exec(ctx context.Context, code string) (out string, err error)
 		res = logs.String() + "\nresult: " + res
 	}
 	if len(res) > maxOutput {
-		res = res[:maxOutput] + "\n[output truncated]"
+		res = fmt.Sprintf("%s\n[output truncated: %d of %d KB; return only what you need]", res[:maxOutput], maxOutput>>10, len(res)>>10)
 	}
 	return res, nil
 }
@@ -344,6 +352,28 @@ func limitErr(ctx context.Context, err error) error {
 		return fmt.Errorf("code mode: %w", c)
 	}
 	return fmt.Errorf("code mode: %w", err)
+}
+
+// maxTail is how much of what a program printed its error tells.
+const maxTail = 2 << 10
+
+// stopped is the error of a program that did not end: what went wrong and in which line, what it printed, and the
+// calls that already ran, so the next program does not do them again.
+func stopped(ctx context.Context, err error, fn bool, code string, did ran, logs string) error {
+	if context.Cause(ctx) == nil {
+		err = jsErr(err, fn, code)
+	}
+	err = limitErr(ctx, err)
+	if len(did) > 0 {
+		err = fmt.Errorf("%w\nAlready ran, so do not do it again: %s", err, did)
+	}
+	if logs = strings.TrimSpace(logs); logs != "" {
+		if len(logs) > maxTail {
+			logs = "…" + strings.ToValidUTF8(logs[len(logs)-maxTail:], "")
+		}
+		err = fmt.Errorf("%w\nIt printed: %s", err, logs)
+	}
+	return err
 }
 
 type capped struct{ b *bytes.Buffer }

@@ -85,8 +85,14 @@ func TestBotsAreListedWithWhatTheyDo(t *testing.T) {
 	if l, code, _ := call("PUT", "/v1/bots/placed", string(b)); code != 200 || !strings.HasPrefix(l.Said, "The bot placed is saved and answers in talk on Discord.") || channelNamed(t, "talk").As != "placed" {
 		t.Errorf("a channel for a bot there is: %d %q", code, l.Said)
 	}
-	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 {
-		t.Errorf("delete: %d", code)
+	// A bot keeps its apps when its file is edited, and a later one of its name does not get them.
+	open(t, "gmail", api.AppUse{Bots: []string{"ops", "placed"}})
+	text, _, _ := bots.Text("ops")
+	if _, code, said := call("PUT", "/v1/bots/ops", body("Watch it all.", text)); code != 200 || !slices.Contains(readApps()["gmail"].Bots, "ops") {
+		t.Errorf("an edit took its apps: %d %s %+v", code, said, readApps())
+	}
+	if _, code, _ := call("DELETE", "/v1/bots/ops", ""); code != 200 || slices.Contains(readApps()["gmail"].Bots, "ops") {
+		t.Errorf("delete: %d %+v", code, readApps())
 	}
 	if _, code, _ := call("DELETE", "/v1/bots/smithy", ""); code != 400 {
 		t.Errorf("deleted the one that ships: %d", code)

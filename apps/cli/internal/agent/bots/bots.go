@@ -154,12 +154,25 @@ func Save(name, text string) error {
 	return fsx.WriteAtomic(Path(name), []byte(strings.TrimRight(text, "\n")+"\n"), 0o600)
 }
 
-// Remove deletes your file of the bot name; one that comes with smithy is itself again.
+// Remove takes away your file of the bot name; one that comes with smithy is itself again. The file goes to
+// archived/ in the same folder, since you wrote it: moved back, the bot is there again with its conversations.
 func Remove(name string) error {
 	if _, ours, err := Text(name); err != nil || ours {
 		return cmp.Or(err, fmt.Errorf("the bot %s comes with smithy: it has no file to delete", name))
 	}
-	return os.Remove(Path(name))
+	dir := filepath.Join(Dir(), "archived")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	to := filepath.Join(dir, name+".md")
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) {
+			return os.Rename(Path(name), to)
+		} else if err != nil {
+			return err
+		}
+		to = filepath.Join(dir, fmt.Sprintf("%s.%d.md", name, i))
+	}
 }
 
 // parse reads a bot file: "key: value" lines between two --- lines, which may be left out, then the
