@@ -13,6 +13,10 @@ import "./btw.css";
 
 type Topic = { on(topic: string, f: (m: { data?: unknown }) => void): () => void };
 
+// The daemon gives up on a side question after three minutes. Past this its answer was lost, with a daemon
+// that stopped or a connection that was down when it came: the topic keeps none.
+const LOST = 4 * 60_000;
+
 // ask posts the question and resolves with its answer from the live topic (subscribed first, so
 // an answer that beats the reply is kept).
 export async function ask(
@@ -26,7 +30,8 @@ export async function ask(
   const th = turns.length ? { thread: turns } : {};
   const got = new Map<string, BtwAnswer>();
   let want = "",
-    done: (a: BtwAnswer) => void = () => {};
+    done: (a: BtwAnswer) => void = () => {},
+    timer: ReturnType<typeof setTimeout> | undefined;
   const answer = new Promise<BtwAnswer>((ok) => (done = ok));
   const off = sock.on("btw", (m) => {
     const a = m.data as BtwAnswer | undefined;
@@ -37,8 +42,13 @@ export async function ask(
   try {
     want = (await post(path, { question: q, ...th })).id;
     const early = got.get(want);
-    return early ?? (await answer);
+    if (early) return early;
+    const lost = new Promise<never>((_, no) => {
+      timer = setTimeout(() => no(new Error("The answer did not arrive. Ask again.")), LOST);
+    });
+    return await Promise.race([answer, lost]);
   } finally {
+    clearTimeout(timer);
     off();
   }
 }
