@@ -134,6 +134,7 @@ type Tool struct {
 	Toolkit struct {
 		Slug string `json:"slug"`
 	} `json:"toolkit"`
+	Input json.RawMessage `json:"input_parameters"`
 }
 
 // Reads reports whether Composio marks the tool as one that only reads. A tool without the hint

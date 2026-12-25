@@ -26,6 +26,9 @@ func Misfit(input json.RawMessage, args map[string]any) string {
 	}
 	var miss, extra, out []string
 	for _, r := range s.Required {
+		if p := s.Properties[r]; p != nil && p.Default != nil {
+			continue // the tool fills it in
+		}
 		if _, ok := args[r]; !ok {
 			miss = append(miss, r)
 		}

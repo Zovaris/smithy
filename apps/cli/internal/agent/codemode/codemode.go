@@ -101,6 +101,7 @@ type schema struct {
 	Required   []string           `json:"required"`
 	Items      *schema            `json:"items"`
 	Enum       []any              `json:"enum"`
+	Default    any                `json:"default"`
 }
 
 func tsType(raw json.RawMessage) string {
