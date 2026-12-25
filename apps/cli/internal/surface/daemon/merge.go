@@ -148,7 +148,7 @@ func (sv *Server) MergePR(_ context.Context, key string, q api.MergeReq) (string
 	if why != "" {
 		return "Not merged: " + text.Clean(why) + ". " + map[bool]string{true: "Wait for its checks, or come back with the tool wake and this pull request when they take long, then call merge again.", false: "Fix that first."}[strings.HasPrefix(why, "pending")], nil
 	}
-	if !mergesItself(s.Bot) || seen == checksUnread || seen == checksPartly {
+	if !sv.byItself(s) || seen == checksUnread || seen == checksPartly {
 		b := make([]byte, 6)
 		_, _ = rand.Read(b)
 		ask := "Merge " + line1(v.Title, 120) + "?\n" + q.PR + "\n"

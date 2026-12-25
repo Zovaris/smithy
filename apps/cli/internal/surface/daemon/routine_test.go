@@ -173,7 +173,7 @@ func TestWhatARoutineMayNotDo(t *testing.T) {
 	if id != "" || err != nil {
 		t.Fatalf("a plain task ran as a bot: %s %v", id, err)
 	}
-	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "me", "Talk.")
+	s, err := sv.newSessionIn(seat{bot: "smithy", channel: "discord/200", routine: "digest"}, "", "claude", "", "", t.TempDir(), "x", "routine:digest", "Talk.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,6 +183,7 @@ func TestWhatARoutineMayNotDo(t *testing.T) {
 	if err := sv.SendSession(s.ID, "make it Tuesdays", "discord:5"); err != nil {
 		t.Fatal(err)
 	}
+	eventually(t, "its turn", func() bool { return !sv.alone(s) })
 	if said, err := sv.Routine(t.Context(), sv.BusKey(s.ID), aRoutine); err != nil || !strings.Contains(said, "button") {
 		t.Errorf("a person asked for it in the thread: %q %v", said, err)
 	}

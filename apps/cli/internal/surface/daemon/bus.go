@@ -177,6 +177,10 @@ func (sv *Server) BusSend(key, to, msg string) (Mail, error) {
 		sv.mu.Unlock()
 		return Mail{}, fmt.Errorf("%w: %d messages in the last minute; wait for answers", errBusy, MaxMailPerMinute)
 	}
+	if from.s.Bot != "" && t.s.Bot != "" && from.saidLocked(t.s.ID) >= maxAnswers {
+		sv.mu.Unlock()
+		return Mail{}, fmt.Errorf("%w: you two said enough about this question (%d messages each). Go on with what you have", errBusDenied, maxAnswers)
+	}
 	from.sent = append(from.sent, now)
 	sv.mu.Unlock()
 	family := ts.Parent == f.ID || f.Parent == ts.ID || (f.Parent != "" && f.Parent == ts.Parent)

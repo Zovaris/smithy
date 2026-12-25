@@ -235,22 +235,10 @@ func (sv *Server) Routine(_ context.Context, key string, q api.RoutineReq) (stri
 // alone reports a conversation no person is in: a routine's run or another bot's question, until somebody
 // writes there.
 func (sv *Server) alone(s Session) bool {
-	return (s.Routine != "" || s.Parent != "") && !sv.answered(s.ID)
-}
-
-// answered reports whether anyone wrote in session id after what started it.
-func (sv *Server) answered(id string) bool {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	n := 0
-	if l := sv.sessions[id]; l != nil {
-		for _, x := range l.history {
-			if x.Role == "user" {
-				n++
-			}
-		}
-	}
-	return n > 1
+	l := sv.sessions[s.ID]
+	return (s.Routine != "" || s.Parent != "") && (l == nil || l.writer == "")
 }
 
 // maxOwnRoutines is how many routines a bot has on in a channel before it has to ask for another.
@@ -259,7 +247,7 @@ const maxOwnRoutines = 5
 // askRoutine asks in the thread of s whether sc is turned on, with all that it does. A bot in auto mode turns
 // its first few on by itself.
 func (sv *Server) askRoutine(s Session, sc workflow.Schedule) (string, error) {
-	if mergesItself(cmp.Or(s.Bot, bots.Main)) && sv.routinesOn(s) < maxOwnRoutines {
+	if sv.byItself(s) && sv.routinesOn(s) < maxOwnRoutines {
 		said, err := sv.turnOn(sc)
 		if err != nil {
 			return "", err

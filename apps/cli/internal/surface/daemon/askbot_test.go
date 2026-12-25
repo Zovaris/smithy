@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -126,12 +127,26 @@ func TestAQuestionBetweenBotsEnds(t *testing.T) {
 	}
 	// They may go on for a few messages and no more.
 	eventually(t, "b answers", func() bool { return len(sv.Mail(b.ID)) > 0 })
+	var said error
 	for range maxAnswers + 3 {
 		eventually(t, "idle", func() bool { x, _ := sv.session(b.ID); return x.Status == StatusDone })
-		if err := sv.SendSession(b.ID, "and?", "session:"+s.ID); err != nil {
-			t.Fatal(err)
+		if _, err := sv.BusSend(sv.BusKey(s.ID), b.ID, "and?"); err != nil {
+			said = err
 		}
 	}
+	if !errors.Is(said, errBusDenied) || !strings.Contains(said.Error(), "said enough") {
+		t.Fatalf("the one that asks goes on without end: %v", said)
+	}
+	if _, err := sv.BusSend(sv.BusKey(b.ID), "parent", "one more thing"); !errors.Is(err, errBusDenied) {
+		t.Fatalf("the one that answers goes on with send: %v", err)
+	}
+	if !sv.alone(b) {
+		t.Fatal("what another bot writes counts as a person")
+	}
+	if err := sv.SendSession(b.ID, "hello", "local"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a person is there", func() bool { return !sv.alone(b) })
 	eventually(t, "idle", func() bool { x, _ := sv.session(b.ID); return x.Status == StatusDone })
 	n := 0
 	for _, m := range sv.Mail(b.ID) {
@@ -149,6 +164,82 @@ func TestAQuestionBetweenBotsEnds(t *testing.T) {
 	}
 	if err := ask(s, "b"); !errors.Is(err, errBusy) {
 		t.Fatalf("without end: %v", err)
+	}
+}
+
+// A bot that has to ask before it merges cannot get it done by asking one that does not have to.
+func TestAnAskedBotDoesNoMoreByItselfThanTheOneThatAsked(t *testing.T) {
+	sv, _ := routineServer(t)
+	answering(sv, "ok")
+	g := fakeGitHub(t)
+	writeBot(t, "careful", "---\nautonomy: manual\n---\nBuild.")
+	writeBot(t, "trusted", "---\nautonomy: auto\n---\nBuild.")
+	writeBot(t, "quick", "---\nautonomy: auto\n---\nBuild.")
+	for from, itself := range map[string]bool{"careful": false, "trusted": true} {
+		g.merged = nil
+		s, err := sv.StartBot(from, t.TempDir(), "hi", "local")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sv.Bot(t.Context(), sv.BusKey(s.ID), api.BotReq{Action: "ask", Name: "quick", Text: "merge pull 7"}); err != nil {
+			t.Fatal(err)
+		}
+		q := asked(t, sv, "quick", s.ID)
+		said, err := sv.MergePR(t.Context(), sv.BusKey(q.ID), api.MergeReq{PR: aPull, Checked: "ran it"})
+		if err != nil || (len(g.merged) == 1) != itself || strings.Contains(said, "Asked with a button") == itself {
+			t.Errorf("asked by %s: %q %v %v", from, said, err, g.merged)
+		}
+		// A person in its conversation can have a routine; whether it needs their button follows the same line.
+		sv.mu.Lock()
+		sv.sessions[q.ID].writer = "local"
+		sv.mu.Unlock()
+		said, err = sv.Routine(t.Context(), sv.BusKey(q.ID), api.RoutineReq{Action: "add", Name: "r-" + from, Prompt: "Look.", Event: workflow.EventPROpened})
+		if err != nil || strings.Contains(said, "nobody was asked") != itself {
+			t.Errorf("a routine, asked by %s: %q %v", from, said, err)
+		}
+	}
+}
+
+// Three bots in one conversation: a person asks one, it asks two at once, and what both say comes to that person.
+func TestThreeBotsAnswerInOneConversation(t *testing.T) {
+	sv, c := talkServer(t)
+	for _, n := range []string{"ada", "bo"} {
+		writeBot(t, n, "---\nabout: x\n---\nYou are "+n+".")
+	}
+	var turns atomic.Int32
+	sv.Runners = func(string, string, string, string) (Runner, error) {
+		return &fakeRunner{fn: func(_ context.Context, msg string, _ []Exchange, e Emit) (string, error) {
+			turns.Add(1)
+			say := "Let me ask both."
+			if a, rest, ok := strings.Cut(msg, " answers what you asked."); ok {
+				say = strings.TrimPrefix(a, "The bot ") + " says" + strings.Split(rest, "\n")[2]
+			} else if strings.HasPrefix(msg, "# Which colour?") {
+				say = " blue"
+			}
+			e.Text(say)
+			return say, nil
+		}}, nil
+	}
+	c.say("1", "", "@ada @bo which colour?")
+	c.see("t1", "Let me ask both.")
+	id := c.session("t1")
+	for _, n := range []string{"ada", "bo"} {
+		if _, err := sv.Bot(t.Context(), sv.BusKey(id), api.BotReq{Action: "ask", Name: n, Text: "Which colour?"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.see("t1", "ada says")
+	c.see("t1", "bo says")
+	for _, n := range []string{"ada", "bo"} {
+		c.idle(asked(t, sv, n, id).ID)
+	}
+	c.idle(id)
+	if n := turns.Load(); n != 5 { // the person's, one of each asked, and one for each answer
+		t.Fatalf("%d turns", n)
+	}
+	// Both sides are events: what each was asked, and what it answered.
+	if m := sv.Mail(id); len(m) != 2 {
+		t.Fatalf("%+v", m)
 	}
 }
 

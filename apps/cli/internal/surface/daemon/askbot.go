@@ -17,7 +17,7 @@ import (
 const (
 	maxAskDepth = 3 // bots in one line of questions, the first one counted
 	maxAsks     = 8 // what one conversation asks in an hour
-	maxAnswers  = 5 // what one question gets back, so two bots do not go on talking
+	maxAnswers  = 5 // what each of two bots gets from the other in one question, so they do not go on talking
 )
 
 // askBot opens a conversation of bot q.Name with what the bot of s asks it.
@@ -81,6 +81,27 @@ func (sv *Server) askLine(s Session, now time.Time) (line []string, lately int) 
 	return line, lately
 }
 
+// byItself reports whether the bot of s merges and turns its routines on without asking. A bot that another one
+// asked may do no more by itself than those that asked: else a bot that has to ask would only have to go through one
+// that does not.
+func (sv *Server) byItself(s Session) bool {
+	line, _ := sv.askLine(s, time.Now())
+	if s.Parent != "" && len(line) < 2 { // the one that asked is gone, so nobody can tell
+		return false
+	}
+	return !slices.ContainsFunc(line, func(name string) bool { return !mergesItself(name) })
+}
+
+// saidLocked counts the messages that session l sent to session to.
+func (l *live) saidLocked(to string) (n int) {
+	for _, m := range l.mail {
+		if m.From == l.s.ID && m.To == to {
+			n++
+		}
+	}
+	return n
+}
+
 // answersBack reports whether the turn that ended in session id goes to the bot that asked: another bot or its
 // own question started it, and it waits for no other bot itself.
 func (sv *Server) answersBack(id string) bool {
@@ -90,18 +111,12 @@ func (sv *Server) answersBack(id string) bool {
 	if l == nil || l.s.Bot == "" || l.s.Parent == "" || !strings.HasPrefix(l.by, "session:") {
 		return false
 	}
-	n := 0
-	for _, m := range l.mail {
-		if m.From == id && m.To == l.s.Parent {
-			n++
-		}
-	}
 	for _, c := range sv.sessions {
 		if c.s.Parent == id && c.s.Bot != "" && c.s.Status == StatusWorking {
 			return false
 		}
 	}
-	return n < maxAnswers
+	return l.saidLocked(l.s.Parent) < maxAnswers
 }
 
 // answerBack gives what bot session id said to the bot that asked it. What it answers a person who wrote in its
