@@ -13,7 +13,7 @@ smithy roster resolve build --min mid            # the model a build run gets, a
 smithy roster limits max_depth=4 max_running=30
 ```
 
-On the web the same list is Settings → Roster; in a chat, `smithy guide settings` and
+On the web the same list is Settings → Models; in a chat, `smithy guide settings` and
 `smithy guide delegate` print what an agent needs to read and use it.
 
 ## Models and tiers
@@ -54,7 +54,7 @@ successful runs of a model for a role outside the roster, smithy suggests adding
 | `max_running` | 20 | 0 or more | spawned agents running at once; the rest wait as `submitted`, first in first out |
 
 Change them with `smithy roster limits max_depth=N` (a value outside 1-5 is refused with the
-range), in Settings → Roster, or by saving the roster whole (`PUT /v1/roster`). `session.max`
+range), in Settings → Models, or by saving the roster whole (`PUT /v1/roster`). `session.max`
 (20-100, default 20) caps sessions working at once and `auto.max_per_day` (0 for no limit, else
 50-200, default 50) the issues autonomous mode launches a day. Agents cannot change any of these:
 `roster`, `session.max` and `auto.max_per_day` are owner-only, so `config_set` refuses them.
@@ -121,7 +121,7 @@ It shows up as `api:kodo` with the built-in API agents (Settings → Agents on t
 picker in the TUI) and runs as `api:kodo/<model>` anywhere an API agent does: a session, a roster model, `smithy agent --backend api --model kodo/<model>`, `auto.agent`. Its models come from the
 endpoint's `/models` when it answers, else from `provider.kodo.models`. For `openai` the URL is
 the API's base, `/v1` included (smithy calls `<url>/chat/completions`); for `anthropic` it is the
-host (`<url>/v1/messages`). On the web, Settings → Agents → Custom providers adds, edits and
+host (`<url>/v1/messages`). On the web, Settings → Models → Your own providers adds, edits and
 removes one, and Test connection lists its models without spending a token. In a roster fallback list a
 401 or 403 (auth), 402 (quota), a 429 that outlasts the retries or no stored key moves to the next
 entry, on every path that runs a turn: web and TUI chat sessions, `/btw`, `smithy agent --role`

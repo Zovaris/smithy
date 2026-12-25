@@ -303,7 +303,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - More channels: `connect.channels` lists as many as you want, on several Discord servers and with
   several bots per app too, each with a mode (`notify` or `chat`), a trigger, a project, its
   own users and a prompt. [Format and example](settings.md#chat-channels).
-- `/channels` in the TUI and Settings → Notify on the web add, edit, test and remove channels and
+- `/channels` in the TUI and Settings → Channels on the web add, edit, test and remove channels and
   bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.

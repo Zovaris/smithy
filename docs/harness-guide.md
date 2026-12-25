@@ -179,7 +179,7 @@ The web does what the TUI does:
   and `/refine`.
 - Agents spawned by agents show as a tree in the Team part of the panel beside the chat, at any
   depth, live; the TUI agents panel (`/agents`) draws the same tree.
-- **Settings → Roster** edits the models (tier, roles, fallbacks), the roles and what each may
+- **Settings → Models** edits the models (tier, roles, fallbacks), the roles and what each may
   spawn, the limits (spawn depth 1-5, default 3; running agents) and the custom providers. Changes
   keep on Save roster ([roster.md](roster.md)).
 

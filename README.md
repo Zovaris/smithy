@@ -218,7 +218,7 @@ from your phone.
 | **Home (light)** | **Home (dark)** |
 | ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
+The web and the desktop app have the same pages as the TUI. Settings → Models edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
 and the sessions that move stand in a row at the top; every page opens from the grid at its right or
 from the search (⌘K or Ctrl+K). Behind the home stands the light of the bot you write to, a
 public-domain painting, flowing lines or nothing (Settings → Appearance).
