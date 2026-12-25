@@ -50,6 +50,8 @@ type Props = {
   onFind?: (q: string) => Promise<string[]>;
 };
 
+// What one message holds, in bytes: the daemon takes no more.
+const MOST = 64 * 1024;
 type Item = Cmd | { name: string; kind: "file"; hint: string };
 const HEADS = { skill: "Skills", action: "Commands", file: "Files" };
 const why = (x: unknown) => String((x as Error)?.message ?? x);
@@ -237,6 +239,8 @@ export function Composer({
       return setBusy(false);
     }
     if (!canSend) return;
+    if (new Blob([t]).size > MOST)
+      return setErr("This is too long to send. Put it in a file of the project and name it here with @");
     setBusy(true);
     // In a chat the box is free at once; a message that did not go comes back to it.
     const chat = key !== "home";
