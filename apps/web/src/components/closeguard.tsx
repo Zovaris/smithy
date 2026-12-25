@@ -25,7 +25,7 @@ export default function CloseGuard() {
   const bar = warn ? document.querySelector(".bar .l") : null;
   return bar
     ? createPortal(
-        <span class="badge wait cg-note" role="status" title={warn}>
+        <span class="badge wait cg-note" title={warn}>
           {n} {n === 1 ? "keeps" : "keep"} running after you close
         </span>,
         bar,

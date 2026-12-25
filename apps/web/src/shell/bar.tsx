@@ -46,8 +46,9 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
   const lim = useLimits(live);
   const news = useNews();
   const unread = news.filter((n) => !n.read).length;
-  const phone = w < 720;
+  const phone = w <= 720;
   const top = [...lim].sort((a, b) => full(b) - full(a));
+  const talk = s && phone ? s.bot || s.title : "";
   const where = s ? place(s) : current().split("/").filter(Boolean).pop();
   return (
     <header class="bar" data-tauri-drag-region>
@@ -73,7 +74,9 @@ export function Bar({ v, loc, w, s, live, cold, pop, setPop, pin, setPin, search
             <button
               type="button"
               class="cb host"
-              aria-label={`${where ? "Project " + where + ", on " : ""}${host()}`}
+              aria-label={[talk, cold && "Not connected", where && "Project " + where, (where ? "on " : "") + host()]
+                .filter(Boolean)
+                .join(", ")}
               aria-expanded={pop === "host"}
               onClick={flip("host")}
             >
@@ -266,7 +269,7 @@ function Places({ live, shut }: { live: Live; shut: () => void }) {
       {ps && !mine.length && <p class="nil">None yet.</p>}
       {all.length > Math.min(mine.length, MENU) && (
         <a class="lk host-all" href="#/projects">
-          All {all.length} folders
+          {all.length > 1 ? `All ${all.length} folders` : "See the folder"}
         </a>
       )}
       <div class="foot">

@@ -35,11 +35,12 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const ref = useRef<HTMLElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
   const first = useRef(true);
+  const was = useRef<string | undefined>(undefined);
   const all = useBotsNow();
   const here = s?.bot || botAt(loc);
   // How many fit beside the two capsules at each width; the phone has them all, in a row that scrolls.
-  const nB = w < 720 ? 14 : w < 860 ? 1 : w < 960 ? 2 : w < 1080 ? 3 : w < 1240 ? 4 : w < 1640 ? 5 : 6;
-  const nC = w < 720 ? 0 : w < 1240 ? 1 : w < 1640 ? 2 : 3;
+  const nB = w <= 720 ? 14 : w < 860 ? 1 : w < 960 ? 2 : w < 1080 ? 3 : w < 1240 ? 4 : w < 1640 ? 5 : 6;
+  const nC = w <= 720 ? 0 : w < 1240 ? 1 : w < 1640 ? 2 : 3;
   // A bot keeps its place while you look at another: the order is by name past the ones that need you or work.
   const cut = all.slice(0, nB);
   const cur = all.find((b) => b.name === here);
@@ -51,6 +52,15 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   useLayoutEffect(() => {
     const p = mark.current!;
     const t = ref.current!.querySelector<HTMLElement>('[aria-current="page"]');
+    // On a phone the row scrolls: to who you went to, and back to its start, where those that need you
+    // are, when you leave. Only then, or each thing that arrives would pull it from under a finger.
+    const at = t?.dataset.tile ?? "";
+    if (w <= 720 && at !== was.current) {
+      const behavior = still() ? "auto" : "smooth";
+      if (t) t.scrollIntoView({ inline: "center", block: "nearest", behavior });
+      else ref.current!.scrollTo({ left: 0, behavior });
+    }
+    was.current = at;
     if (!t) {
       p.style.opacity = "0";
       first.current = true;
@@ -64,7 +74,6 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
       height: t.offsetHeight + "px",
       transform: `translate(${t.offsetLeft}px,${t.offsetTop}px)`,
     });
-    if (w < 720) t.scrollIntoView({ inline: "center", block: "nearest", behavior: still() ? "auto" : "smooth" });
   });
   const blink = (e: PointerEvent) =>
     play((e.currentTarget as HTMLElement).querySelector(".face:not(.busy)"), "blink", 200);
@@ -89,12 +98,17 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
         );
       })}
       {all.length > bs.length && (
-        <a class={`tile ${hid ? "ask" : ""}`} href="#/bots" aria-current={loc === "/bots" ? "page" : undefined}>
+        <a
+          class={`tile ${hid ? "ask" : ""}`}
+          href="#/bots"
+          aria-current={loc === "/bots" ? "page" : undefined}
+          aria-label={`+${all.length - bs.length} all bots${hid ? ", one needs you" : ""}`}
+        >
           <span class="more">+{all.length - bs.length}</span>
           <span>all bots</span>
         </a>
       )}
-      {w >= 720 && (
+      {w > 720 && (
         <>
           {all.length > 0 && <hr />}
           {cs.map((c) => (
