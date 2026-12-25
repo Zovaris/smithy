@@ -292,6 +292,9 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 		var d struct{ Status, Detail string }
 		if json.Unmarshal(data, &d) == nil {
 			m.track(id, d.Status)
+			if d.Status != daemon.StatusWorking {
+				m.now(id, "")
+			}
 			if d.Status == daemon.StatusFailed && d.Detail != "" {
 				m.into(id, chatMsg{who: "daemon", kind: "system", text: m.th.G.Fail + " " + d.Detail})
 			}
@@ -351,7 +354,12 @@ func (m *chatView) sessionEvent(kind, id string, data json.RawMessage) bool {
 			t.Output, t.Args = m.rel(t.Output), json.RawMessage(m.rel(string(t.Args)))
 			ct := toolOf(t)
 			m.into(id, chatMsg{who: "daemon", tool: &ct})
-			m.now(id, ct.Name+" "+ct.Arg)
+			m.now(id, "")
+		}
+	case daemon.KindSessionToolStart:
+		var t daemon.ToolEvent
+		if json.Unmarshal(data, &t) == nil && t.Name != "" {
+			m.now(id, strings.TrimSpace(t.Name+" "+toolArg(json.RawMessage(m.rel(string(t.Args))))))
 		}
 	case daemon.KindSessionShell:
 		var r daemon.ShellRun

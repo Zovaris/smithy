@@ -358,6 +358,9 @@ func run(ctx context.Context, tools Tools, c ToolCall, sink Sink) ToolResult {
 		sink.Permission(c, false, why)
 		return r
 	}
+	if s, ok := sink.(interface{ ToolStart(ToolCall) }); ok {
+		s.ToolStart(c)
+	}
 	out, err := tools.Call(WithSink(ctx, sink), c)
 	if err != nil {
 		r.Output, r.IsError = err.Error(), true

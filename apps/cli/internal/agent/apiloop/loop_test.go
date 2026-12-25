@@ -235,3 +235,24 @@ func TestCustomProvidersComeFromTheUserSettings(t *testing.T) {
 		t.Error("plain http to a remote host must never carry a key")
 	}
 }
+
+type startRec struct {
+	rec
+	log []string
+}
+
+func (r *startRec) ToolStart(c ToolCall) { r.log = append(r.log, "start "+c.ID) }
+func (r *startRec) Tool(c ToolCall, res ToolResult) {
+	r.log = append(r.log, "end "+c.ID)
+	r.rec.Tool(c, res)
+}
+
+func TestASinkHearsWhenAnAllowedCallStarts(t *testing.T) {
+	t.Parallel()
+	var r startRec
+	run(context.Background(), echoTools{deny: "rm"}, ToolCall{ID: "1", Name: "echo"}, &r)
+	run(context.Background(), echoTools{deny: "rm"}, ToolCall{ID: "2", Name: "rm"}, &r)
+	if strings.Join(r.log, ",") != "start 1,end 1" {
+		t.Fatalf("%q", r.log)
+	}
+}

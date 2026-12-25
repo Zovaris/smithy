@@ -247,6 +247,11 @@ type apiSink struct {
 
 func (s *apiSink) Text(t string) { s.reply.WriteString(t); s.e.Text(t) }
 
+// ToolStart is called by the loop right before it runs a call.
+func (s *apiSink) ToolStart(c apiloop.ToolCall) {
+	toolStart(s.e, ToolEvent{ID: c.ID, Name: c.Name, Args: c.Args})
+}
+
 func (s *apiSink) Tool(c apiloop.ToolCall, r apiloop.ToolResult) {
 	s.e.Tool(ToolEvent{ID: c.ID, Name: c.Name, Args: c.Args, Output: r.Output, IsError: r.IsError})
 }
@@ -593,6 +598,7 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 	var agyWarningSeen, codexWarningSeen bool
 	var codexUsage *usage.Usage
 	var codexStart time.Time
+	codex := codexTools{}
 	var codexError string
 	var held []byte // plain text of a continued JSON run: it may only say that the session is gone
 	follow := func(all bool) {
@@ -617,6 +623,7 @@ func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Ex
 				if codexStarted(l) {
 					codexStart = time.Now()
 				}
+				codex.line(l, e, time.Now())
 				if u, message := codexTurnUpdate(l); u != nil {
 					u.GenMS = codexGen(codexStart, time.Now())
 					codexUsage = u
@@ -753,6 +760,9 @@ loop:
 		streamErr := codexError
 		if oc != nil {
 			streamErr = oc.err
+		}
+		if cs != nil {
+			streamErr = cs.result // a run that fails says why in its result
 		}
 		return reply, turnError(errOut.b.String(), streamErr, werr)
 	}
