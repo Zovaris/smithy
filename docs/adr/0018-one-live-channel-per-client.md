@@ -46,6 +46,13 @@ Go or npm dependencies and no protobuf.
   buffer, the server replays the missing events. Otherwise it sends
   `{topic, method: "snapshot", data}` with the current state, and the client replaces its copy.
   This is centrifuge's offset-plus-epoch recovery.
+  *Update (v0.33):* a subscriber may send `compact: true` (the web app does). The stored backlog
+  then comes in its short form: the parts of a streamed answer joined, and what a later event
+  replaces left out. Each batch but the last carries the `since` it was asked with, so a client cut
+  off half way asks for the whole of it again. A backlog takes one place in the send queue.
+- **Compression.** *(v0.33)* A browser on another machine gets `permessage-deflate` (RFC 7692, no
+  context kept between messages) for messages of 1 KB or more, and REST answers in gzip. On
+  loopback nothing is compressed.
 - **Back-pressure.** Each connection has a bounded send queue of 256 frames. If the queue fills,
   that connection is closed with code 1013. The client reconnects and resumes, so a slow reader
   never blocks the hub.

@@ -60,7 +60,7 @@ describe("live socket", () => {
     vi.advanceTimersByTime(20000);
     expect(Fake.all.length).toBe(2);
     last().open();
-    expect(last().sent[0].params).toEqual({ topics: ["events"], since: { events: 7 }, epoch: "e1" });
+    expect(last().sent[0].params).toEqual({ topics: ["events"], since: { events: 7 }, epoch: "e1", compact: true });
   });
 
   it("retries a lost connection every 2s at most, so it is live again soon after a daemon restart", () => {
@@ -135,8 +135,8 @@ describe("live socket", () => {
     vi.advanceTimersByTime(2000);
     last().open();
     expect(last().sent.map((m) => m.params)).toEqual([
-      { topics: ["events"], since: { events: 9 }, epoch: "new" },
-      { topics: ["jobs"], since: { jobs: 4 }, epoch: "old" },
+      { topics: ["events"], since: { events: 9 }, epoch: "new", compact: true },
+      { topics: ["jobs"], since: { jobs: 4 }, epoch: "old", compact: true },
     ]);
   });
 

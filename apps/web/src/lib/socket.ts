@@ -78,6 +78,7 @@ export function connect(
           topics,
           since: Object.fromEntries(topics.filter((t) => t in seq).map((t) => [t, seq[t]])),
           epoch,
+          compact: true,
         }).catch(() => {}),
       ),
     );

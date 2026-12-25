@@ -41,10 +41,13 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer t.Stop()
 		for {
 			select {
-			case b := <-s.out:
-				if c.WriteText(b) != nil {
-					c.Close()
-					return
+			case frames := <-s.out:
+				for _, b := range frames {
+					if c.WriteText(b) != nil {
+						c.Close()
+						return
+					}
+					pong.Store(time.Now().UnixNano()) // it reads: a long backlog on a slow line is not a lost client
 				}
 			case <-t.C:
 				if time.Since(time.Unix(0, pong.Load())) > 2*Ping+Ping/2 || c.Ping() != nil {

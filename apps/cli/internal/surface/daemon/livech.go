@@ -66,9 +66,13 @@ func (sv *Server) Hub() *livech.Hub {
 	sv.live.once.Do(func() {
 		h := livech.NewHub()
 		h.Snapshot = sv.jobSnapshot
-		h.Backlog = func(topic string, since int64) ([]livech.Item, bool) {
+		h.Backlog = func(topic string, since int64, compact bool) ([]livech.Item, bool) {
 			if topic != TopicEvents {
 				return nil, false
+			}
+			if compact {
+				items, err := sv.shortHistory(since)
+				return items, err == nil
 			}
 			evs, err := sv.st.Since(since)
 			if err != nil {
