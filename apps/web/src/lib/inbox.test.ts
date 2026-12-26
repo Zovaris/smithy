@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fresh, link, rows, target, watching, type Notice } from "./inbox";
+import { fresh, link, rows, target, unreadBy, watching, type Notice } from "./inbox";
 
 const now = Date.parse("2026-12-04T12:00:00Z");
 const n = (o: Partial<Notice>): Notice => ({
@@ -55,5 +55,24 @@ describe("watching", () => {
     expect(watching(n, "#/s/a%20b", false)).toBe(false);
     expect(watching(n, "#/s/other", true)).toBe(false);
     expect(watching({ ...n, server: "box" }, "#/s/a%20b", true)).toBe(false);
+  });
+});
+
+describe("unreadBy", () => {
+  it("counts by session, not what was read nor what another server said", () => {
+    const n = (o: Partial<Notice>) =>
+      ({ id: 1, time: "", kind: "session_done", title: "", session: "a", ...o }) as Notice;
+    expect(
+      unreadBy([
+        n({}),
+        n({}),
+        n({ read: true }),
+        n({ server: "box" }),
+        n({ kind: "decision" }),
+        n({ session: undefined }),
+      ]),
+    ).toEqual({
+      a: 2,
+    });
   });
 });

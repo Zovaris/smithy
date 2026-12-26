@@ -392,6 +392,25 @@ svg.i {
   scale: 1;
   background: var(--t-fail);
 }
+/* How much a bot said that you have not read, over the shoulder of its face: its state has the other one. */
+.tile .new {
+  position: absolute;
+  left: calc(50% + 7px);
+  top: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: 9px;
+  border: 2px solid var(--t-bg);
+  box-sizing: content-box;
+  background: var(--t-text);
+  color: var(--t-bg);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .dock .more {
   width: 36px;
   height: 36px;

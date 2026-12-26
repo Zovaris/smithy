@@ -9,7 +9,7 @@ import { Btn, Empty, Harness, I, Who } from "../../kit/kit";
 import { Stay } from "../../kit/settle";
 import { enter, still } from "../../kit/move";
 import { answers, option } from "../../lib/askview";
-import { itself, ownWork, said } from "../../lib/bots";
+import { asked, itself, ownWork, said } from "../../lib/bots";
 import type { Detail } from "../../lib/detail";
 import { fallbacks } from "../../lib/fallback";
 import { hits } from "../../lib/find";
@@ -175,7 +175,7 @@ const Turn = memo(function Turn({ it, last, took, tps, s, detail, decisions, fro
             {it.by === "wake" ? (/^- (.+)$/m.exec(it.text)?.[1] ?? "").replace(/^(?=.)/, ": ") : ""}
             <I n="chev" z={13} />
           </summary>
-          <pre>{it.text}</pre>
+          <pre>{asked(it.by, it.text)}</pre>
         </details>
       );
     return <Mine it={it} sid={s.id} box={ref} why={it.wait === "lost" ? LOST : ""} />;

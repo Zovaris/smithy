@@ -4,9 +4,11 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { Face, Harness, I, Pop } from "../kit/kit";
 import { play } from "../kit/face";
 import { still } from "../kit/move";
-import { type BotNow, botAt, botChat, botPath, useBots, useBotsNow } from "../lib/bots";
+import { type BotNow, botAt, botChat, botPath, newsOf, useBots, useBotsNow } from "../lib/bots";
+import { unreadBy } from "../lib/inbox";
 import { keys } from "../lib/keys";
 import type { Live } from "../lib/live";
+import { useNews } from "../lib/news";
 import { setPref } from "../lib/prefs";
 import { go } from "../lib/router";
 import type { Sess } from "../lib/store";
@@ -38,6 +40,7 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
   const was = useRef<string | undefined>(undefined);
   const all = useBotsNow();
   const { list, error } = useBots();
+  const unread = unreadBy(useNews());
   const here = s?.bot || botAt(loc);
   // How many fit beside the two capsules at each width; the phone has them all, in a row that scrolls.
   const nB = w <= 720 ? 14 : w < 860 ? 1 : w < 960 ? 2 : w < 1080 ? 3 : w < 1240 ? 4 : w < 1640 ? 5 : 6;
@@ -83,17 +86,23 @@ export function Dock({ loc, s, w, live, pop, setPop, pin, setPin }: P) {
       <span class="sel" ref={mark} />
       {bs.map((b) => {
         const st = botLook(b);
+        const news = newsOf(b, unread);
         return (
           <a
             key={"b" + b.name}
             data-tile={b.name}
             class={`tile ${st}`}
-            href={botHref(b)}
+            href={news.at && st !== "ask" ? "#/s/" + encodeURIComponent(news.at.id) : botHref(b)}
             aria-current={here === b.name ? "page" : undefined}
-            aria-label={b.name + word(st)}
+            aria-label={b.name + word(st) + (news.n ? `, ${news.n} new` : "")}
             onPointerEnter={blink}
           >
             <Face n={b.name} z={36} mood={st === "work" ? "busy" : st === "off" ? "off" : ""} />
+            {news.n > 0 && (
+              <b class="new" aria-hidden="true">
+                {news.n > 9 ? "9+" : news.n}
+              </b>
+            )}
             <span class="cut">{b.name}</span>
           </a>
         );

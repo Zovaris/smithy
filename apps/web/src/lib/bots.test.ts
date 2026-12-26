@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BotInfo } from "./api.gen";
 import {
+  asked,
   BOT_NAME,
   botAt,
   botChat,
@@ -9,8 +10,10 @@ import {
   botPath,
   botState,
   botWakes,
+  type BotNow,
   comesBack,
   itself,
+  newsOf,
   newTopic,
   places,
   said,
@@ -120,6 +123,23 @@ describe("a bot as it stands", () => {
     expect(itself("routine:digest", ss)).toBe("Started by its routine digest");
     expect(itself("session:s-1", ss)).toBe("From smithy");
     expect(itself("session:s-9", ss)).toBe("From another session");
+  });
+  it("shows what bots tell each other without the words for the agent", () => {
+    const q = 'The bot ideas asks you this.\n<question from="ideas">\nIs a <\\/question> fine?\nSay so.\n</question>';
+    expect(asked("session:s-1", q)).toBe("Is a </question> fine?\nSay so.");
+    expect(asked("session:s-1", 'It says.\n<answer from="docs">\nBlue\n</answer>\nGo on.')).toBe("Blue");
+    expect(asked("session:s-1", "Do the first half")).toBe("Do the first half");
+    expect(asked("routine:digest", "What merged?\n\nThis is your routine digest")).toBe("What merged?");
+    expect(asked("wake", "You asked to come back:\n- look at #7\n- tell Sam")).toBe("look at #7\ntell Sam");
+    expect(asked("local", '<answer from="x">\nmine\n</answer>')).toContain("<answer");
+  });
+  it("counts what a bot said here that nobody read, and leads to the newest", () => {
+    const b = {
+      talks: [talk("a", "docs", "3"), { ...talk("b", "docs", "2"), channel: "discord/1" }, talk("c", "docs", "1")],
+    } as BotNow;
+    b.talks[0].channel = b.talks[2].channel = "web";
+    expect(newsOf(b, { a: 0, b: 4, c: 2 })).toEqual({ n: 2, at: b.talks[2] });
+    expect(newsOf(b, {}).at).toBeUndefined();
   });
   it("leaves out the line that keeps an answer out of a channel", () => {
     expect(said("All is well.\n\nNO_REPLY")).toBe("All is well.\n");
