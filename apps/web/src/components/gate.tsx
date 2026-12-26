@@ -81,15 +81,16 @@ function Version({ skew }: { skew: VersionSkew }) {
   );
 }
 
-// Connect sets the app build's server: its https origin and a paired device token.
-function Connect({ why }: { why: string }) {
+// Connect sets the app build's server: its origin (https, or http too in the desktop app) and a
+// paired device token.
+function Connect({ why, second }: { why: string; second?: boolean }) {
   const [base, setBase] = useState("");
   const [token, setToken] = useState("");
   const [err, setErr] = useState(why === "no server set" ? "" : why);
   const go = (e: Event) => {
     e.preventDefault();
     const b = base.trim().replace(/\/+$/, "");
-    const bad = checkBase(b, location.href);
+    const bad = checkBase(b, location.href, !!desktopShell(window as never));
     if (bad) return setErr(bad);
     saveTarget(localStorage, { base: b, token: token.trim() });
     location.reload();
@@ -121,10 +122,42 @@ function Connect({ why }: { why: string }) {
           {err}
         </p>
       )}
-      <button type="submit" class="btn p">
+      <button type="submit" class={second ? "btn" : "btn p"}>
         Connect
       </button>
     </form>
+  );
+}
+
+// Here is the desktop app's first screen when this computer has no daemon running: start it and look
+// again, or use a server.
+function Here() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const look = async () => {
+    setBusy(true);
+    setErr("");
+    // Found, the shell opens the window again on it.
+    const ok = await desktopShell(window as never)?.("find_daemon").catch(() => false);
+    setBusy(false);
+    if (!ok) setErr("Still not running on this computer");
+  };
+  return (
+    <Card title="smithy is not running on this computer">
+      <p>
+        Start it in a terminal with <code>smithy daemon --bg</code>, then try again.
+      </p>
+      <Btn k="p" i="turn" load={busy} off={busy} on={() => void look()}>
+        Try again
+      </Btn>
+      {err && (
+        <p class="gate-err" role="alert">
+          {err}
+        </p>
+      )}
+      <p>Or use the smithy of another computer:</p>
+      <Connect why="" second />
+    </Card>
   );
 }
 
@@ -133,6 +166,7 @@ export default function Gate({ auth }: { auth: GateAuth }) {
   const skew = auth.state === "skew" && auth.target;
   if (auth.state === "version")
     return <Version skew={{ state: "version", app: auth.app ?? "", daemon: auth.daemon ?? "" }} />;
+  if (auth.state === "unset" && auth.error === "no server set" && desktopShell(window as never)) return <Here />;
   if (auth.state === "unset")
     return (
       <Card title="Connect to a server">

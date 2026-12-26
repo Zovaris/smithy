@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +138,14 @@ func TestKeyRoundTrip(t *testing.T) {
 	}
 	if (&Key{}).UnmarshalText([]byte("nope")) == nil {
 		t.Fatal("garbage key accepted")
+	}
+}
+
+// Apple's push service refuses a localhost subject with 403 BadJwtToken.
+func TestDefaultSubjectIsPublic(t *testing.T) {
+	u, err := url.Parse(subject)
+	if err != nil || u.Scheme != "https" || !strings.Contains(u.Hostname(), ".") {
+		t.Fatalf("subject %q must be a public https address", subject)
 	}
 }
 

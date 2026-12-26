@@ -79,6 +79,17 @@ export default function Frame() {
     void import("../lib/sound").then((m) => !gone && (stop = m.startSounds()));
     return () => ((gone = true), stop?.());
   }, []);
+  // A file let go beside the message box would open in place of the app.
+  useEffect(() => {
+    const keep = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    addEventListener("dragover", keep);
+    addEventListener("drop", keep);
+    return () => (removeEventListener("dragover", keep), removeEventListener("drop", keep));
+  }, []);
   const [shim, setShim] = useState(0);
   const [info, setInfo] = useState<Info>();
   const [tool, setTool] = useState<Tool | null>(null);

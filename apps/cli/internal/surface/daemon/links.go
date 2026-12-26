@@ -197,7 +197,7 @@ func (k *Linker) Run(ctx context.Context, sv *Server, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
-		k.Tick(sv)
+		readUntil(ctx, func() { k.Tick(sv) })
 		select {
 		case <-ctx.Done():
 			return

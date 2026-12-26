@@ -138,17 +138,26 @@ describe("mark", () => {
 });
 
 describe("service worker push", () => {
-  type Win = { url: string; navigate: (u: string) => Promise<unknown>; focus: () => Promise<unknown> };
-  function pushSW(windows: Win[] = []) {
+  type Win = {
+    url: string;
+    focused?: boolean;
+    navigate: (u: string) => Promise<unknown>;
+    focus: () => Promise<unknown>;
+  };
+  function pushSW(windows: Win[] = [], userAgent = "Chrome/143 AppleWebKit/537.36") {
     const on: Record<string, Listener> = {};
     const shown: { title: string; opts: any }[] = [];
     const opened: string[] = [];
+    const closed: string[] = [];
     const self = {
+      navigator: { userAgent },
       addEventListener: (t: string, f: Listener) => (on[t] = f),
       location: { origin: "https://h", href: "https://h/sw.js" },
       skipWaiting: () => {},
       registration: {
         showNotification: (title: string, opts: any) => (shown.push({ title, opts }), Promise.resolve()),
+        getNotifications: ({ tag }: any) =>
+          Promise.resolve(shown.filter((n) => n.opts.tag === tag).map((n) => ({ close: () => closed.push(n.title) }))),
       },
       clients: {
         claim: () => {},
@@ -163,7 +172,7 @@ describe("service worker push", () => {
       on[t]({ ...e, waitUntil: (x: Promise<unknown>) => (p = x) });
       await p;
     };
-    return { run, shown, opened };
+    return { run, shown, opened, closed };
   }
   const data = (d: object) => ({ data: { json: () => d } });
 
@@ -198,6 +207,24 @@ describe("service worker push", () => {
     await run("notificationclick", { notification: { close: () => {}, data: shown[0].opts.data } });
     expect(went).toEqual(["https://h/#/s/b%2Fi"]);
     expect(opened).toEqual([]);
+  });
+
+  it("leaves it to the page you are looking at, and the sound to one that is open", async () => {
+    const win = (focused: boolean) => ({ url: "https://h/", focused }) as Win;
+    const d = data({ kind: "decision", title: "Decision needed", tag: "t1" });
+    const front = pushSW([win(false), win(true)]);
+    await front.run("push", d);
+    expect(front.shown).toEqual([]);
+    const behind = pushSW([win(false)]);
+    await behind.run("push", d);
+    expect(behind.shown[0].opts.silent).toBe(true);
+    const none = pushSW();
+    await none.run("push", d);
+    expect(none.shown[0].opts.silent).toBe(false);
+    // Safari ends a subscription whose push shows nothing.
+    const safari = pushSW([win(true)], "AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15");
+    await safari.run("push", d);
+    expect([safari.shown.length, safari.closed.length]).toEqual([1, 1]);
   });
 
   it("still shows something for a push it cannot read", async () => {

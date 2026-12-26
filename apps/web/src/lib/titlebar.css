@@ -16,5 +16,5 @@
   pointer-events: auto;
 }
 [data-titlebar="overlay"]:not([data-fullscreen]) .bar .l {
-  padding-left: 68px;
+  padding-left: calc(74px / var(--win-z, 1));
 }

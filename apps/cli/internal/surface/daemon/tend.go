@@ -207,7 +207,7 @@ func (t *Tender) Run(ctx context.Context, every time.Duration) {
 	k := t.kick
 	t.mu.Unlock()
 	for {
-		t.Tick()
+		readUntil(ctx, t.Tick)
 		d := every
 		if t.Slow != nil && t.Slow() {
 			d = SlowEvery

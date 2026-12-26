@@ -184,6 +184,9 @@ func New(st *store.Store, token string, allow []string, log func(string)) (*Serv
 	if token == "" {
 		return nil, errors.New("daemon: empty token")
 	}
+	if log == nil {
+		log = func(string) {} // a read may end after the store closed, and its line has nowhere to go
+	}
 	sv := &Server{st: st, token: token, allow: allow, log: log, started: time.Now(),
 		decisions: map[string]*Decision{}, routed: map[string]bool{}, wake: make(chan struct{}), sessions: map[string]*live{}}
 	sv.touch()

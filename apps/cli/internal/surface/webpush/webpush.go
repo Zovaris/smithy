@@ -43,6 +43,10 @@ type Subscription struct {
 	Auth     string `json:"auth"`
 }
 
+// subject says who sends when Options names nobody. Apple refuses a localhost one (403 BadJwtToken),
+// and with it every push to Safari and to an iPhone.
+const subject = "https://github.com/Zovaris/smithy"
+
 // Options are a message's delivery headers. Subject is the VAPID sub claim (a mailto: or https:
 // URL); TTL is how long the push service keeps an undelivered message.
 type Options struct {
@@ -210,7 +214,7 @@ func (k *Key) Send(ctx context.Context, c *http.Client, s Subscription, payload 
 		return err
 	}
 	if o.Subject == "" {
-		o.Subject = "mailto:smithy@localhost"
+		o.Subject = subject
 	}
 	authz, err := k.authorization(s.Endpoint, o.Subject, time.Now())
 	if err != nil {

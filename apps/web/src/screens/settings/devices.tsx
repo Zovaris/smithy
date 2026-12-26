@@ -6,6 +6,7 @@ import { type Device, lastSeen, listDevices, type Pairing, pairDevice, qrPath, r
 import type { Settings } from "../../lib/actions";
 import { partsOf } from "../../lib/settingsnav";
 import { ConfigBoxes, type Ctx } from "./config";
+import { isDesktop } from "../../lib/homeart";
 import { signedBy, signOut } from "../../lib/signout";
 import { Ask, copy, type Question, say, SRow, why } from "./parts";
 import { Failed } from "../failed";
@@ -78,7 +79,7 @@ function Here() {
   const [busy, setBusy] = useState(false);
   if (by === "app") return null;
   return (
-    <Box t="This browser">
+    <Box t={isDesktop(window) ? "This app" : "This browser"}>
       <SRow
         id="set-signout"
         t={by === "token" ? "Signed in" : "Signed in with Tailscale"}

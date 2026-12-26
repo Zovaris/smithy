@@ -1,6 +1,7 @@
 .shot {
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  /* The picture is as tall as the box, so its width follows its own shape. */
+  grid-template-rows: 100%;
   place-items: center;
   max-width: 100%;
   overflow: hidden;

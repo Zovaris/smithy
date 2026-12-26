@@ -38,6 +38,8 @@ struct Shell {
     no_bin: bool,
     // glass is whether the open window shows the material (glass.rs).
     glass: Mutex<bool>,
+    // reopen is on while the window closes to be built again (reopen).
+    reopen: Mutex<bool>,
 }
 
 // init_script is what the window runs before the web app: its target (the token stays in the
@@ -148,6 +150,47 @@ async fn start_hub(home: &std::path::Path, bin: PathBuf) -> Option<Hub> {
     None
 }
 
+// find_daemon is the first screen's Try again: it looks for this machine's daemon once more and, when
+// one answers, opens the window again on it.
+#[tauri::command]
+async fn find_daemon(app: AppHandle) -> bool {
+    let (Some(h), _) = find_hub().await else {
+        return false;
+    };
+    *shell(&app).hub.lock().unwrap() = Some(h);
+    refresh_tray(app.clone()).await;
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || reopen(&a));
+    true
+}
+
+// open_outside opens a link of the page in the user's own browser (or mail program).
+fn open_outside(url: &tauri::Url) {
+    if !outside(url) {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let mut c = std::process::Command::new("open");
+    #[cfg(windows)]
+    let mut c = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let mut c = std::process::Command::new("xdg-open");
+    let c = c.arg(url.as_str()).stdin(std::process::Stdio::null());
+    if let Ok(mut child) = c.spawn() {
+        std::thread::spawn(move || child.wait());
+    }
+}
+
+// outside is what a page may hand to the system: the same three kinds of link the web app draws
+// (web lib/href.ts), never a file or another program's scheme.
+fn outside(url: &tauri::Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto")
+}
+
 // stop_daemon is Settings > Servers' "Stop local daemon": smithy stop, the CLI's own way.
 #[tauri::command]
 fn stop_daemon() -> Result<(), String> {
@@ -212,15 +255,22 @@ fn open_main(app: &AppHandle) -> tauri::Result<()> {
         // Transparent wherever the choice is offered, on or off: the material then comes and goes
         // on this window (set_glass) and switching never rebuilds it or restarts the app.
         .transparent(glass::supported(glass::OS))
+        // The page takes dropped images itself; the window's own handler would keep them from it.
+        .disable_drag_drop_handler()
+        .zoom_hotkeys_enabled(true)
+        .on_new_window(|url, _| {
+            open_outside(&url);
+            tauri::webview::NewWindowResponse::Deny
+        })
         .initialization_script(init_script(&base, &token, want));
     // macOS: no title bar of its own; the traffic lights sit over the page's top-left corner, on the
-    // centre line of the page's bar (37px), which carries data-tauri-drag-region. Windows and Linux
+    // centre line of the page's bar (37px down: macOS draws them 2px over the y it is given), which carries data-tauri-drag-region. Windows and Linux
     // keep native decorations.
     #[cfg(target_os = "macos")]
     let w = w
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 37.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 39.0));
     let w = w.build()?;
     // Without the material (Windows 10) the page stays opaque: it asks glass_state after load.
     *shell(app).glass.lock().unwrap() = want && glass::apply(&w);
@@ -244,10 +294,27 @@ fn switch(app: &AppHandle, name: &str) {
         f.last = name.to_string();
         let _ = servers::save(&st.path, &f);
     }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.destroy();
-    }
+    reopen(app);
+}
+
+// reopen builds the window again: its server is fixed when it is built. The old one is still there
+// until its Destroyed event, so the new one is built then (run).
+fn reopen(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else {
+        let _ = open_main(app);
+        return;
+    };
+    *shell(app).reopen.lock().unwrap() = true;
+    let _ = w.destroy();
+}
+
+// open_notice is a click on a notification: the window comes forward on what it was about.
+#[cfg(target_os = "macos")]
+fn open_notice(app: &AppHandle, id: i64) {
     let _ = open_main(app);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval(watch::open_script(id));
+    }
 }
 
 // server_names is the tray's list: the hub's saved servers ("" is this machine), else the
@@ -344,11 +411,18 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn notify(app: &AppHandle, title: &str, body: &str) {
+    notify_about(app, title, body, 0);
+}
+
+// notify_about is notify for the inbox notice id: a click opens it (0: a click only shows smithy).
+fn notify_about(app: &AppHandle, title: &str, body: &str, id: i64) {
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        macnotify::show(title, body);
+        macnotify::show(title, body, id);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = id;
     #[cfg(not(target_os = "macos"))]
     let _ = app.notification().builder().title(title).body(body).show();
 }
@@ -376,7 +450,9 @@ async fn update(app: AppHandle) {
 async fn watch(app: AppHandle) {
     let mut seen: HashMap<String, i64> = HashMap::new();
     loop {
-        let targets: Vec<(String, String, String)> = match hub_of(&app) {
+        let hub = hub_of(&app);
+        let hubbed = hub.is_some();
+        let targets: Vec<(String, String, String)> = match hub {
             Some(h) => vec![(String::new(), h.base, h.token)],
             None => shell(&app)
                 .file
@@ -410,7 +486,9 @@ async fn watch(app: AppHandle) {
                 } else {
                     n.server.clone()
                 };
-                notify(&app, &watch::title(&from, &n.title), &n.text);
+                // With no hub the window may be on another server, whose notices have other ids.
+                let id = if hubbed { n.id } else { 0 };
+                notify_about(&app, &watch::title(&from, &n.title), &n.text, id);
             }
         }
         tokio::time::sleep(POLL).await;
@@ -607,6 +685,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             stop_daemon,
+            find_daemon,
             home_art,
             os_notify,
             set_os_notify,
@@ -627,7 +706,13 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            macnotify::init();
+            {
+                let h = app.handle().clone();
+                macnotify::init(move |id| {
+                    let a = h.clone();
+                    let _ = h.run_on_main_thread(move || open_notice(&a, id));
+                });
+            }
             let path = app.path().app_data_dir()?.join("servers.json");
             let (found, no_bin) = tauri::async_runtime::block_on(find_hub());
             app.manage(Shell {
@@ -637,6 +722,7 @@ pub fn run() {
                 hub: Mutex::new(found),
                 names: Mutex::new(vec![]),
                 glass: Mutex::new(false),
+                reopen: Mutex::new(false),
             });
             open_main(app.handle())?;
             TrayIconBuilder::with_id("main")
@@ -674,11 +760,27 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|w, e| {
-            if let WindowEvent::CloseRequested { api, .. } = e
-                && w.label() == "main"
-            {
-                api.prevent_close();
-                let _ = w.hide();
+            if w.label() != "main" {
+                return;
+            }
+            match e {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+                WindowEvent::Destroyed => {
+                    let app = w.app_handle().clone();
+                    if std::mem::take(&mut *shell(&app).reopen.lock().unwrap()) {
+                        // After this event: the window's name is free only then.
+                        tauri::async_runtime::spawn(async move {
+                            let a = app.clone();
+                            let _ = app.run_on_main_thread(move || {
+                                let _ = open_main(&a);
+                            });
+                        });
+                    }
+                }
+                _ => {}
             }
         })
         .build(tauri::generate_context!())
@@ -698,6 +800,20 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_web_and_mail_links_leave_the_app() {
+        for (u, ok) in [
+            ("https://github.com/a/b/pull/1", true),
+            ("http://127.0.0.1:3000/", true),
+            ("mailto:a@example.com", true),
+            ("file:///etc/passwd", false),
+            ("smithy://pair/x", false),
+            ("tauri://localhost/", false),
+        ] {
+            assert_eq!(outside(&u.parse().unwrap()), ok, "{u}");
+        }
+    }
 
     #[test]
     fn init_script_sets_the_target_safely() {

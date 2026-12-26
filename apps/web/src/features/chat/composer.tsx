@@ -274,7 +274,13 @@ export function Composer({
       setUp((n) => n - 1);
     }
   };
-  const images = (l?: FileList | null) => [...(l ?? [])].filter((f) => f.type.startsWith("image/"));
+  // take adds the images of what was dropped or pasted, and says why when there is nothing to add.
+  const take = (l?: FileList | null) => {
+    const fs = [...(l ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (!fs.length) setErr("Only images can be added here. Name a file with @");
+    else if (!onImage) setErr("Send the first message, then add images in the chat");
+    else void attach(fs);
+  };
 
   const keys = (e: KeyboardEvent) => {
     if (list.length) {
@@ -345,18 +351,16 @@ export function Composer({
           .join(" ")}
         onClick={(e) => e.target === e.currentTarget && ta.current?.focus()}
         onDragOver={(e) => {
-          if (!onImage || !e.dataTransfer?.types.includes("Files")) return;
+          if (!e.dataTransfer?.types.includes("Files")) return;
           e.preventDefault();
           setOver(true);
         }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => {
           setOver(false);
-          if (!onImage || !e.dataTransfer?.files.length) return;
+          if (!e.dataTransfer?.files.length) return;
           e.preventDefault();
-          const fs = images(e.dataTransfer.files);
-          if (fs.length) void attach(fs);
-          else setErr("Only images can be dropped here. Name a file with @");
+          take(e.dataTransfer.files);
         }}
       >
         {!!list.length && (
@@ -448,10 +452,12 @@ export function Composer({
             onClick={(e) => onFind && setAt(mentioned(text, e.currentTarget.selectionStart))}
             onKeyDown={keys}
             onPaste={(e) => {
-              const fs = images(e.clipboardData?.files);
-              if (!fs.length || !onImage) return;
+              const l = e.clipboardData?.files;
+              // A copied file may bring its name as text: then the text is pasted, unless it is an image.
+              const named = !!e.clipboardData?.getData("text/plain");
+              if (!l?.length || (named && ![...l].some((f) => f.type.startsWith("image/")))) return;
               e.preventDefault();
-              void attach(fs);
+              take(l);
             }}
             enterkeyhint="send"
             autoComplete="off"
@@ -464,7 +470,7 @@ export function Composer({
           multiple
           hidden
           onChange={(e) => {
-            void attach(images(e.currentTarget.files));
+            if (e.currentTarget.files?.length) take(e.currentTarget.files);
             e.currentTarget.value = "";
           }}
         />

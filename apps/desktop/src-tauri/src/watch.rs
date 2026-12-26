@@ -65,6 +65,27 @@ pub fn title(from: &str, title: &str) -> String {
     }
 }
 
+// open_script asks the page to open notice id the way its own inbox does (web lib/news.ts); 0 names none.
+pub fn open_script(id: i64) -> String {
+    if id <= 0 {
+        return String::new();
+    }
+    format!("dispatchEvent(new CustomEvent('smithy:notice', {{ detail: {id} }}))")
+}
+
+// tag and tagged keep a notice's id in its notification's identifier, the one thing a click gives back.
+pub fn tag(n: u64, id: i64) -> String {
+    format!("smithy-{n}-{id}")
+}
+
+pub fn tagged(identifier: &str) -> i64 {
+    identifier
+        .rsplit('-')
+        .next()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +98,15 @@ mod tests {
             title("box", "[box] Decision needed"),
             "[box] Decision needed"
         );
+    }
+
+    #[test]
+    fn a_click_gives_back_the_notice() {
+        assert_eq!(tagged(&tag(3, 41)), 41);
+        assert_eq!(tagged(&tag(3, 0)), 0);
+        assert_eq!(tagged("other"), 0);
+        assert!(open_script(41).contains("detail: 41"));
+        assert_eq!(open_script(0), "");
     }
 
     #[test]
