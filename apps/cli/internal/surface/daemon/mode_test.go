@@ -50,6 +50,13 @@ func TestAPersonChangesTheMode(t *testing.T) {
 	if got := config.Get("auto.merge", ""); got != auto.MergeMain {
 		t.Fatalf("auto.merge %s", got)
 	}
+	writeBot(t, "careful", "---\nautonomy: manual\n---\nBuild.")
+	sv.mu.Lock()
+	sv.sessions["s-2"] = &live{s: Session{ID: "s-2", Bot: "careful"}}
+	sv.mu.Unlock()
+	if err := sv.askMode("auto", "mode:auto/k2", "s-2"); err == nil || !strings.Contains(err.Error(), "a mode of its own, manual") {
+		t.Errorf("a mode that would change nothing for the bot: %v", err)
+	}
 	if _, _, ok := modeOf("mode:root/k"); ok {
 		t.Fatal("an unknown mode")
 	}

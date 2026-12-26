@@ -48,8 +48,8 @@ and `smithy-desktop-windows-x86_64.setup.exe`. It is one window on smithy: with 
 it opens this machine's daemon (starting it if needed) and lists every saved server in the
 menu at the top left; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
 and opens that server. Clicking such a link later asks first, then adds the server and switches to it. While it
-runs (closing the window keeps it in the tray) it shows a native notification for each new inbox
-notice. It updates itself from the tray (Check for updates).
+runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
+fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
 
 Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
 your platform, checks it against the release's `desktop-checksums.txt` and its build attestation,

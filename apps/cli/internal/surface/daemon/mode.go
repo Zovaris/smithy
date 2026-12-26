@@ -4,15 +4,16 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 )
 
 // Who merges what a bot built, as a person says it in a chat.
 var modes = map[string]struct{ merge, ask, yes, now string }{
-	"auto": {auto.MergeMain, "Switch to auto mode?\nI merge what I build into the main branch once its checks pass, and show you the result here.",
+	"auto": {auto.MergeMain, "Switch to auto mode?\nI merge what I build into the main branch once its checks pass, and show you the result here. It counts for every bot that has no mode of its own, and for unattended work.",
 		"Switch to auto", "Auto mode is on. I merge what passes its checks."},
-	"manual": {"manual", "Switch to manual mode?\nI ask you here before each merge.",
+	"manual": {"manual", "Switch to manual mode?\nI ask you here before each merge. It counts for every bot that has no mode of its own, and for unattended work.",
 		"Switch to manual", "Manual mode is on. I ask you before each merge."},
 }
 
@@ -27,10 +28,16 @@ func modeOf(id string) (mode, key string, ok bool) {
 // askMode asks in the chat thread of session whether to change the mode, in words of its own.
 func (sv *Server) askMode(mode, id, session string) error {
 	sv.mu.Lock()
-	known := sv.sessions[session] != nil
+	l, bot := sv.sessions[session], ""
+	if l != nil {
+		bot = l.s.Bot
+	}
 	sv.mu.Unlock()
-	if !known {
+	if l == nil {
 		return errors.New("only a chat session asks to change the mode")
+	}
+	if b, err := bots.Load(bot); bot != "" && err == nil && b.Autonomy != "" && b.Autonomy != mode {
+		return errors.New("the bot " + bot + " has a mode of its own, " + b.Autonomy + ", which goes before this one: the person changes it on the bot's page")
 	}
 	if config.Get("auto.merge", "manual") == modes[mode].merge {
 		return errors.New("it is in " + mode + " mode already")

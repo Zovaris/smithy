@@ -7,7 +7,7 @@
 - Auto and manual mode, from the chat: say "work in auto mode" and confirm it with the button. In auto mode (`auto.merge main`) the bot merges its own pull requests once their checks pass.
 - Ask a bot to write something down for later and it creates an issue in Linear, or on smithy's board, with the new tool `issue`. It waits for a person.
 - Routines: ask a bot for something regular ("every weekday at nine, tell me what merged") and turn it on with a button. Each run answers in a thread of its own, or posts nothing when there is nothing to tell. `smithy cron add` takes `--channel`, `--as` and `--tz`.
-- Talk to a bot in the web and desktop app, with no chat app: pick it in the row at the top, or in "To" on the home screen, and write. That row shows five bots, the ones that need you or work first, and the Bots page has them all with a search.
+- Talk to a bot in the web and desktop app, with no chat app: pick it in the row at the top, or in "To" on the home screen, and write. That row shows as many bots as fit, the ones that need you or work first, and the Bots page has them all with a search.
 - Beside the conversation: the bot's routines, its other conversations, where it answers and its instructions. `/bots` shows them in the TUI. Each bot has a face, from its name or from `face` in its file.
 - A new home screen: one box that writes to a coding session or to a bot, what waits on you, with its buttons, and what was worked on last.
 - The bot `ideas` comes with smithy: name it in a channel's `as` and it turns loose ideas into issues.
