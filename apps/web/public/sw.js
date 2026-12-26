@@ -19,6 +19,16 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// keep saves the page. One that changed is another build's: the files of the old one go.
+async function keep(res) {
+  const c = await caches.open(CACHE);
+  const [old, had] = [await c.match(SHELL), await c.keys()];
+  const text = await res.clone().text();
+  if (old && (await old.text()) !== text)
+    await Promise.all(had.filter((r) => !text.includes(new URL(r.url).pathname.slice(SHELL.length))).map((r) => c.delete(r)));
+  await c.put(SHELL, res);
+}
+
 self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
@@ -28,10 +38,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(r)
         .then((res) => {
-          if (res.ok && !u.search) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(SHELL, copy));
-          }
+          if (res.ok && !u.search) e.waitUntil(keep(res.clone()));
           return res;
         })
         .catch(() => caches.match(SHELL).then((m) => m || Response.error())),

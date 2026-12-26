@@ -66,9 +66,13 @@ func (sv *Server) Hub() *livech.Hub {
 	sv.live.once.Do(func() {
 		h := livech.NewHub()
 		h.Snapshot = sv.jobSnapshot
-		h.Backlog = func(topic string, since int64) ([]livech.Item, bool) {
+		h.Backlog = func(topic string, since int64, compact bool) ([]livech.Item, bool) {
 			if topic != TopicEvents {
 				return nil, false
+			}
+			if compact {
+				items, err := sv.shortHistory(since)
+				return items, err == nil
 			}
 			evs, err := sv.st.Since(since)
 			if err != nil {
@@ -149,6 +153,9 @@ func (sv *Server) pumpEvents(last int64, wake chan struct{}) {
 func (sv *Server) liveSocket(w http.ResponseWriter, r *http.Request) {
 	if !ownOrigin(w, r) {
 		return
+	}
+	if nearby(r) {
+		r.Header.Del("Sec-WebSocket-Extensions") // nothing to save: no compression
 	}
 	sv.clients.Add(1)
 	defer func() { sv.touch(); sv.clients.Add(-1) }()

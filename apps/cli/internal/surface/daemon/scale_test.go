@@ -115,7 +115,7 @@ func BenchmarkEventsBacklog(b *testing.B) {
 	h := sv.Hub()
 	b.ReportAllocs()
 	for b.Loop() {
-		if items, ok := h.Backlog(TopicEvents, 0); !ok || len(items) != 1200 {
+		if items, ok := h.Backlog(TopicEvents, 0, false); !ok || len(items) != 1200 {
 			b.Fatalf("backlog %d %v", len(items), ok)
 		}
 	}

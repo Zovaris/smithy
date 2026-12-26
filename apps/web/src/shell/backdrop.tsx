@@ -125,7 +125,7 @@ export function Backdrop({ on, w }: { on: boolean; w: number }) {
   return (
     <>
       <div class={`back ${on ? "on" : ""} b-${kind}`} ref={box} aria-hidden="true">
-        {kind === "lines" && on && <Dots key={mode + w} make={(cv) => lines(cv, still())} />}
+        {kind === "lines" && on && <Dots key={mode} make={(cv) => lines(cv, still())} />}
       </div>
       {on && kind === "painting" && art >= 0 && (
         <p class="credit">

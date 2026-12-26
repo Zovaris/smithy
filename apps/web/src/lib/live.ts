@@ -35,7 +35,10 @@ function set(l: Live) {
 }
 
 function flush() {
+  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+  clearTimeout(late);
   frame = 0;
+  late = undefined;
   hold = false;
   const evs = queued;
   queued = [];
@@ -44,14 +47,23 @@ function flush() {
 
 // The backlog replays in batch frames, held until the subscribe reply says it has all arrived
 // (synced), then rendered once: the lists never show the history's in-between states.
+// A hidden page gets no frames: what changes its title or who works is folded once a second, and
+// the words of an answer wait until you look or there are many.
+let late: ReturnType<typeof setTimeout> | undefined;
 function push(e: Ev, batch = false) {
+  if (batch && !hold) {
+    if (queued.length) flush();
+    hold = true;
+  }
   queued.push(e);
-  if ((hold ||= batch)) return;
+  if (hold) return;
   if (!frame)
     frame =
       typeof requestAnimationFrame === "function"
         ? requestAnimationFrame(flush)
         : (setTimeout(flush, 16) as unknown as number);
+  if (typeof document === "object" && document.hidden && (e.kind !== "session_text" || queued.length > 2000))
+    late ??= setTimeout(flush, 1000);
 }
 
 // watch runs f when the daemon says topic changed (a live topic, ADR 0018), a burst coalesced
@@ -88,6 +100,9 @@ function socket() {
         WS,
         onState: (up) => {
           clearTimeout(lag);
+          // A history cut off half way comes whole again.
+          if (hold) queued = [];
+          hold = false;
           const to = () => set({ ...cur, conn: up ? "connected" : "reconnecting", error: up ? "" : "closed" });
           if (up) to();
           else lag = setTimeout(to, 1500);

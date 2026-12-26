@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { loadLimits, none, when } from "../components/limits";
 import { Dial, Harness } from "../kit/kit";
+import { every } from "../lib/every";
 import type { Live } from "../lib/live";
 import { type AgentLimits, usageAgents, windowName } from "../lib/shellbar";
 import { agentName } from "../lib/store";
@@ -17,8 +18,7 @@ export function useLimits(live: Live): AgentLimits[] {
       void loadLimits().then(set, () => {});
     };
     load();
-    const t = setInterval(load, 60000);
-    return () => clearInterval(t);
+    return every(60000, load);
   }, [live.store.limits]);
   return useMemo(() => usageAgents(l, live.store.limits, now), [l, live.store.limits, now]);
 }

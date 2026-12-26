@@ -866,6 +866,7 @@ export type SubscribeParams = {
   topics: string[];
   since?: Record<string, number>;
   epoch?: string;
+  compact?: boolean;
 };
 
 export type SubscribeResult = {

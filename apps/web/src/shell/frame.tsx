@@ -22,6 +22,7 @@ import { pref, setPref } from "../lib/prefs";
 import { go, NAV, type Page, useView } from "../lib/router";
 import { open, sessions as list } from "../lib/store";
 import { loadAccent } from "../lib/theme";
+import { keepTime } from "../kit/beat";
 import { magnet } from "../kit/magnet";
 import { depart } from "../kit/move";
 import { settle, Stay } from "../kit/settle";
@@ -115,6 +116,7 @@ export default function Frame() {
   useEffect(() => {
     start();
     magnet();
+    keepTime();
     settle();
     loadAccent(api).catch(() => {});
     if (!location.hash.replace(/^#\/?/, ""))

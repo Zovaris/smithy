@@ -156,7 +156,8 @@ name chooses one that no other bot has, and you can change it. The 8 older `face
 
 Home has one of four: Glow (from the colours of the bot you talk to), Painting, Lines, or none. The
 centre stays clean so text reads. In full screen the forge always burns: calm while nobody works, higher with each one who does. In a chat, it burns at both sides, low while nobody works, never behind the text; it can be put
-out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second,
+out, and there is a full-screen view of it. All are drawn on the graphics card at 24 frames a second
+(30 while a face moves: all endless motion goes by one clock, `kit/beat.ts`, so nothing runs at the rate of the screen),
 stop when the window is hidden, and stay still with reduced motion.
 
 The ground colour comes from the theme token in both modes. Check each background in light too.
