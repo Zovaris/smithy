@@ -318,7 +318,6 @@ function Pane({ s, on, ids, i, onAction, shut }: PaneP) {
               ? undefined
               : async (cmd, bg) => void (await (await import("../../lib/actions")).runShell(s.id, cmd, bg))
           }
-          onImage={async (f) => (await import("../../lib/actions")).uploadImage(f, s.id)}
           onFind={async (q) => (await import("../../lib/files")).find(s.id, q)}
           onSend={send}
           notice={

@@ -180,6 +180,7 @@ func titleOf(msg string) string {
 	if h, ok := strings.CutPrefix(strings.TrimSpace(msg), "# "); ok {
 		msg, _, _ = strings.Cut(h, "\n")
 	}
+	msg, _, _ = strings.Cut(msg, "\n\nAttached images:")
 	t := text.Clean(msg)
 	if t == "" {
 		return "New session"
@@ -600,6 +601,7 @@ func (sv *Server) newSessionIn(in seat, parent, agent, model, effort, dir, msg, 
 		es.SetEffort(effort)
 	}
 	sv.setBus(r, id)
+	msg = sv.takePastes(id, msg)
 	now := time.Now().UTC()
 	s := Session{ID: id, Agent: agent, Model: model, Role: role, Provider: provider, Effort: effort, Dir: d, Instructions: instructions, Bot: in.bot, Channel: in.channel, Routine: in.routine, Title: titleOf(msg), Status: StatusDone, Created: now, Updated: now, Parent: parent}
 	sv.attachRole(r, id, s)
@@ -748,7 +750,7 @@ func (sv *Server) SendSession(id, msg, by string) error {
 		}
 	}
 	wait := !l.midTurn() && sv.mustWaitLocked()
-	err := sv.queueLocked(l, msg, by)
+	err := sv.queueLocked(l, sv.takePastes(id, msg), by)
 	if err == nil && wait {
 		sv.enqueueLocked(l)
 	}
