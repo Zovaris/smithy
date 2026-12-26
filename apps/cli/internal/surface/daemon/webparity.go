@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -108,14 +107,17 @@ func (sv *Server) ClosePastes() {
 
 // SweepPastes removes paste folders under root untouched for maxAge, left by a daemon that did
 // not exit cleanly.
-func SweepPastes(root string, maxAge time.Duration) {
+func SweepPastes(root string, maxAge time.Duration) { sweep(root, maxAge, true) }
+
+// sweep removes what is in root untouched for maxAge: its folders, or its files.
+func sweep(root string, maxAge time.Duration, dirs bool) {
 	ents, err := os.ReadDir(root)
 	if err != nil {
 		return
 	}
 	for _, e := range ents {
 		fi, err := e.Info()
-		if err == nil && e.IsDir() && time.Since(fi.ModTime()) > maxAge {
+		if err == nil && e.IsDir() == dirs && time.Since(fi.ModTime()) > maxAge {
 			_ = os.RemoveAll(filepath.Join(root, e.Name()))
 		}
 	}
@@ -123,22 +125,12 @@ func SweepPastes(root string, maxAge time.Duration) {
 
 var imageExt = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 
-// saveImage is POST /v1/images {data: base64}: a pasted or dropped image saved 0600 in this daemon run's
-// folder under PasteRoot; the path goes into the next message the way the TUI's ctrl+v attaches one.
+// saveImage is POST /v1/images {data: base64}: an image added from any client before there is a session,
+// saved 0600 in this daemon run's folder under PasteRoot. The path goes into the next message, which
+// takes the image into its session (takePastes); one that no message took goes after a day.
 func (sv *Server) saveImage(w http.ResponseWriter, r *http.Request) {
-	if !writeGuard(w, r) {
-		return
-	}
-	var req struct {
-		Data []byte `json:"data"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, imageMaxBytes/3*4+4<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": `body must be {"data":base64}, at most 32 MiB`})
-		return
-	}
-	ext := imageExt[http.DetectContentType(req.Data)]
-	if ext == "" {
-		writeJSON(w, 400, map[string]string{"error": "not a png, jpeg, gif or webp image"})
+	data, ext, ok := sentImage(w, r)
+	if !ok {
 		return
 	}
 	sv.pastes.mu.Lock()
@@ -153,15 +145,13 @@ func (sv *Server) saveImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p := filepath.Join(sv.pastes.dir, fmt.Sprintf("paste-%d%s", time.Now().UnixNano(), ext))
-	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err == nil {
-		_, err = f.Write(req.Data)
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
+	sweep(sv.pastes.dir, 24*time.Hour, false)
+	if dirBytes(sv.pastes.dir)+int64(len(data)) > sessionImagesMax {
+		writeJSON(w, 413, map[string]string{"error": "the images not sent yet are over 256 MiB; send some first"})
+		return
 	}
-	if err != nil {
+	p := filepath.Join(sv.pastes.dir, fmt.Sprintf("paste-%d%s", time.Now().UnixNano(), ext))
+	if err := writeNew(p, data); err != nil {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}

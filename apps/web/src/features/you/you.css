@@ -19,7 +19,8 @@
     box-shadow 0.14s;
 }
 @media (hover: hover) {
-  .talks .ro:hover {
+  /* It stands on the painting, so the hover that slides between rows (.mag) is not for it. */
+  .talks button.ro:not([aria-checked="true"]):hover {
     background: color-mix(in srgb, var(--t-text) 4%, var(--t-card));
   }
 }

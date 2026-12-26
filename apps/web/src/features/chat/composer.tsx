@@ -46,7 +46,6 @@ type Props = {
   onAction: (name: string, arg?: string) => void;
   onStop?: () => void;
   onShell?: (cmd: string, bg: boolean) => Promise<void>;
-  onImage?: (f: Blob) => Promise<string>;
   onFind?: (q: string) => Promise<string[]>;
 };
 
@@ -81,7 +80,6 @@ export function Composer({
   onAction,
   onStop,
   onShell,
-  onImage,
   onFind,
 }: Props) {
   useChatState();
@@ -260,12 +258,12 @@ export function Composer({
   };
 
   const attach = async (fs: Blob[]) => {
-    if (!onImage) return;
     setErr("");
+    const { uploadImage } = await import("../../lib/actions");
     for (const f of fs) {
       setUp((n) => n + 1);
       try {
-        const p = await onImage(f);
+        const p = await uploadImage(f, key === "home" ? "" : key);
         Shot.seen(p, f);
         save({ imgs: [...draftOf(key).imgs, p] });
       } catch (x) {
@@ -278,7 +276,6 @@ export function Composer({
   const take = (l?: FileList | null) => {
     const fs = [...(l ?? [])].filter((f) => f.type.startsWith("image/"));
     if (!fs.length) setErr("Only images can be added here. Name a file with @");
-    else if (!onImage) setErr("Send the first message, then add images in the chat");
     else void attach(fs);
   };
 
@@ -321,9 +318,7 @@ export function Composer({
   };
 
   const extra: [Icon, string, () => void][] = [
-    ...(onImage
-      ? [["image", "Image", () => (setPlus(false), pickr.current?.click())] as [Icon, string, () => void]]
-      : []),
+    ["image", "Image", () => (setPlus(false), pickr.current?.click())],
     ...(onFind
       ? [
           ["file", "File from the project", () => write(text + (text && !/\s$/.test(text) ? " @" : "@"))] as [
