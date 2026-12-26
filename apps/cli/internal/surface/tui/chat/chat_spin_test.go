@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
@@ -112,5 +113,21 @@ func TestSpinRowKeepsTheVerbBeforeARunningTool(t *testing.T) {
 	row := ansi.Strip(m.spinRow(120))
 	if i, j := strings.Index(row, verb), strings.Index(row, "Read main.go"); i < 0 || j < i {
 		t.Fatalf("row %q: want %q then the tool", row, verb)
+	}
+}
+
+func TestSpinRowNamesTheCallThatRunsNotTheLastThatEnded(t *testing.T) {
+	t.Parallel()
+	m := newChatTest(0)
+	m.width, m.height, m.current = 120, 30, "s-1"
+	call := daemon.ToolEvent{ID: "a", Name: "Bash", Args: []byte(`{"command":"go test ./..."}`)}
+	m = chatStep(m, sev(1, daemon.KindSessionStatus, "s-1", map[string]string{"status": "working"}))
+	m = chatStep(m, sev(2, daemon.KindSessionToolStart, "s-1", call))
+	if row := ansi.Strip(m.spinRow(120)); !strings.Contains(row, "Bash go test ./...") {
+		t.Fatalf("row %q does not name the running call", row)
+	}
+	m = chatStep(m, sev(3, daemon.KindSessionTool, "s-1", call))
+	if row := ansi.Strip(m.spinRow(120)); strings.Contains(row, "go test") {
+		t.Fatalf("row %q names a call that ended", row)
 	}
 }

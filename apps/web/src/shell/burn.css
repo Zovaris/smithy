@@ -1,0 +1,91 @@
+.calm > .ib.calm-full {
+  right: calc(70px + env(safe-area-inset-right, 0px));
+}
+.calm-done {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+}
+.calm-done form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 7px 8px 7px 12px;
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  font-size: 14px;
+}
+.calm-done a {
+  flex: 1;
+  min-width: 0;
+}
+.calm-done a span {
+  color: var(--t-text-3);
+  margin-left: 7px;
+}
+.calm-done input {
+  width: 110px;
+  height: 32px;
+  border: 0;
+  background: none;
+}
+/* A question takes the room the clock and the crew leave, and scrolls inside its card. */
+.calm:has(> .calm-ask) {
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(14px, env(safe-area-inset-bottom));
+}
+.calm:has(> .calm-ask) > :not(.calm-ask) {
+  flex: none;
+}
+.calm > .calm-ask {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.calm-ask .pager {
+  flex: none;
+  justify-content: center;
+}
+.calm-ask .dec {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.calm-ask .dec.card .rich > div[role] {
+  max-height: none;
+}
+.calm-ask .dec .ans {
+  position: sticky;
+  bottom: -22px;
+  margin-bottom: -22px;
+  padding: 10px 0 22px;
+  background: var(--t-card);
+}
+@media (max-width: 720px) {
+  .calm:has(> .calm-ask) time {
+    font-size: 44px;
+  }
+  .calm:has(> .calm-ask) .crew {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 0;
+    max-width: 100%;
+    margin: 8px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .calm:has(> .calm-ask) .crew a {
+    flex: 1 0 104px;
+    min-width: 0;
+    max-width: 170px;
+    padding: 8px 6px;
+  }
+  .calm:has(> .calm-ask) .crew :is(b, span:last-child) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

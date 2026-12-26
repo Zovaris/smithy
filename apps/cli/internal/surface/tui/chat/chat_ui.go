@@ -46,6 +46,8 @@ const (
 	overlayBoard     // /board: the task files by status
 	overlayWorkflows // /workflows
 	overlayScheduled // /cron: entries and templates
+	overlayChannels  // /channels: chat channels and bots
+	overlayBots      // /bots: the bots, or one of them
 	overlayConfig    // /config: every setting, grouped and searchable
 	overlayMCP       // /tools and /mcps
 	overlayQueue     // /queue: pending messages
@@ -84,6 +86,8 @@ type chatSession struct {
 	goal, goalState          string
 	dir                      string // the folder it started in; "" for batch events
 	parent, role             string
+	bot, channel, routine    string // the bot that answers in it, where, and the routine that started it
+	cut                      bool   // it goes on in another session
 	archived                 bool
 	prs                      []string
 	links                    *api.SessionLinks
@@ -120,7 +124,7 @@ func (m *chatView) event(kind, session string, at time.Time, data json.RawMessag
 			return
 		}
 	}
-	if session != "" {
+	if session != "" && kind != daemon.KindRoutine { // it tells of a run that ended, and how is known already
 		m.track(session, kind)
 	}
 	switch kind {
@@ -242,6 +246,10 @@ func (m *chatView) unpend(id string) {
 func (m *chatView) decided(d chatDecidedMsg) {
 	if d.err != nil {
 		m.system(m.th.G.Fail + " answer failed: " + d.err.Error())
+		if isSecret(d.id) { // the card covers the message, and a yes that did nothing must be seen
+			m.overlay = overlayNone
+			m.status(m.th.G.Fail + " not approved: " + d.err.Error())
+		}
 		return
 	}
 	m.keepQA(d.id, m.sent[d.id])
@@ -348,6 +356,11 @@ func (m *chatView) shortcut(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 		m.setMode((m.mode + 1) % 3)
 		return true, nil
 	case "tab":
+		if m.botsOn {
+			n, cmd := m.openBots()
+			*m = n.(chatView)
+			return true, cmd
+		}
 		m.overlay, m.agentSel = overlayAgents, max(m.listedAt(m.current), 0)
 		return true, nil
 	case "1", "2", "3", "4", "5":
@@ -399,6 +412,7 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		m.ver++
 		*m.at = anchor{}
 	case "agents", "sessions":
+		m.botsOn = false
 		if arg != "" {
 			if m.sessionByID(arg) != nil {
 				m.open(arg)
@@ -481,6 +495,8 @@ func (m chatView) command(line string) (tea.Model, tea.Cmd) {
 		return m.openWorkflows()
 	case "cron":
 		return m.openScheduled()
+	case "bots":
+		return m.openBots()
 	case "run":
 		return m.runWorkflowCmd(arg)
 	case "serve", "set", "unset", "key", "keys", "doctor", "tend", "auto", "channels":
@@ -710,6 +726,10 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.workflowsKey(k)
 	case overlayScheduled:
 		return m.scheduledKey(msg)
+	case overlayChannels:
+		return m.channelsKey(msg)
+	case overlayBots:
+		return m.botsKey(msg)
 	case overlayHelp, overlayInfo:
 		if m.overlay == overlayInfo && m.info.urls != nil {
 			if n, cmd, ok := m.linksKey(k); ok {
@@ -799,7 +819,10 @@ func (m chatView) overlayKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // agentsKey is the agents panel: move, open a session, stop it, start a new one.
 func (m chatView) agentsKey(k string) (tea.Model, tea.Cmd) {
 	switch k {
-	case "tab", "esc":
+	case "tab":
+		m.showArchived, m.sessSearch = false, false
+		return m.openBots()
+	case "esc":
 		m.overlay, m.showArchived, m.sessSearch = overlayNone, false, false
 	case "ctrl+k":
 		return m, m.openPalette("")
@@ -874,7 +897,7 @@ func (m chatView) palItems() []palItem {
 	}
 	cycle := func(m *chatView) tea.Cmd { m.setMode((m.mode + 1) % 3); return nil }
 	step := func(m *chatView, dir int) tea.Cmd { m.setMode((m.mode + chatMode(3+dir)) % 3); return nil }
-	agents := func(m *chatView) tea.Cmd { m.overlay = overlayAgents; return nil }
+	agents := func(m *chatView) tea.Cmd { m.overlay, m.botsOn = overlayAgents, false; return nil }
 	all = append(all,
 		palItem{group: "ACTIONS", glyph: "+", color: t.Muted, label: "New session", hint: "your next message starts it", key: "/new", run: func(m *chatView) tea.Cmd { m.newSession(); return nil }},
 		palItem{group: "ACTIONS", glyph: t.G.Sel, color: t.Muted, label: "Agent and model", hint: m.agentLabel(), key: "ctrl+l", run: func(m *chatView) tea.Cmd { m.openPicker(overlayPicker); return m.loadSetup(false) }},
@@ -883,7 +906,7 @@ func (m chatView) palItems() []palItem {
 			return m.loadSetup(false)
 		}},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Verbosity: " + m.mode.String(), hint: "minimal · expandable · verbose", key: "ctrl+o", run: cycle},
-		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions and waiting items", key: "tab", run: agents},
+		palItem{group: "ACTIONS", glyph: t.G.On, color: t.Muted, label: "Agents panel", hint: "sessions; tab again for the bots", key: "tab", run: agents},
 		palItem{group: "ACTIONS", glyph: "≡", color: t.Muted, label: "Background tasks", hint: "!&cmd starts one", key: "ctrl+t", run: func(m *chatView) tea.Cmd { n, c := m.openJobs(); *m = n; return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Open the web UI", hint: "same sessions in the browser", key: "/web", run: func(m *chatView) tea.Cmd { _, c := m.openWeb(); return c }},
 		palItem{group: "ACTIONS", glyph: "→", color: t.Muted, label: "Connect", hint: strings.TrimPrefix(m.server+" "+t.G.Dot+" "+m.url, " "+t.G.Dot+" "), key: "/connect", run: func(m *chatView) tea.Cmd { return m.showConnect() }},
@@ -947,7 +970,7 @@ func (m *chatView) visit(id string) {
 	i := slices.IndexFunc(m.pending, func(d api.Decision) bool { return d.Session == id })
 	d := m.pending[i]
 	m.pending = append([]api.Decision{d}, slices.Delete(slices.Clone(m.pending), i, i+1)...)
-	m.card = askCard{id: d.ID, picked: map[int]bool{}}
+	m.card = newAskCard(d)
 	m.overlay = overlayAsk
 }
 
@@ -1228,6 +1251,8 @@ func (m chatView) chipClick(x, y int) (tea.Model, tea.Cmd, bool) {
 	}
 	parts := strings.Split(m.agentModel(), " "+m.th.G.Dot+" ")
 	switch {
+	case m.withBot() != "" && hit(" "+m.withBot()+" "):
+		return run("/bots")
 	case hit(" effort "):
 		return run("/effort")
 	case len(parts) > 1 && hit(" "+parts[1]+" "):

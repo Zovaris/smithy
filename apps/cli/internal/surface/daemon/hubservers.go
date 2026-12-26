@@ -74,11 +74,10 @@ func remoteBackend(s RemoteServer) connect.Backend {
 		Input: func(session, msg, by string) error {
 			return wrap(call("/v1/chat/input", map[string]string{"session": session, "text": msg}))
 		},
-		Intake: func(idea, by string) error { return wrap(call("/v1/chat/intake", map[string]string{"idea": idea})) },
-		Start: func(msg, by string) (string, error) {
+		Start: func(q connect.Request) (string, error) {
 			ctx, cancel := context.WithTimeout(context.Background(), remoteCall)
 			defer cancel()
-			s, err := c.StartSession(ctx, "", "", msg)
+			s, err := c.StartSession(ctx, "", "", q.Text)
 			return s.ID, wrap(err)
 		},
 		Free: FreeAnswer,
@@ -102,24 +101,6 @@ func (sv *Server) chatInput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 202, map[string]string{"session": req.Session})
-}
-
-// chatIntake is POST /v1/chat/intake ({"idea"}): an idea a hub daemon relays from chat.
-func (sv *Server) chatIntake(w http.ResponseWriter, r *http.Request) {
-	if code, msg := sameOrigin(r); code != 0 {
-		writeJSON(w, code, map[string]string{"error": msg})
-		return
-	}
-	var req struct{ Idea string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil || req.Idea == "" {
-		writeJSON(w, 400, map[string]string{"error": "body must be {\"idea\":…}"})
-		return
-	}
-	if err := sv.Intake(req.Idea, r.Header.Get("X-Smithy-Who")); err != nil {
-		writeJSON(w, 409, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, 202, map[string]string{"status": "planning"})
 }
 
 func remoteNotesSource(name string) string { return notesSource + ":" + name }

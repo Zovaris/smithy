@@ -13,7 +13,7 @@ smithy roster resolve build --min mid            # the model a build run gets, a
 smithy roster limits max_depth=4 max_running=30
 ```
 
-On the web the same list is Settings → Roster; in a chat, `smithy guide settings` and
+On the web the same list is Settings → Models; in a chat, `smithy guide settings` and
 `smithy guide delegate` print what an agent needs to read and use it.
 
 ## Models and tiers
@@ -54,7 +54,7 @@ successful runs of a model for a role outside the roster, smithy suggests adding
 | `max_running` | 20 | 0 or more | spawned agents running at once; the rest wait as `submitted`, first in first out |
 
 Change them with `smithy roster limits max_depth=N` (a value outside 1-5 is refused with the
-range), in Settings → Roster, or by saving the roster whole (`PUT /v1/roster`). `session.max`
+range), in Settings → Models, or by saving the roster whole (`PUT /v1/roster`). `session.max`
 (20-100, default 20) caps sessions working at once and `auto.max_per_day` (0 for no limit, else
 50-200, default 50) the issues autonomous mode launches a day. Agents cannot change any of these:
 `roster`, `session.max` and `auto.max_per_day` are owner-only, so `config_set` refuses them.
@@ -92,13 +92,17 @@ attempts:
 When every entry fails, the run stops with an error naming each. Try it without spending a limit:
 `SMITHY_FAKE_LIMIT=claude smithy daemon` makes every `claude…` entry count as limited.
 
-## Old keys
+## Settings from before the roster
 
-`models.<harness>.<tier>` and `roles.*` (`roles.main`, `cheap`, `strong`, `decisions`, `btw`) are
-deprecated. They keep working until a roster exists; the first load turns them into one roster
-(tiers from `models.*`, roles from `roles.*`; the old `judge` tier and `roles.decisions` become a
-`top` model with the `decide` role), and after that they are reported as deprecated. Without a roster,
-`smithy agent --role main|cheap|strong|decisions|btw` still runs `roles.<role>`; with one, use a role name.
+Up to 0.31 models lived in `models.<harness>.<tier>`, `roles.cheap`, `roles.strong` and
+`roles.decisions`. 0.32 turned them into a roster the first time it ran; from 0.33 on nothing reads
+them. If you skipped 0.32, run it once first (`smithy roster` is enough) or set your models again
+with `smithy onboard`. Until then smithy says there is no roster: `smithy route` prints `-`,
+`smithy agent --role <role>` stops, and a run with only a tier, or `smithy consult`, uses the CLI's
+default model and says so. `smithy config unset models` (and `roles.cheap`…) removes the leftovers.
+
+`roles.main` (new sessions) and `roles.btw` (`/btw`) are not models of the roster and stay as they
+are; without a roster `smithy agent --role main|btw` runs them.
 
 ## Custom providers
 
@@ -117,7 +121,7 @@ It shows up as `api:kodo` with the built-in API agents (Settings → Agents on t
 picker in the TUI) and runs as `api:kodo/<model>` anywhere an API agent does: a session, a roster model, `smithy agent --backend api --model kodo/<model>`, `auto.agent`. Its models come from the
 endpoint's `/models` when it answers, else from `provider.kodo.models`. For `openai` the URL is
 the API's base, `/v1` included (smithy calls `<url>/chat/completions`); for `anthropic` it is the
-host (`<url>/v1/messages`). On the web, Settings → Agents → Custom providers adds, edits and
+host (`<url>/v1/messages`). On the web, Settings → Models → Your own providers adds, edits and
 removes one, and Test connection lists its models without spending a token. In a roster fallback list a
 401 or 403 (auth), 402 (quota), a 429 that outlasts the retries or no stored key moves to the next
 entry, on every path that runs a turn: web and TUI chat sessions, `/btw`, `smithy agent --role`

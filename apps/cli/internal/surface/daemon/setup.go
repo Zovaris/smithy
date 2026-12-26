@@ -18,6 +18,7 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/person"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -79,12 +80,28 @@ func skillDesc(path string) string {
 			continue
 		}
 		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if strings.HasPrefix(v, ">") || strings.HasPrefix(v, "|") {
+			v = yamlBlock(head, l)
+		}
 		if i := strings.Index(v, ". "); i > 0 && len(v) > 120 {
 			v = v[:i+1]
 		}
 		return text.Clean(v)
 	}
 	return ""
+}
+
+// yamlBlock is the YAML block under the line at: the indented lines that follow it, as one line.
+func yamlBlock(head, at string) string {
+	_, rest, _ := strings.Cut(head, at+"\n")
+	var out []string
+	for l := range strings.SplitSeq(rest, "\n") {
+		if l != "" && l[0] != ' ' && l[0] != '\t' {
+			break
+		}
+		out = append(out, strings.Fields(l)...)
+	}
+	return strings.Join(out, " ")
 }
 
 // agentModels is GET /v1/agents/{id}/models[?refresh=1]: the models agent id reports, cached
@@ -96,17 +113,21 @@ func (sv *Server) agentModels(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]string{"error": "no such agent: " + text.Clean(id)})
 		return
 	}
-	get := sv.Models
-	if get == nil {
-		get = func(ctx context.Context, agent string, refresh bool) models.List {
-			return models.Get(ctx, models.DefaultDeps(), agent, refresh)
-		}
+	writeJSON(w, 200, sv.models(r.Context(), id, r.URL.Query().Get("refresh") == "1"))
+}
+
+func (sv *Server) models(ctx context.Context, agent string, refresh bool) models.List {
+	if sv.Models != nil {
+		return sv.Models(ctx, agent, refresh)
 	}
-	writeJSON(w, 200, get(r.Context(), id, r.URL.Query().Get("refresh") == "1"))
+	return models.Get(ctx, models.DefaultDeps(), agent, refresh)
 }
 
 func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	names, paths := installedSkills()
+	off := agents.SkillsOff()
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(off, n) })
+	maps.DeleteFunc(paths, func(n, _ string) bool { return slices.Contains(off, n) })
 	s := Setup{Agents: sv.ready(), Skills: names, Paths: paths, Descs: skillDescs(paths), Harnesses: skills.Inventory(layout.UserHome(), os.Getenv), Effort: agents.Effort()}
 	s.Default.Agent, s.Default.Model = sv.Defaults()
 	s.Chosen = s.Default.Agent != ""
@@ -119,6 +140,8 @@ func (sv *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if s.Kit.Skills == nil {
 		s.Kit.Skills = []string{}
 	}
+	you := person.Load(person.Owner)
+	s.Welcome = you.Name == "" && !you.Asked && r.Header.Get("X-Smithy-Scope") != ScopeRO
 	writeJSON(w, 200, s)
 }
 

@@ -18,6 +18,19 @@ return steps.prs.json.filter(p => p.age > d).map(p => ({n: p.n, who: vars.who}))
 	}
 }
 
+// Text of any length comes back whole, the short one too.
+func TestEvalResultsAreWhole(t *testing.T) {
+	t.Parallel()
+	for code, want := range map[string]string{"[1,2]": "[1,2]", "false": "false", "12345": "12345", "['x']": `["x"]`, "({a:1})": `{"a":1}`, "return [1,2]": "[1,2]"} {
+		if out, err := Eval(context.Background(), code, `{}`, Limits{}); err != nil || out != want {
+			t.Errorf("%s: %q %v", code, out, err)
+		}
+		if out, err := run(t, &fakeTools{}, code, Limits{}); err != nil || out != want {
+			t.Errorf("run_code %s: %q %v", code, out, err)
+		}
+	}
+}
+
 func TestEvalHelpersAndBareStrings(t *testing.T) {
 	t.Parallel()
 	in := `{"steps":{"ls":{"output":"a\n\nb\n","exit":0}},"inputs":{},"vars":{}}`

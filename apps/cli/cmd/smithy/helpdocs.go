@@ -75,12 +75,13 @@ var helpDocs = map[string]helpDoc{
 	"tasks":    {groupDaily, []string{"smithy tasks board --all", "smithy tasks next"}, []string{"status"}},
 	"wait":     {groupDaily, []string{"smithy wait pr:42", "smithy wait pr:42 run:123 --all"}, []string{"status"}},
 	"receipt":  {groupDaily, []string{"smithy receipt run -- go test ./...", `smithy receipt run --claim "tests pass" -- npm test`, "smithy receipt list --md"}, []string{"scan", "verify"}},
+	"rules":    {groupDaily, []string{"smithy rules", "smithy rules --ci --hook", "smithy rules --ci --only AGENTS.md:12,AGENTS.md:15"}, []string{"guard", "commit", "pr"}},
 	"scan":     {groupDaily, []string{"smithy scan", "smithy scan --base main"}, []string{"receipt"}},
 	"search":   {groupDaily, []string{`smithy search "retry policy"`, `smithy search "auth" --adr`}, []string{"adr", "drift"}},
 
 	"auth":   {groupAccounts, []string{"smithy auth set linear < key.txt", "smithy auth list", "smithy auth remove linear"}, []string{"pool", "config"}},
 	"pool":   {groupAccounts, []string{"smithy pool add work claude", "smithy pool login work", "smithy pool list"}, []string{"agent", "auth"}},
-	"config": {groupAccounts, []string{"smithy config list", "smithy config get auto.sources", "smithy config set-model cheap haiku"}, []string{"setup", "auth"}},
+	"config": {groupAccounts, []string{"smithy config list", "smithy config get auto.sources", "smithy config set session.max 40"}, []string{"setup", "auth"}},
 	"notify": {groupAccounts, []string{"smithy notify status", "smithy notify test"}, []string{"auth", "auto"}},
 
 	"storage":   {groupMaint, []string{"smithy storage", "smithy storage clean sessions --days 30", "smithy storage worktrees", "smithy storage worktrees merged"}, []string{"cleanup", "worktree"}},

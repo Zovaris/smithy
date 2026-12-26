@@ -5,6 +5,8 @@ package wsframe
 
 import (
 	"bufio"
+	"bytes"
+	"compress/flate"
 	"context"
 	"crypto/rand"
 	"crypto/sha1" //nolint:gosec // RFC 6455 handshake requires SHA-1
@@ -16,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -54,6 +57,7 @@ type Conn struct {
 	c      net.Conn
 	br     *bufio.Reader
 	server bool
+	pack   bool // permessage-deflate was agreed (RFC 7692), each message on its own
 	wmu    sync.Mutex
 	// OnPong, when set, runs (on the reader) for each pong received.
 	OnPong func()
@@ -151,13 +155,62 @@ func Accept(w http.ResponseWriter, r *http.Request) (*Conn, error) {
 		return nil, err
 	}
 	_ = c.SetDeadline(time.Time{})
-	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acceptKey(key) + "\r\n\r\n"
+	ext := ""
+	pack := offersDeflate(r.Header)
+	if pack {
+		ext = "Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n"
+	}
+	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" + ext + "Sec-WebSocket-Accept: " + acceptKey(key) + "\r\n\r\n"
 	_ = c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	if _, err := io.WriteString(c, resp); err != nil {
 		c.Close()
 		return nil, err
 	}
-	return &Conn{c: c, br: brw.Reader, server: true}, nil
+	return &Conn{c: c, br: brw.Reader, server: true, pack: pack}, nil
+}
+
+// offersDeflate reports whether the client offers permessage-deflate in a form this package answers:
+// with no limit on the server's window, which compress/flate cannot make smaller.
+func offersDeflate(h http.Header) bool {
+	for _, v := range h.Values("Sec-WebSocket-Extensions") {
+		for offer := range strings.SplitSeq(v, ",") {
+			name, params, _ := strings.Cut(offer, ";")
+			if strings.EqualFold(strings.TrimSpace(name), "permessage-deflate") && !strings.Contains(strings.ToLower(params), "server_max_window_bits") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// packFrom is the smallest message worth compressing.
+const packFrom = 1 << 10
+
+// deflateTail ends each compressed message on the wire's behalf: the sender leaves it out.
+var deflateTail = []byte{0, 0, 0xff, 0xff}
+
+var deflaters = sync.Pool{New: func() any { zw, _ := flate.NewWriter(nil, flate.BestSpeed); return zw }}
+
+func deflated(p []byte) []byte {
+	var b bytes.Buffer
+	zw := deflaters.Get().(*flate.Writer)
+	defer deflaters.Put(zw)
+	zw.Reset(&b)
+	_, _ = zw.Write(p)
+	_ = zw.Flush()
+	return bytes.TrimSuffix(b.Bytes(), deflateTail)
+}
+
+func inflated(p []byte) ([]byte, error) {
+	zr := flate.NewReader(io.MultiReader(bytes.NewReader(p), bytes.NewReader(deflateTail), bytes.NewReader([]byte{1, 0, 0, 0xff, 0xff})))
+	b, err := io.ReadAll(io.LimitReader(zr, Max+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > Max {
+		return nil, ErrTooBig
+	}
+	return b, nil
 }
 
 func headerHas(h http.Header, name, token string) bool {
@@ -170,6 +223,12 @@ func headerHas(h http.Header, name, token string) bool {
 	}
 	return false
 }
+
+// Closed is ErrClosed with the code the peer's close frame gave.
+type Closed uint16
+
+func (c Closed) Error() string        { return ErrClosed.Error() + " (code " + strconv.Itoa(int(c)) + ")" }
+func (c Closed) Is(target error) bool { return target == ErrClosed }
 
 // AppendFrame appends one final frame; mask nil means unmasked (server to client).
 func AppendFrame(b []byte, op byte, p []byte, mask []byte) []byte {
@@ -196,7 +255,13 @@ func AppendFrame(b []byte, op byte, p []byte, mask []byte) []byte {
 	return b
 }
 
+// packed marks a frame's first byte: its message is compressed.
+const packed = 0x40
+
 func (w *Conn) write(op byte, p []byte) error {
+	if w.pack && op == OpText && len(p) >= packFrom {
+		op, p = op|packed, deflated(p)
+	}
 	var mask []byte
 	if !w.server {
 		mask = make([]byte, 4)
@@ -233,10 +298,13 @@ func (w *Conn) Close() error { return w.c.Close() }
 // Pings are answered and pongs reported to OnPong on the way.
 func (w *Conn) Read(deadline time.Time) ([]byte, error) {
 	_ = w.c.SetReadDeadline(deadline)
-	return ReadMessage(w.br, w.server, func(op byte, p []byte) error {
+	return readMessage(w.br, w.server, w.pack, func(op byte, p []byte) error {
 		switch op {
 		case OpClose:
 			_ = w.write(OpClose, nil)
+			if len(p) >= 2 {
+				return Closed(binary.BigEndian.Uint16(p))
+			}
 			return ErrClosed
 		case OpPing:
 			return w.write(OpPong, p)
@@ -253,16 +321,26 @@ func (w *Conn) Read(deadline time.Time) ([]byte, error) {
 // must be masked (the server side) or must not be (the client side). Control frames go to ctl;
 // an error from ctl ends the read.
 func ReadMessage(r io.Reader, masked bool, ctl func(op byte, p []byte) error) ([]byte, error) {
+	return readMessage(r, masked, false, ctl)
+}
+
+// readMessage is ReadMessage that also takes a compressed message when pack was agreed.
+func readMessage(r io.Reader, masked, pack bool, ctl func(op byte, p []byte) error) ([]byte, error) {
 	var msg []byte
+	squeezed := false
 	for {
 		var h [2]byte
 		if _, err := io.ReadFull(r, h[:]); err != nil {
 			return nil, err
 		}
-		if h[0]&0x70 != 0 {
+		fin, op := h[0]&0x80 != 0, h[0]&0x0f
+		first := pack && (op == 0x1 || op == 0x2)
+		if h[0]&0x30 != 0 || h[0]&packed != 0 && !first {
 			return nil, errors.New("websocket: reserved bits set")
 		}
-		fin, op := h[0]&0x80 != 0, h[0]&0x0f
+		if first {
+			squeezed = h[0]&packed != 0
+		}
 		n := uint64(h[1] & 0x7f)
 		switch n {
 		case 126:
@@ -320,6 +398,9 @@ func ReadMessage(r io.Reader, masked bool, ctl func(op byte, p []byte) error) ([
 			msg = append(msg, p...)
 			if msg == nil {
 				msg = []byte{}
+			}
+			if fin && squeezed {
+				return inflated(msg)
 			}
 			if fin {
 				return msg, nil

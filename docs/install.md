@@ -46,10 +46,10 @@ Each release from v0.30 attaches the desktop app: `smithy-desktop-darwin-aarch64
 Silicon), `smithy-desktop-darwin-x86_64.dmg`, `smithy-desktop-linux-x86_64.AppImage` or `.deb`,
 and `smithy-desktop-windows-x86_64.setup.exe`. It is one window on smithy: with smithy installed
 it opens this machine's daemon (starting it if needed) and lists every saved server in the
-sidebar; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
+menu at the top left; without it, open a `smithy://pair/...` link (`smithy remote on` prints one) and it pairs
 and opens that server. Clicking such a link later asks first, then adds the server and switches to it. While it
-runs (closing the window keeps it in the tray) it shows a native notification for each new inbox
-notice. It updates itself from the tray (Check for updates).
+runs (closing the window keeps it in the tray) it shows a native notification when a session ends or
+fails or a decision waits, while its window is not in front. It updates itself from the tray (Check for updates).
 
 Easiest: pick 3 when `install.sh` asks what to install (or pass `--desktop`; `--no-cli` installs the app alone). It downloads the installer for
 your platform, checks it against the release's `desktop-checksums.txt` and its build attestation,
@@ -82,7 +82,9 @@ binary that is not `~/.local/bin/smithy` (a dev build) unless you pass `--force`
 
 Versions before v0.28 can't be installed or pinned: their releases have no archive, and both
 `install.sh` and `smithy update` refuse them with a message. To upgrade from before v0.28, stop at
-v0.28 first (`smithy update 0.28.0`), then update to the latest.
+v0.28 first (`smithy update 0.28.0`), then update to the latest. From v0.31 or older, stop at v0.32 and
+run `smithy roster` once to keep your model settings, or set them again afterwards
+([why](roster.md#settings-from-before-the-roster)).
 
 [`install.sh`](../install.sh) downloads one archive for your platform from the GitHub release
 (`smithy-<os>-<arch>.tar.gz`, `smithy-windows-amd64.zip` on Windows) and unpacks smithy, its

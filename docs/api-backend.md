@@ -23,7 +23,7 @@ smithy config set auto.agent api:openai/<model>
 | any custom provider | `provider-<name>` |
 
 These are presets: each is a base URL and a protocol (Anthropic Messages, OpenAI Responses,
-Gemini, or OpenAI Chat Completions for the rest), run through the vendor's official SDK. A
+Gemini, or OpenAI Chat Completions for the rest), run through Anthropic's official SDK or smithy's own HTTP clients. A
 service not on the list is the same thing with your own URL and protocol: see
 [custom providers](roster.md#custom-providers).
 
@@ -43,7 +43,8 @@ service not on the list is the same thing with your own URL and protocol: see
 - `auto.sandbox` is off by default; with `native`, the loop's shell runs inside the OS sandbox.
 - Code mode (`agent.code_mode`, off by default) adds `run_code`: one JavaScript program that
   calls the loop's tools, each still permission-checked (QuickJS in WebAssembly, 64 MB, 30 s, no
-  files or network). Turn it on only if `smithy bench` shows it helps.
+  files or network). A program that stops says in which line, what already ran and how the failed call goes. Turn it
+  on only if `smithy bench` shows it helps.
 
 ## Benchmark
 

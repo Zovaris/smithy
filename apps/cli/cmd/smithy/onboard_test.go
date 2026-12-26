@@ -30,13 +30,16 @@ func onboardSandbox(t *testing.T, tiers bool) (repo string, env []string, cfg st
 	if !tiers {
 		return repo, env, cfg
 	}
-	if err := os.WriteFile(cfg, []byte(`{"models":{"claude-cli":{"cheap":"claude-haiku-5","mid":"claude-sonnet-5","strong":"claude-opus-5"}}}`), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte(`{"roster":{"models":[
+ {"id":"claude:anthropic/claude-haiku-5","tier":"cheap","roles":["explore","docs","watch"]},
+ {"id":"claude:anthropic/claude-sonnet-5","tier":"mid","roles":["build","test","review"]},
+ {"id":"claude:anthropic/claude-opus-5","tier":"strong","roles":["orchestrate","plan","decide"]}]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return repo, env, cfg
 }
 
-func TestOnboardDetectShowsTheProposalAndMigratesOldTiers(t *testing.T) {
+func TestOnboardDetectShowsTheRoster(t *testing.T) {
 	repo, env, _ := onboardSandbox(t, true)
 	out, errOut, code := run(t, repo, env, "onboard", "--detect")
 	if code != 0 {
@@ -47,8 +50,41 @@ func TestOnboardDetectShowsTheProposalAndMigratesOldTiers(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	if !strings.Contains(errOut, "migrated") {
-		t.Errorf("old tiers not migrated: %s", errOut)
+}
+
+// Someone who jumps over 0.32 keeps a config.json with the settings the roster replaced: smithy
+// says there is no roster, starts no agent on a guessed model, and leaves the file alone.
+func TestSettingsFromBeforeTheRosterAreNotRead(t *testing.T) {
+	repo, env, cfg := onboardSandbox(t, false)
+	old := `{"models":{"claude-cli":{"cheap":"old-haiku","strong":"old-opus"},"codex":{"cheap":"old-mini"}},"roles":{"cheap":"claude:old-haiku","decisions":"claude:old-opus","main":"claude:kept"}}`
+	if err := os.WriteFile(cfg, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "p.md")
+	os.WriteFile(p, []byte("hi"), 0o600)
+	for _, c := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{"roster"}, 0, "no roster yet"},
+		{[]string{"route", "--text", "fix a typo in README"}, 0, "no roster: ask the user once"},
+		{[]string{"onboard", "--detect"}, 0, "nothing to propose"},
+		{[]string{"doctor"}, -1, "no roster: workers run on the session model"},
+		{[]string{"setup", "status"}, 0, "roster: none"},
+		{[]string{"config", "list"}, 0, "claude:kept"},
+		{[]string{"agent", "--readonly", "--role", "build", p}, 2, "role build needs a roster"},
+		{[]string{"agent", "--readonly", "--role", "cheap", p}, 2, "unknown role"},
+		{[]string{"agent", "--readonly", "--model", "cheap", p}, -1, "no roster to pick a cheap model from"},
+		{[]string{"consult", "Which?", "a, b"}, -1, "using the CLI's default model"},
+	} {
+		out, errOut, code := run(t, repo, env, c.args...)
+		if all := out + errOut; (c.code >= 0 && code != c.code) || !strings.Contains(all, c.want) || strings.Contains(all, "panic") || strings.Contains(all, "old-") {
+			t.Errorf("%v: exit %d, want %q in:\n%s", c.args, code, c.want, all)
+		}
+	}
+	if b, _ := os.ReadFile(cfg); string(b) != old {
+		t.Errorf("config.json changed: %s", b)
 	}
 }
 
@@ -112,5 +148,43 @@ func TestAgentRunOutsideTheRosterSuggestsOnceAfterThree(t *testing.T) {
 	}
 	if out, _, _ := run(t, repo, env, "roster", "suggest"); !strings.Contains(out, "no suggestions") {
 		t.Errorf("declined pair listed: %s", out)
+	}
+}
+
+// setup status is short: what is there, what is not chosen yet and how to choose it. --all has the rest.
+func TestSetupStatusIsShort(t *testing.T) {
+	repo, env, cfg := onboardSandbox(t, false)
+	status := func(want int, args ...string) string {
+		t.Helper()
+		out, errOut, code := run(t, repo, env, append([]string{"setup", "status"}, args...)...)
+		if code != want {
+			t.Fatalf("exit %d: %s%s", code, out, errOut)
+		}
+		return out + errOut
+	}
+	out := status(0)
+	for _, want := range []string{"harness:", "missing:", "unset: tasks.commit: ", "unset: warden.merge: ", "smithy config set", "roster: none", "path:", "block: missing", "smithy setup status --all"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "tasks.ignore") || strings.Contains(out, "agent.timeout") || strings.Count(out, "\n") > 12 {
+		t.Errorf("not short:\n%s", out)
+	}
+	if all := status(0, "--all"); !strings.Contains(all, "agent.timeout") || !strings.Contains(all, "tasks.ignore") {
+		t.Errorf("--all:\n%s", all)
+	}
+	status(2, "all")
+	if err := os.WriteFile(cfg, []byte(`{"tasks":{"commit":false},"warden":{"merge":"manual"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := status(0); !strings.Contains(out, "set: tasks.commit = false") || !strings.Contains(out, "unset: tasks.ignore") || strings.Contains(out, "unset: warden") {
+		t.Errorf("after choosing:\n%s", out)
+	}
+	if err := os.WriteFile(cfg, []byte(`[`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := status(0); strings.Contains(out, "unset:") || !strings.Contains(out, "config.json") {
+		t.Errorf("a broken settings file:\n%s", out)
 	}
 }

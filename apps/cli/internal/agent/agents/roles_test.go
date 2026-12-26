@@ -58,12 +58,12 @@ func capture(t *testing.T, f func() int) (rc int, stdout, stderr string) {
 }
 
 func TestRoleFallsBackToTheNextEntryOnALimit(t *testing.T) {
-	p, _ := roleSetup(t, "cheap", "claude:opus,codex:gpt-5")
-	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "cheap", p}) })
+	p, _ := roleSetup(t, "main", "claude:opus,codex:gpt-5")
+	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "main", p}) })
 	if rc != 0 || !strings.Contains(out, "codex answered") || !strings.Contains(out, "gpt-5") {
 		t.Fatalf("rc=%d out=%q err=%q", rc, out, errOut)
 	}
-	if !strings.Contains(errOut, "claude usage limit → using codex:gpt-5 (role cheap)") {
+	if !strings.Contains(errOut, "claude usage limit → using codex:gpt-5 (role main)") {
 		t.Errorf("the fallback is not said: %q", errOut)
 	}
 	if strings.Contains(out, "hit your usage limit") {
@@ -72,25 +72,25 @@ func TestRoleFallsBackToTheNextEntryOnALimit(t *testing.T) {
 }
 
 func TestRoleStopsNamingEveryEntryWhenAllFail(t *testing.T) {
-	p, _ := roleSetup(t, "cheap", "claude:opus,codex:gpt-5")
+	p, _ := roleSetup(t, "main", "claude:opus,codex:gpt-5")
 	t.Setenv(roles.FakeEnv, "codex")
-	rc, _, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "cheap", p}) })
+	rc, _, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "main", p}) })
 	if rc != ExitLimited {
 		t.Errorf("rc = %d, want %d", rc, ExitLimited)
 	}
-	if !strings.Contains(errOut, "role cheap: every entry failed: claude:opus (usage limit), codex:gpt-5 (usage limit (fake))") {
+	if !strings.Contains(errOut, "role main: every entry failed: claude:opus (usage limit), codex:gpt-5 (usage limit (fake))") {
 		t.Errorf("stderr = %q", errOut)
 	}
 }
 
 func TestRoleProviderKeyStaysOutOfLogsAndArgs(t *testing.T) {
-	p, home := roleSetup(t, "cheap", "mygw:sonnet,codex:gpt-5")
+	p, home := roleSetup(t, "main", "mygw:sonnet,codex:gpt-5")
 	const key = "sk-provider-very-secret-42"
 	if err := auth.Set(roles.KeyService("mygw"), key); err != nil {
 		t.Fatal(err)
 	}
 	log := filepath.Join(home, "run.log")
-	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "cheap", "--log", log, p}) })
+	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "main", "--log", log, p}) })
 	if rc != 0 {
 		t.Fatalf("rc=%d err=%q", rc, errOut)
 	}
@@ -110,24 +110,27 @@ func TestRoleProviderKeyStaysOutOfLogsAndArgs(t *testing.T) {
 }
 
 func TestRoleProviderWithNoKeyFailsOver(t *testing.T) {
-	p, _ := roleSetup(t, "cheap", "mygw:sonnet,codex:gpt-5")
-	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "cheap", p}) })
+	p, _ := roleSetup(t, "main", "mygw:sonnet,codex:gpt-5")
+	rc, out, errOut := capture(t, func() int { return AgentMain([]string{"--readonly", "--role", "main", p}) })
 	if rc != 0 || !strings.Contains(out, "codex answered") || !strings.Contains(errOut, "mygw auth → using codex:gpt-5") {
 		t.Fatalf("rc=%d out=%q err=%q", rc, out, errOut)
 	}
 }
 
 func TestUnknownRoleIsAUsageError(t *testing.T) {
-	p, _ := roleSetup(t, "cheap", "codex")
+	p, _ := roleSetup(t, "main", "codex")
 	if rc, _, _ := capture(t, func() int { return AgentMain([]string{"--role", "nope", p}) }); rc != 2 {
 		t.Errorf("rc = %d", rc)
 	}
 }
 
-func TestConsultFollowsTheDecisionsChain(t *testing.T) {
-	roleSetup(t, "decisions", "claude:opus,codex:gpt-5")
+func TestConsultFollowsTheDecideRolesFallbacks(t *testing.T) {
+	_, home := roleSetup(t, "main", "claude:opus")
+	os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roles":{"decisions":"claude:old"},"roster":{"models":[
+ {"id":"claude:anthropic/opus","tier":"top","roles":["decide"],"fallback":["codex:openai/gpt-5"]},
+ {"id":"codex:openai/gpt-5","tier":"strong","roles":["decide"]}]}}`), 0o600)
 	rc, out, errOut := capture(t, func() int { return ConsultMain([]string{"Which?", "a, b"}) })
-	if rc != 0 || !strings.Contains(out, "codex answered") || !strings.Contains(errOut, "claude usage limit → using codex:gpt-5 (role decisions)") {
+	if rc != 0 || !strings.Contains(out, "codex answered") || !strings.Contains(errOut, "claude usage limit → using codex:gpt-5 (role decide)") {
 		t.Fatalf("rc=%d out=%q err=%q", rc, out, errOut)
 	}
 }

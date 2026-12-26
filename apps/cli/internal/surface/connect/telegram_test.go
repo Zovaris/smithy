@@ -52,7 +52,11 @@ func (b *botAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func tg(t *testing.T, api *botAPI) *Telegram {
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
-	return &Telegram{Base: srv.URL, Token: "123:" + "SECRETpart", Chat: "-100500"}
+	return &Telegram{Base: srv.URL, Token: "123:" + "SECRETpart", Channels: []Channel{tgChan()}}
+}
+
+func tgChan(users ...string) Channel {
+	return Channel{Name: "alerts", App: "telegram", ID: "-100500", Mode: ModeNotify, Users: users, alerts: true, commands: true}
 }
 
 func TestTelegramOffsetSurvivesRestart(t *testing.T) {
@@ -84,9 +88,9 @@ func TestTelegramWaitsOutRetryAfter(t *testing.T) {
 		w.Write([]byte(`{"ok":true,"result":{"message_id":9}}`))
 	}))
 	t.Cleanup(srv.Close)
-	c := &Telegram{Base: srv.URL, Token: "123:x", Chat: "-1"}
+	c := &Telegram{Base: srv.URL, Token: "123:x"}
 	start := time.Now()
-	if _, err := c.Send(context.Background(), "", Note{Kind: "blocked", Title: "x"}, nil); err != nil || n != 2 || time.Since(start) < time.Second {
+	if _, err := c.Send(context.Background(), "-1", "", Note{Kind: "blocked", Title: "x"}, nil); err != nil || n != 2 || time.Since(start) < time.Second {
 		t.Fatalf("429 not waited out: err %v calls %d after %v", err, n, time.Since(start))
 	}
 }
@@ -108,12 +112,12 @@ func TestSlackAndDiscordWaitOutRetryAfter(t *testing.T) {
 			}
 			w.Write([]byte(`{"ok":true,"ts":"1.2","id":"900"}`))
 		}))
-		var c Connector = &Slack{Base: srv.URL, Token: "xoxb-1-x", Channel: "C123456"}
+		var c Bot = &Slack{Base: srv.URL, Token: "xoxb-1-x"}
 		if name == "discord" {
-			c = &Discord{API: srv.URL, Token: "x", Channel: "500"}
+			c = &Discord{API: srv.URL, Token: "x"}
 		}
 		start := time.Now()
-		_, err := c.Send(context.Background(), "", Note{Kind: "blocked", Title: "x"}, nil)
+		_, err := c.Send(context.Background(), "500", "", Note{Kind: "blocked", Title: "x"}, nil)
 		srv.Close()
 		if err != nil || n != 2 || time.Since(start) < time.Second {
 			t.Errorf("%s: 429 not waited out: err %v calls %d after %v", name, err, n, time.Since(start))
@@ -126,11 +130,11 @@ func TestTelegramThreadSendUpdate(t *testing.T) {
 	api := &botAPI{}
 	c := tg(t, api)
 	ctx := context.Background()
-	th, err := c.Thread(ctx, "batch/v1", "batch/v1")
+	th, err := c.Thread(ctx, "-100500", "batch/v1")
 	if err != nil || th != "77" {
 		t.Fatalf("thread %q %v", th, err)
 	}
-	ref, err := c.Send(ctx, th, Note{Kind: "decision", Title: "Pick <one>", Text: "a & b", URL: "https://github.com/o/r/pull/1"},
+	ref, err := c.Send(ctx, "-100500", th, Note{Kind: "decision", Title: "Pick <one>", Text: "a & b", URL: "https://github.com/o/r/pull/1"},
 		[]Button{{Label: "yes", Data: "abc:0"}})
 	if err != nil || ref != "9" {
 		t.Fatalf("send %q %v", ref, err)
@@ -151,7 +155,7 @@ func TestTelegramThreadSendUpdate(t *testing.T) {
 	if json.Unmarshal([]byte(f["reply_markup"]), &kb) != nil || len(kb.IK) != 1 || kb.IK[0][0].CallbackData != "abc:0" {
 		t.Fatalf("keyboard %q", f["reply_markup"])
 	}
-	if err := c.Update(ctx, ref, Note{Title: "done"}); err != nil || api.calls[2] != "editMessageText" || api.forms[2]["message_id"] != "9" {
+	if err := c.Update(ctx, "-100500", ref, Note{Title: "done"}); err != nil || api.calls[2] != "editMessageText" || api.forms[2]["message_id"] != "9" {
 		t.Fatalf("update %v %v", api.calls, err)
 	}
 }
@@ -160,8 +164,9 @@ func TestTelegramTogglesMultiSelect(t *testing.T) {
 	t.Parallel()
 	api := &botAPI{}
 	c := tg(t, api)
-	c.Users = map[string]bool{"5": true}
-	h := hub(t, c)
+	c.Channels = []Channel{tgChan("5")}
+	room := &Room{Channel: c.Channels[0], Bot: c}
+	h := hub(t, room)
 	var answers []string
 	h.Answer = func(id, ans, by string) error { answers = append(answers, ans+"@"+by); return nil }
 	ctx := context.Background()
@@ -174,7 +179,7 @@ func TestTelegramTogglesMultiSelect(t *testing.T) {
  {"update_id":2,"callback_query":{"id":"c2","from":{"id":8},"data":"` + hd + `:0","message":{"message_id":9,"chat":{"id":-100500}}}}]`
 	ins, _ := c.Receive(ctx)
 	for _, in := range ins {
-		h.Handle(ctx, c, in)
+		h.Handle(ctx, room, in)
 	}
 	i := len(api.calls) - 1
 	if api.calls[i] != "editMessageReplyMarkup" || api.forms[i]["message_id"] != "9" || !strings.Contains(api.forms[i]["reply_markup"], "☑ b") || !strings.Contains(api.forms[i]["reply_markup"], "☐ a") {
@@ -183,7 +188,7 @@ func TestTelegramTogglesMultiSelect(t *testing.T) {
 	api.updates = `[{"update_id":3,"callback_query":{"id":"c3","from":{"id":5},"data":"` + hd + `:done","message":{"message_id":9,"chat":{"id":-100500}}}}]`
 	ins, _ = c.Receive(ctx)
 	for _, in := range ins {
-		h.Handle(ctx, c, in)
+		h.Handle(ctx, room, in)
 	}
 	if len(answers) != 1 || answers[0] != "b@telegram:5" {
 		t.Fatalf("answers %q", answers)
@@ -194,7 +199,7 @@ func TestTelegramErrorsNeverCarryTheToken(t *testing.T) {
 	t.Parallel()
 	api := &botAPI{fail: "createForumTopic"}
 	c := tg(t, api)
-	_, err := c.Thread(context.Background(), "s", "s")
+	_, err := c.Thread(context.Background(), "-100500", "s")
 	if err == nil || strings.Contains(err.Error(), "SECRETpart") {
 		t.Fatalf("err %v", err)
 	}
@@ -211,12 +216,12 @@ func TestTelegramReceiveFiltersChatAndUsers(t *testing.T) {
  {"update_id":6,"message":{"message_id":4,"from":{"id":5},"chat":{"id":-100500},"text":"main chat"}}
 ]`}
 	c := tg(t, api)
-	c.Users = map[string]bool{"5": true}
+	c.Channels = []Channel{tgChan("5")}
 	ins, err := c.Receive(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ins) != 3 || ins[0] != (Inbound{Thread: "77", Text: "go on", By: "5"}) || ins[1] != (Inbound{Button: "abc:1", Ref: "9", By: "5"}) || ins[2] != (Inbound{Text: "main chat", By: "5"}) {
+	if len(ins) != 3 || ins[0] != (Inbound{Channel: "-100500", Thread: "77", Text: "go on", Ref: "1", By: "5", At: "1"}) || ins[1] != (Inbound{Channel: "-100500", Button: "abc:1", Ref: "9", By: "5"}) || ins[2] != (Inbound{Channel: "-100500", Text: "main chat", Ref: "4", By: "5", At: "4"}) {
 		t.Fatalf("got %+v", ins)
 	}
 	if c.offset != 7 {

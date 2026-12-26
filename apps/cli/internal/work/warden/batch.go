@@ -17,6 +17,8 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/cards"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/names"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 )
@@ -30,7 +32,8 @@ const batchUsage = `usage: smithy batch <command>
       prereqs from Blocked by, branch and worktree from smithy names, risky and route: debug from
       the task text (smelt's Risky list; a fix-type title). Prints the batch dir. Blockers that are
       done or dropped aren't prereqs. Refused while another batch has unfinished items from the
-      same task dir or on the same branches. Without a flag, max, cleanup, mode and merge come from
+      same task dir or on the same branches (an auto task dir takes over a blocked or
+      failed item of the same issue). Without a flag, max, cleanup, mode and merge come from
       settings (warden.max, warden.cleanup, warden.mode, warden.merge: repo, then user); merge stays
       empty when unset and smithy brief refuses until you set the user's auto/manual answer. --risky marks each listed item id risky
       (an unknown id is an error). An auto task dir (auto-*, from smithy auto take): merge comes
@@ -62,6 +65,8 @@ type batchItem struct {
 	Launches int      `json:"launches"`
 	Route    string   `json:"route,omitempty"`
 	Risky    bool     `json:"risky,omitempty"`
+	// Pick is the model a person chose, for the warden to see; smithy agent reads the choice itself.
+	Pick string `json:"pick,omitempty"`
 }
 
 var roleRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -196,7 +201,9 @@ func batchInit(args []string) error {
 	isAuto := strings.HasPrefix(filepath.Base(td), "auto-")
 	merge := o["--merge"]
 	if merge == "" && isAuto {
-		merge = config.Get("auto.merge", "manual")
+		if merge = config.Get("auto.merge", "manual"); merge == auto.MergeMain {
+			merge = "auto" // main lets a bot merge into the default branch, never a worker
+		}
 	}
 	if merge == "" {
 		merge = config.Get("warden.merge", "")
@@ -286,6 +293,9 @@ func batchInit(args []string) error {
 		if r := header(text, "Role"); roleRe.MatchString(r) {
 			it.Role = r
 		}
+		if p, ok := auto.PickOf(slug, t.NN); isAuto && ok {
+			it.Pick = p.String()
+		}
 		items = append(items, it)
 	}
 	if len(items) == 0 {
@@ -303,6 +313,11 @@ func batchInit(args []string) error {
 			if !found {
 				return fmt.Errorf("--risky: no item %q in %s", id, td)
 			}
+		}
+	}
+	if isAuto {
+		if err := takeOver(td, items); err != nil {
+			return err
 		}
 	}
 	if err := clash(td, items); err != nil {
@@ -375,15 +390,55 @@ func clash(td string, items []batchItem) error {
 	return nil
 }
 
-// finished says an item's card is final (merged, dropped or reported).
-func finished(batch, id string) bool {
-	raw, err := os.ReadFile(filepath.Join(layout.WardenHome(), batch, id+".json"))
-	if err != nil {
-		return false
+// takeOver drops the stopped items of earlier auto batches that items build again (a retry, or an issue
+// approved again): the new item goes on in the same branch and worktree. Only a blocked or failed item
+// of the same issue is taken; anything else still clashes.
+func takeOver(td string, items []batchItem) error {
+	mine := map[string]bool{}
+	for _, it := range items {
+		if ref := taskRef(it.Intent); ref != "" {
+			mine[it.Branch+"\n"+ref] = true
+		}
 	}
+	entries, _ := os.ReadDir(layout.WardenHome())
+	for _, e := range entries {
+		raw, err := os.ReadFile(filepath.Join(layout.WardenHome(), e.Name(), "batch.json"))
+		var bt briefBatch
+		if err != nil || json.Unmarshal(raw, &bt) != nil || !strings.HasPrefix(filepath.Base(bt.TasksDir), "auto-") || realPath(bt.TasksDir) == realPath(td) {
+			continue
+		}
+		for _, it := range bt.Items {
+			if s := storedState(e.Name(), it.ID); s != "blocked" && s != "failed" || !mine[it.Branch+"\n"+taskRef(it.Intent)] {
+				continue
+			}
+			if _, err := cards.Set(e.Name(), it.ID, []string{"state=dropped", "note=" + `"built again by ` + filepath.Base(td) + `"`}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// taskRef is the Ref: header of a task file that an auto run wrote, "" for any other.
+func taskRef(file string) string {
+	if !filepath.IsAbs(file) {
+		return ""
+	}
+	b, _ := os.ReadFile(file)
+	return header(string(b), "Ref")
+}
+
+func storedState(batch, id string) string {
+	raw, _ := os.ReadFile(filepath.Join(layout.WardenHome(), batch, id+".json"))
 	var c struct{ State string }
 	_ = json.Unmarshal(raw, &c)
-	return c.State == "merged" || c.State == "dropped" || c.State == "reported"
+	return c.State
+}
+
+// finished says an item's card is final (merged, dropped or reported).
+func finished(batch, id string) bool {
+	s := storedState(batch, id)
+	return s == "merged" || s == "dropped" || s == "reported"
 }
 
 func writeBatch(dir string, bt map[string]any) error {

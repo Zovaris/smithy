@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Ev } from "./model";
 import {
   agentName,
+  alone,
   sessionModel,
   ago,
   argLine,
@@ -18,9 +18,11 @@ import {
   sessionOf,
   sessions,
   setNames,
+  taken,
   tree,
   groupSessions,
   projectGroups,
+  type Ev,
   type Sess,
   type Store,
 } from "./store";
@@ -40,6 +42,13 @@ const run = (...es: Ev[]): Store => es.reduce(fold, blank());
 const started = (id = "s-1", title = "Add retry") =>
   ev("session_started", { id, agent: "claude", model: "sonnet", dir: "/r", title, status: "done" }, id);
 
+it("reads every line of a change, also one that looks like a header", () => {
+  const [f, g] = parse(
+    "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1 +1 @@\n--- old note\n+++ i;\ndiff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1 @@\n+x\n",
+  );
+  expect([f.path, f.add, f.del, g.path, g.add]).toEqual(["q.sql", 1, 1, "n", 1]);
+});
+
 describe("fold", () => {
   it("records a child's parent and orders children under their parent", () => {
     const s = run(
@@ -49,6 +58,22 @@ describe("fold", () => {
     );
     expect(s.sessions["s-b"].parent).toBe("s-a");
     expect(tree(sessions(s)).map((x) => x.id)).toEqual(["s-z", "s-a", "s-b"]);
+  });
+  it("says while a chat is being summed up, then leaves a line with how it went", () => {
+    const busy = run(started(), ev("session_compaction", { state: "running" }));
+    expect(busy.compacting?.["s-1"]).toBe(true);
+    expect(busy.convo["s-1"]).toEqual([]);
+    const done = run(
+      started(),
+      ev("session_compaction", { state: "queued" }),
+      ev("session_compaction", { state: "done" }),
+    );
+    expect(done.compacting?.["s-1"]).toBe(false);
+    expect(done.convo["s-1"]).toMatchObject([
+      { kind: "note", text: "The start of this chat was summed up to free space." },
+    ]);
+    const bad = run(started(), ev("session_compaction", { state: "failed", detail: "no model" }));
+    expect(bad.convo["s-1"]).toMatchObject([{ kind: "note", text: "The chat could not be summed up: no model" }]);
   });
   it("marks the answer a failed status ends as failed, and only that one", () => {
     const s = run(
@@ -207,6 +232,70 @@ describe("fold", () => {
       { kind: "text", text: "Clean." },
     ]);
   });
+  it("keeps what it said between its steps when the final reply is only the end", () => {
+    const s = run(
+      started(),
+      ev("session_text", { text: "I read it first." }),
+      ev("session_tool", { name: "Read" }),
+      ev("session_text", { text: "It is\n\nfixed." }),
+      ev("session_message", { role: "agent", text: "It is fixed." }),
+    );
+    expect((s.convo["s-1"][0] as any).parts.map((p: any) => p.text ?? p.kind)).toEqual([
+      "I read it first.",
+      "tools",
+      "It is\n\nfixed.",
+    ]);
+  });
+  it("shows a call from its start, and puts its end in the same place", () => {
+    const tools = (s: Store) =>
+      (s.convo["s-1"][0] as any).parts.flatMap((p: any) => (p.kind === "tools" ? p.tools : [p.text]));
+    let s = run(
+      started(),
+      ev("session_tool_start", { id: "a", name: "Bash", args: { command: "sleep" } }),
+      ev("session_tool_start", { id: "b", name: "Read" }),
+    );
+    expect(tools(s).map((t: any) => [t.id, t.running])).toEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+    s = fold(s, ev("session_text", { text: "Meanwhile." }));
+    s = fold(s, ev("session_tool", { id: "a", name: "Bash", output: "ok" }));
+    expect(tools(s).map((t: any) => t.output ?? t.running ?? t)).toEqual(["ok", true, "Meanwhile."]);
+    expect(tools(fold(s, ev("session_tool", { id: "c", name: "Bash" })))).toHaveLength(4);
+  });
+  describe("a message sent while a turn runs", () => {
+    const you = (text: string) => ev("session_message", { role: "user", text });
+    const says = (text: string) => ev("session_text", { text });
+    const status = (status: string, detail = "") => ev("session_status", { status, detail });
+    const shape = (s: Store) =>
+      s.convo["s-1"].map((i: any) => (i.kind === "you" ? i.text + (i.wait ? ":" + i.wait : "") : i.parts[0]?.text));
+    const two = () =>
+      run(started(), status("done"), you("one"), status("working"), says("A"), you("two"), you("three"));
+    it("waits after the answer that goes on, then gets its own", () => {
+      let s = run(started(), status("done"), you("one"), status("working"), you("two"));
+      s = [says("A"), ev("session_tool", { name: "Read" })].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two:next"]);
+      expect(taken(s.convo["s-1"])).toBe(2);
+      s = [ev("session_message", { role: "agent", text: "A" }), ev("session_cache", {}), says("B")].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two", "B"]);
+      s = [ev("session_cache", {}), status("done"), you("three")].reduce(fold, s);
+      expect(shape(s)).toEqual(["one", "A", "two", "B", "three"]);
+    });
+    it("goes one by one", () => {
+      expect(shape(fold(two(), ev("session_cache", {})))).toEqual(["one", "A", "two", "three:next"]);
+    });
+    it("is lost when the session is stopped, and does not take the next answer", () => {
+      const was = two();
+      const s = [status("done", "stopped"), ev("session_cache", {}), you("four"), status("working"), says("D")].reduce(
+        fold,
+        was,
+      );
+      expect(shape(s)).toEqual(["one", "A", "two:lost", "three:lost", "four", "D"]);
+    });
+    it("had its answer in a log that does not say where a turn ends", () => {
+      expect(shape(fold(two(), status("done")))).toEqual(["one", "A", "two", "three"]);
+    });
+  });
   it("uses the final reply when nothing streamed", () => {
     const s = run(
       started(),
@@ -276,6 +365,7 @@ describe("fold", () => {
     const s = seed(seed(blank(), [{ id: "guard:ab", question: "Run x?" }]), [{ id: "guard:ab", question: "Run x?" }]);
     expect(s.decisions).toHaveLength(1);
     expect(s.decisions[0].options).toEqual(["yes", "no"]);
+    expect(s.decisions[0].free).toBe(true);
   });
 });
 
@@ -291,6 +381,28 @@ describe("helpers", () => {
     expect(sessionModel("claude", "")).toBe("");
     expect(sessionModel("claude", "opus")).toBe("opus");
   });
+  it("knows when a folder is one session's alone", () => {
+    const st = (...l: Partial<Sess>[]) =>
+      ({ ...blank(), sessions: Object.fromEntries(l.map((s) => [s.id, { dir: "/w", ...s }])) }) as Store;
+    const s = { id: "a", dir: "/w" } as Sess;
+    expect(alone(st(s), s)).toBe(true);
+    expect(alone(st(s, { id: "b" }), s)).toBe(false);
+    expect(alone(st(s, { id: "b", dir: "/x" }, { id: "c", parent: "a" }), s)).toBe(true);
+    expect(alone(st({ id: "a", cut_from: "b" }, { id: "b", cut_to: "a" }), { ...s, cut_from: "b" })).toBe(true);
+  });
+  it("gives a background run that only had a file name a title", () => {
+    const at = (id: string, title: string) =>
+      fold(blank(), {
+        seq: 1,
+        time: "t",
+        kind: "session_started",
+        session: id,
+        data: { id, title, dir: "/w", agent: "claude" },
+      }).sessions[id].title;
+    expect(at("h-1", "20261224-001145.prompt.md")).toBe("Background run");
+    expect(at("h-1", "Review pull request 9")).toBe("Review pull request 9");
+    expect(at("s-1", "README.md")).toBe("README.md");
+  });
   it("names agents by what the daemon serves, else the raw name", () => {
     setNames([]);
     expect(agentName("pi")).toBe("pi");
@@ -304,7 +416,7 @@ describe("helpers", () => {
     expect(agentName("pi")).toBe("Pi");
     expect(agentName("api:anthropic/claude-sonnet-5-5")).toBe("Anthropic API");
     expect(agentName("zed")).toBe("zed");
-    expect(agentName("")).toBe("agent");
+    expect(agentName("")).toBe("smithy");
   });
   it("names agents and decision kinds", () => {
     setNames([
@@ -390,7 +502,7 @@ describe("diff", () => {
   });
 });
 
-import { split } from "../components/ui";
+import { shortPR, split } from "../components/ui";
 describe("guard questions", () => {
   it("pull the command or host out as code", () => {
     expect(split("Run this command? git reset --hard origin/main")).toEqual({
@@ -402,6 +514,11 @@ describe("guard questions", () => {
       code: "evil.example",
     });
     expect(split("Merge #12?")).toEqual({ title: "Merge #12?", code: "" });
+  });
+  it("writes a pull request's address short", () => {
+    expect(shortPR("Merge https://github.com/o/app/pull/4 (b/v1)?")).toBe("Merge app #4 (b/v1)?");
+    expect(shortPR("See https://gitlab.com/g/sub/app/-/merge_requests/7")).toBe("See app #7");
+    expect(shortPR("Read https://example.com/pull")).toBe("Read https://example.com/pull");
   });
 });
 

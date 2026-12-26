@@ -1,20 +1,17 @@
-import { Dialog } from "@zovaris/sephiro/dialog";
-import "@zovaris/sephiro/css/dialog.css";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CommitRefs, CommitRow } from "../../lib/api.gen";
 import { ago, loadLog, loadRefs, refKind, refOptions, type Query } from "../../lib/commits";
 import { openTool, type LogAt } from "../../lib/jump";
 import { at as place, useRows } from "../../lib/virtual";
-import "../files/explorer.css";
-import "../pr/pr.css";
+import { Btn, Empty, Select } from "../../kit/kit";
+import { Layer } from "../review/layer";
 import "./log.css";
 
-// CommitLog is /commits: the session repo's history, read-only, the way the TUI's /commits shows
-// it: graph, short hash, refs, subject, author and age, a page at a time as the list scrolls. The
-// bar picks the ref and filters by path and message text. A commit opens in the PR viewer (its
-// message, files and diff); esc there comes back here. Keys: j/k move, enter open, / text.
+// The history of the session's project, read only: a page at a time as the list scrolls. A commit
+// opens in the view of the change, and closing that comes back here.
 
 // A commit's signature as git checks it: a mark for signed, bad and unknown; unsigned is blank.
+const clean = (p: string) => p.trim().replace(/^\.\//, "");
 const sigMark: Record<string, string> = { signed: "✓", bad: "✗", unknown: "?" };
 const sigTitle: Record<string, string> = {
   signed: "Signed",
@@ -66,7 +63,7 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
     loadRefs(id).then(setRefs, () => {});
   }, [id]);
 
-  const virt = useRows({ count: log.length, scroller, list, estimate: () => 32, overscan: 20 });
+  const virt = useRows({ count: log.length, scroller, list, estimate: () => 38, overscan: 20 });
   const last = virt.on ? (virt.items[virt.items.length - 1]?.index ?? 0) : log.length;
   useEffect(() => {
     if (more && !busy && last >= log.length - 30) page(log.length);
@@ -117,24 +114,24 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
     return (
       <button
         type="button"
-        class={"cm-row mono" + (i === sel ? " on" : "")}
+        class={"ct-row" + (i === sel ? " on" : "")}
         onClick={() => (i === sel ? open(i) : setSel(i))}
         onDblClick={() => open(i)}
         title={c.subject}
       >
-        <span class="cm-sha">{c.short}</span>
-        <span class={"cm-sig s-" + c.sig} title={sigTitle[c.sig] ?? ""}>
+        <span class="ct-sha">{c.short}</span>
+        <span class={"ct-sig s-" + c.sig} title={sigTitle[c.sig] ?? ""}>
           {sigMark[c.sig] ?? ""}
         </span>
-        <span class="cm-graph">{c.graph}</span>
-        <span class="cm-subj">
+        <span class="ct-graph">{c.graph}</span>
+        <span class="ct-subj">
           {c.refs.map((r) => (
-            <span class={"cm-ref r-" + refKind(r)}>{r}</span>
+            <span class={"ct-ref r-" + refKind(r)}>{r}</span>
           ))}
-          <span class="cm-text">{c.subject}</span>
+          <span class="ct-text">{c.subject}</span>
         </span>
-        <span class="cm-who">{c.author}</span>
-        <span class="cm-age">{ago(c.date, now)}</span>
+        <span class="ct-who">{c.author}</span>
+        <span class="ct-age">{ago(c.date, now)}</span>
       </button>
     );
   };
@@ -143,105 +140,96 @@ export default function CommitLog({ id, at, onClose }: { id: string; at?: LogAt;
       e.preventDefault();
       apply(n);
     } else if (e.key === "Escape") {
-      e.stopPropagation();
+      e.preventDefault();
       (e.target as HTMLInputElement).blur();
     }
   };
 
+  const ref = q.ref || refs?.head || "HEAD";
+  const opts = refOptions(refs);
+  const names = Object.fromEntries(opts.map((o) => [o.l, o.v]));
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={
-        <span>
-          Commits <span class="mono">{q.ref || refs?.head || "HEAD"}</span>
-        </span>
+    <Layer
+      id={id}
+      kind="commits"
+      close={onClose}
+      t={ref}
+      sub={
+        busy && !log.length ? "Reading" : `${log.length}${more ? "+" : ""} ${log.length === 1 ? "commit" : "commits"}`
       }
-      className="fx-dialog pr-dialog cm-dialog"
       keys={[
-        { key: "j k", label: "move" },
-        { key: "enter", label: "open" },
-        { key: "/", label: "text" },
-        { key: "esc", label: "close" },
+        ["j k", "move"],
+        ["enter", "open"],
+        ["/", "search"],
+        ["esc", "close"],
       ]}
     >
-      <div class="pr-bar">
-        <span class="pr-status">
-          {err && <span class="m-D">Can't read the history: {err}</span>}
-          {notice && <span class="fx-notice">{notice}</span>}
-          {!err && !notice && (
-            <span class="t3">
-              {busy && !log.length
-                ? "Reading…"
-                : log.length + (more ? "+" : "") + " commit" + (log.length === 1 ? "" : "s")}
-            </span>
-          )}
-        </span>
-        <span class="fx-acts">
-          <select
-            class="cm-pick mono"
-            aria-label="Branch or tag"
-            value={q.ref}
-            onChange={(e) => apply({ ref: (e.target as HTMLSelectElement).value })}
+      <div class="ly-bar">
+        {opts.length > 0 && (
+          <Select
+            v={opts.find((o) => o.v === q.ref)?.l ?? q.ref}
+            of={opts.map((o) => o.l)}
+            label="Branch or tag"
+            set={(l) => apply({ ref: names[l] ?? l })}
+          />
+        )}
+        <input
+          ref={find}
+          class="ly-find"
+          placeholder="Words in the message"
+          aria-label="Words in the message"
+          value={text}
+          onInput={(e) => setText((e.target as HTMLInputElement).value)}
+          onBlur={() => text.trim() !== q.text && apply({ text: text.trim() })}
+          onKeyDown={(e) => filter(e, { text: text.trim() })}
+        />
+        <input
+          class="ly-find"
+          placeholder="A file or folder"
+          aria-label="A file or folder"
+          value={path}
+          onInput={(e) => setPath((e.target as HTMLInputElement).value)}
+          onBlur={() => clean(path) !== q.path && apply({ path: clean(path) })}
+          onKeyDown={(e) => filter(e, { path: clean(path) })}
+        />
+        {(q.ref || q.path || q.text) && (
+          <Btn
+            s
+            k="g"
+            i="x"
+            on={() => {
+              setPath("");
+              setText("");
+              apply({ ref: "", path: "", text: "" });
+            }}
           >
-            {refOptions(refs).map((o) => (
-              <option value={o.v}>{o.l}</option>
-            ))}
-            {q.ref && !refOptions(refs).some((o) => o.v === q.ref) && <option value={q.ref}>{q.ref}</option>}
-          </select>
-          <input
-            class="pr-find mono"
-            placeholder="Path"
-            aria-label="Filter by path"
-            value={path}
-            onInput={(e) => setPath((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => filter(e, { path: path.trim().replace(/^\.\//, "") })}
-          />
-          <input
-            ref={find}
-            class="pr-find mono"
-            placeholder="Message text"
-            aria-label="Filter by message"
-            value={text}
-            onInput={(e) => setText((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => filter(e, { text: text.trim() })}
-          />
-          {(q.ref || q.path || q.text) && (
-            <button
-              type="button"
-              class="fx-btn"
-              onClick={() => {
-                setPath("");
-                setText("");
-                apply({ ref: "", path: "", text: "" });
-              }}
-            >
-              Clear
-            </button>
+            Clear
+          </Btn>
+        )}
+        {err && <span class="ly-no">Could not read the history: {err}</span>}
+        {notice && <span class="t3">{notice}</span>}
+      </div>
+      <section class="ly-pane" aria-label="Commits">
+        <div class="ly-scroll" ref={scroller} tabIndex={0}>
+          {!busy && !err && !notice && !log.length && (
+            <Empty i="commit" t="No commits match" d="Try other words, or clear the search." />
           )}
-        </span>
-      </div>
-      <div class="fx cm-log">
-        <section class="fx-pane" aria-label="Commits">
-          <div class="fx-scroll" ref={scroller} tabIndex={0}>
-            {!busy && !err && !notice && !log.length && <p class="t3 fx-pad">No commits match.</p>}
-            <div ref={list} style={virt.on ? { height: virt.size + "px", position: "relative" } : undefined}>
-              {virt.on
-                ? virt.items.map((it) => (
-                    <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={place(it, 0)}>
-                      {row(it.index)}
-                    </div>
-                  ))
-                : log.map((_, i) => (
-                    <div key={i} data-index={i}>
-                      {row(i)}
-                    </div>
-                  ))}
-            </div>
-            {busy && log.length > 0 && <p class="t3 fx-pad">Reading…</p>}
+          <div ref={list} style={virt.on ? { height: virt.size + "px", position: "relative" } : undefined}>
+            {virt.on
+              ? virt.items.map((it) => (
+                  <div key={it.key} data-index={it.index} ref={virt.v.measureElement} style={place(it, 0)}>
+                    {row(it.index)}
+                  </div>
+                ))
+              : log.map((_, i) => (
+                  <div key={i} data-index={i}>
+                    {row(i)}
+                  </div>
+                ))}
           </div>
-        </section>
-      </div>
-    </Dialog>
+          {busy && log.length > 0 && <p class="ly-pad">Reading</p>}
+        </div>
+      </section>
+    </Layer>
   );
 }

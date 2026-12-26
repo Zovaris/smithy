@@ -35,7 +35,8 @@ history SQLite; no TOML.
   model and logs it; it never inherits silently.
 - **Migration**: on first load, `models.<harness>.<tier>` and `roles.*` become an equivalent roster
   once (conflicts keep the tier from `models.*` and the roles from `roles.*`). The old keys keep
-  working until the roster exists, then are reported as deprecated.
+  working until the roster exists, then are reported as deprecated. Removed in 0.33 with the keys
+  `models.*`, `roles.cheap`, `roles.strong` and `roles.decisions` (TK-247): update through 0.32 or set models again.
 
 **Spawn lifecycle.** `smithy spawn --role <r> | --model <id> <prompt-file>` prints a task id;
 `smithy await`, `get`, `cancel` and `answer` complete the set. The CLI is the contract; MCP tools are
@@ -73,7 +74,7 @@ user, channels). Only its schema is designed, in [bot channels](../design/bot-ch
 - Good: a Claude orchestrator can send builders to DeepSeek and reviews to Codex; one concept (role)
   replaces two meanings; every agent that its role allows can delegate and the tree persists.
 - Good: tier behaviour is unchanged, so the tested routing floors and escalation keep their meaning.
-- Bad: a migration to get right and two ways to pick a model until the old keys are gone.
+- Bad: a migration to get right and two ways to pick a model until the old keys are gone (they are, since 0.33).
 - Bad: a user must tag models once; onboarding proposes a roster to keep that short.
 - Neutral: `docs/roster.md` and `docs/settings.md` describe the new keys; 0019's custom provider
   section still applies.

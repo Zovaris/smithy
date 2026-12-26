@@ -4,6 +4,8 @@ import { lazy, memo, Suspense } from "preact/compat";
 import { useContext, useRef } from "preact/hooks";
 import { safeHref } from "../lib/href";
 import { mentions } from "../lib/jump";
+import { I } from "../kit/ui";
+import { Snip } from "./snip";
 import "./md.css";
 
 // A runnable block (```bash run) loads its Run / Edit / Dismiss card on first use (ADR 0011).
@@ -83,9 +85,14 @@ export type Block = {
   t: "p" | "ul" | "ol" | "pre" | "h" | "quote" | "hr" | "table";
   lines: string[];
   run?: boolean;
+  lang?: string;
   level?: number;
   rows?: string[][];
   align?: Align[];
+  // A numbered list that goes on after something else starts at its own number.
+  start?: number;
+  // What stands under an item, by the item's place: a list inside it, a paragraph, a block of code.
+  under?: Record<number, string[]>;
 };
 
 const HEAD = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -112,13 +119,33 @@ type Scan = { out: Block[]; cutLine: number; cutBlocks: number };
 function scan(ls: string[]): Scan {
   const out: Block[] = [];
   let cutLine = -1,
-    cutBlocks = 0;
+    cutBlocks = 0,
+    pad = 0,
+    deep = 0;
   for (let i = 0; i < ls.length; i++) {
     const l = ls[i];
+    const top = out[out.length - 1];
+    const room = l.length - l.trimStart().length;
+    if ((top?.t === "ul" || top?.t === "ol") && l.trim() && room >= pad + 2) {
+      const all = (top.under ??= {});
+      const k = top.lines.length - 1;
+      if (!all[k]) deep = room;
+      const into = (all[k] ??= []);
+      const push = (x: string) => into.push(x.slice(Math.min(deep, x.length - x.trimStart().length)));
+      if (into.length && !ls[i - 1].trim()) into.push("");
+      push(l);
+      if (l.trimStart().startsWith("```"))
+        while (++i < ls.length) {
+          push(ls[i]);
+          if (ls[i].trimStart().startsWith("```")) break;
+        }
+      continue;
+    }
     if (l.startsWith("```")) {
       const body: string[] = [];
       for (i++; i < ls.length && !ls[i].startsWith("```"); i++) body.push(ls[i]);
-      out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined });
+      const lang = l.slice(3).trim().split(/\s/)[0] || undefined;
+      out.push({ t: "pre", lines: body, run: l.endsWith(" run") || undefined, lang });
       continue;
     }
     if (!l.trim()) {
@@ -162,12 +189,15 @@ function scan(ls: string[]): Scan {
       continue;
     }
     const ul = /^\s*[-*+] (.*)$/.exec(l),
-      ol = /^\s*\d+[.)] (.*)$/.exec(l);
+      ol = /^\s*(\d+)[.)] (.*)$/.exec(l);
     const t = ul ? "ul" : ol ? "ol" : "p";
-    const text = ul ? ul[1] : ol ? ol[1] : l;
+    const text = ul ? ul[1] : ol ? ol[2] : l;
     const prev = out[out.length - 1];
     if (prev && prev.t === t && (t !== "p" || ls[i - 1]?.trim())) prev.lines.push(text);
-    else out.push({ t, lines: [text] });
+    else {
+      pad = room;
+      out.push(ol && +ol[1] !== 1 ? { t, lines: [text], start: +ol[1] } : { t, lines: [text] });
+    }
   }
   return { out, cutLine, cutBlocks };
 }
@@ -198,16 +228,26 @@ export function advance(prev: Stream | undefined, text: string): Stream {
 }
 
 // item is a list item; a [ ] or [x] start shows as an unchecked or checked mark.
-function item(l: string) {
+function item(l: string, under?: string[], sid?: string) {
   const c = /^\[([ xX])\] (.*)$/.exec(l);
-  if (!c) return <li>{inline(l)}</li>;
+  const more = under && blocks(under.join("\n")).map((b) => block(b, sid));
+  if (!c)
+    return (
+      <li>
+        {inline(l)}
+        {more}
+      </li>
+    );
   const done = c[1] !== " ";
   return (
     <li class="md-task">
-      <span class="md-check" role="img" aria-label={done ? "done" : "not done"}>
-        {done ? "☑" : "☐"}
+      <span class={done ? "md-check on" : "md-check"} role="img" aria-label={done ? "done" : "not done"}>
+        {done && <I n="check" z={12} />}
       </span>
-      {inline(c[2])}
+      <div>
+        {inline(c[2])}
+        {more}
+      </div>
     </li>
   );
 }
@@ -220,7 +260,7 @@ export function block(b: Block, sid?: string): ComponentChildren {
           <RunBlock sid={sid} code={b.lines.join("\n")} />
         </Suspense>
       ) : (
-        <pre>{b.lines.join("\n")}</pre>
+        <Snip code={b.lines.join("\n")} lang={b.lang} />
       );
     case "h": {
       const H = `h${Math.min((b.level ?? 1) + 2, 6)}` as "h3";
@@ -259,9 +299,9 @@ export function block(b: Block, sid?: string): ComponentChildren {
     case "p":
       return <p>{b.lines.flatMap((l, i) => (i ? [<br />, ...inline(l)] : inline(l)))}</p>;
     case "ul":
-      return <ul>{b.lines.map(item)}</ul>;
+      return <ul>{b.lines.map((l, i) => item(l, b.under?.[i], sid))}</ul>;
     case "ol":
-      return <ol>{b.lines.map(item)}</ol>;
+      return <ol start={b.start}>{b.lines.map((l, i) => item(l, b.under?.[i], sid))}</ol>;
   }
 }
 

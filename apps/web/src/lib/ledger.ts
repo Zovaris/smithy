@@ -1,6 +1,5 @@
 // The numbers behind the flat "ledger" pages: dot meters read from the daemon's "x / y" and
-// "n% of …" cells, the mark a Stats count wears, sessions launched per slot from the event log,
-// and a project's sessions by state and by day.
+// "n% of …" cells, the mark a Stats count wears, and a project's sessions by state and by day.
 import type { StatsRow } from "./api.gen";
 import type { Sess } from "./store";
 
@@ -14,7 +13,7 @@ export function filled(v: number, n: number): number {
 const num = (s: string) => Number(s.replace(/[$,\s]/g, ""));
 
 // share reads a cell that is a part of a whole: "54 / 80" and "$60.65 / $120.00" (the text
-// becomes "54 of 80"), or "80% of the last 20 runs" (the text stays). Anything else is null.
+// becomes "54 of 80"), or "80% of 20 runs" (the text stays). Anything else is null.
 export function share(cell: string): { v: number; text: string } | null {
   const s = cell.trim();
   let m = /^(\$?[\d,.]+)\s*\/\s*(\$?[\d,.]+)$/.exec(s);
@@ -40,27 +39,6 @@ export const markOf = (label: string) => MARKS.find(([r]) => r.test(label.trim()
 
 // sentence gives a label its first capital: the daemon's rows are lower case, the page's are not.
 export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-// stamp reads the event log's local "2026-12-07 11:07:48" (or an ISO time) as epoch ms.
-export function stamp(s: string): number {
-  const t = Date.parse(s.includes("T") ? s : s.replace(" ", "T"));
-  return Number.isFinite(t) ? t : NaN;
-}
-
-// launches counts the Activity view's "launched" events per slot of `minutes`, the last `slots`
-// slots up to now, oldest first. It reads each row's time from its detail.
-export function launches(rows: StatsRow[], now: number, slots = 96, minutes = 15): number[] {
-  const out = Array.from({ length: slots }, () => 0);
-  const span = minutes * 60000,
-    start = now - slots * span;
-  for (const r of rows) {
-    if (r.head || r.cells[1] !== "launched") continue;
-    const at = stamp(String((r.detail ?? []).find((d) => d[0] === "time")?.[1] ?? ""));
-    if (!(at > start && at <= now)) continue;
-    out[Math.min(slots - 1, Math.floor((at - start) / span))]++;
-  }
-  return out;
-}
 
 // inDir is whether a session runs in dir or a folder under it.
 const inDir = (s: Sess, dir: string) => s.dir === dir || s.dir.startsWith(dir.replace(/\/$/, "") + "/");

@@ -66,6 +66,7 @@ type Env struct {
 // daemon's defaults), in Dir, with Prompt.
 type SessionCall struct {
 	Dir, Agent, Model, Effort, Prompt string
+	Schedule                          string // the schedule that started the run, "" for none
 }
 
 // Invocation is how a run was started: its trigger and inputs.

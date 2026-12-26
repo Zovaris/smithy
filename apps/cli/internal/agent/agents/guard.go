@@ -15,7 +15,7 @@ import (
 // also lose OPENCODE_CONFIG and OPENCODE_CONFIG_CONTENT from the parent env (Env), which could
 // otherwise feed rules into the merge.
 func OpenCodePermission(o Options, home string) string {
-	if o.Profile != "auto" && !o.ReadOnly {
+	if o.Profile != "auto" && !o.ReadOnly || o.bypass() {
 		return ""
 	}
 	var paths []string
@@ -95,7 +95,8 @@ func opencodeEnv(s Spec, o Options) []string {
 	}
 	home := layout.UserHome()
 	if p := OpenCodePermission(o, home); p != "" {
-		return []string{"OPENCODE_PERMISSION=" + p}
+		// OpenCode 1 reads the first, OpenCode 2 only the second
+		return []string{"OPENCODE_PERMISSION=" + p, `OPENCODE_CONFIG_CONTENT={"permission":` + p + "}"}
 	}
 	return nil
 }

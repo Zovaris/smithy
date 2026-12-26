@@ -1,52 +1,38 @@
-import { useEffect, useState } from "preact/hooks";
-import { Composer } from "./composer";
+// The home: the face you write to, the composer, then what waits on you and what is recent. On a first
+// day, the steps to start (docs/design/web.md, Pages).
+import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { Button } from "@zovaris/sephiro/button";
-import { Menu } from "@zovaris/sephiro/menu";
-import { Notice } from "@zovaris/sephiro/notice";
-import { Popover } from "@zovaris/sephiro/popover";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/menu.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/popover.css";
-import { startSession, useLive } from "../../lib/live";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { DecisionRow } from "../../kit/decision";
+import { play } from "../../kit/face";
+import { Btn, Face, Harness, I, type Icon, Pop, Row, Who } from "../../kit/kit";
+import { arrive, still } from "../../kit/move";
+import { botChat, useBots, useBotsNow } from "../../lib/bots";
+import { APP } from "../../lib/channels";
+import { HOME_ROWS, lastSaid, recentSessions } from "../../lib/home";
+import { useTo } from "../../lib/homebg";
+import { arrived, loadSetup, sendMessage, startSession, useLive } from "../../lib/live";
 import { effortOptions } from "../../lib/parity";
-import { addProject, loadProjects, startDir, type ProjectList } from "../../lib/projects";
-import { go, transition } from "../../lib/router";
 import { pref, setPref } from "../../lib/prefs";
+import { go } from "../../lib/router";
 import { choice, isDefault, type Ready, type Setup } from "../../lib/setup";
-import { G } from "../../components/glyphs";
-import { split, St } from "../../components/ui";
-import { HOME_ROWS, needsYou, recentSessions } from "../../lib/home";
-import { agentName, type Sess } from "../../lib/store";
+import { ageShort } from "../../lib/sesslist";
+import { ago, agentName, open, place, type Sess, STATUS_WORD } from "../../lib/store";
+import { look } from "../../shell/list";
+import { Composer } from "./composer";
+import { firstTime, opening } from "./opening";
+import { useProject } from "./projectpick";
 import "./newsession.css";
-import { isDesktop } from "../../lib/homeart";
 
-// The Home background, on idle after first paint: the desktop app's painting (homebg, which draws
-// the generated field itself when ui.home_art is off) or, in a browser, the generated field alone
-// (homefield), so a browser never fetches the painting code.
-function useHomeBg() {
-  const [C, setC] = useState<typeof import("./homebg").HomeBg | null>(null);
-  useEffect(() => {
-    const go = () =>
-      void (
-        isDesktop(window) ? import("./homebg").then((m) => m.HomeBg) : import("./homefield").then((m) => m.HomeField)
-      ).then((c) => setC(() => c));
-    if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 1200 });
-    else setTimeout(go, 200);
-  }, []);
-  return C;
-}
+const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
 const STARTERS: Record<string, string> = {
-  smelt: "Fix the failing CI on this branch",
-  scout: "Explain how this repo is laid out",
-  tend: "Get my open PRs green",
-  ledger: "Record the last decision as an ADR",
+  smelt: "Fix the failing checks on this branch",
+  scout: "Explain how this project is laid out",
+  tend: "Get my open pull requests green",
+  ledger: "Record the last decision",
   warden: "Run the tasks in tasks/ in parallel",
 };
-const FolderPicker = lazy(() => import("../../components/folderpicker"));
-const ModelMenu = lazy(() => import("./modelmenu").then((m) => ({ default: m.ModelMenu })));
 
 const modelOf = (r: Ready, s: Setup) =>
   !s.chosen || !isDefault(r, s.default)
@@ -55,303 +41,488 @@ const modelOf = (r: Ready, s: Setup) =>
       ? s.default.agent.split("/").slice(1).join("/")
       : (s.default.model ?? "");
 
-// NewSession starts from intent: one question, the composer as the hero with a row of quiet pickers
-// (project, agent, model, effort) under it, then what needs you, the recent sessions and a few
-// skill starters as rows of the same panel.
-const Splash = lazy(() => import("../../components/splash"));
+const Welcome = lazy(() => import("../you/welcome"));
 
-export function NewSession({
+/** NewSession is the home, after the first questions when nobody asked them yet. The very first time on a
+ * device it waits for that answer (a moment at most), so that the home does not show and go. */
+export function NewSession(p: Omit<Parameters<typeof Home>[0], "hello">) {
+  const [met] = useState(() => pref("met", "") === "1");
+  const [done, setDone] = useState(false);
+  const [hello, setHello] = useState("");
+  const [late, setLate] = useState(false);
+  const { setup } = p;
+  const asks = !!setup?.welcome && !done;
+  useEffect(() => {
+    if (setup) setPref("met", setup.welcome ? "" : "1");
+  }, [setup]);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  if (asks)
+    return (
+      <Suspense fallback={null}>
+        <Welcome done={(name) => (setHello(name), setDone(true), void loadSetup())} />
+      </Suspense>
+    );
+  return setup || met || late ? <Home {...p} hello={hello} /> : null;
+}
+
+function Home({
   setup,
-  recent: recentList,
+  recent: all,
   host,
   shimmer,
   onAction,
+  hello,
 }: {
   setup: Setup | null;
   recent: Sess[];
   host: string;
   shimmer?: number;
   onAction: (a: string) => void;
+  hello: string; // the name of somebody who just said it: greeted this once
 }) {
-  const [projects, setProjects] = useState<ProjectList | null>(null);
-  const [perr, setPerr] = useState("");
-  const [dir, setDir] = useState("");
-  const [browse, setBrowse] = useState(false);
+  const live = useLive();
+  const project = useProject(host);
+  const { dir } = project;
+  const { list, error } = useBots();
+  const known = !!list || !!error;
+  const bots = useBotsNow().filter((b) => b.state !== "off");
+  const want = useTo();
+  const bot =
+    want === "code" ? undefined : (bots.find((b) => b.name === want) ?? bots.find((b) => b.name === "smithy"));
+  const to = known ? (bot?.name ?? "code") : want;
+  const chat = botChat(bot);
+  // A bot that is gone is not who you write to any more: the background follows the same choice.
+  useEffect(() => void (list && to !== want && setPref("to", to)), [list, to, want]);
+
   const [pick, setPick] = useState("");
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState("");
-  const [mopen, setMopen] = useState(false);
+  const [pop, setPop] = useState("");
   const [draft, setDraft] = useState<string | undefined>();
   const ready = setup?.agents.filter((a) => a.ready) ?? [];
   const missing = (setup?.agents.length ?? 0) - ready.length;
   const cur = setup?.agents.find((a) => a.name === pick);
-  const effs = cur ? effortOptions(cur.name) : [];
-
-  // The project in use is the page's current project: the sidebar shows the same one.
-  const pickDir = (d: string) => (setDir(d), d && setPref("dir", d));
-  useEffect(() => {
-    loadProjects()
-      .then((l) => {
-        setProjects(l);
-        pickDir(startDir(l, pref("dir", "")));
-      })
-      .catch((e) => setPerr(String(e.message ?? e)));
-  }, []);
+  const efforts = cur ? effortOptions(cur.name) : [];
+  const choose = (r: Ready) => {
+    if (!setup) return;
+    setPick(r.name);
+    setModel(modelOf(r, setup));
+    setEffort("");
+  };
   useEffect(() => {
     if (!setup || pick) return;
     const d = setup.agents.find((a) => a.ready && setup.chosen && isDefault(a, setup.default)) ?? ready[0];
     if (d) choose(d);
   }, [setup]);
 
-  function choose(r: Ready) {
-    if (!r.ready || !setup) return;
-    setPick(r.name);
-    setModel(modelOf(r, setup));
-    setEffort("");
-  }
-
-  const add = async (d: string, def: boolean) => {
-    const l = await addProject(d, def);
-    setProjects(l);
-    pickDir(l.projects.find((p) => p.dir === d)?.dir ?? l.projects[l.projects.length - 1]?.dir ?? d);
-    return "";
-  };
-  const makeDefault = async (d: string) => setProjects(await addProject(d, true));
+  const root = useRef<HTMLDivElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const first = useRef<boolean | undefined>(undefined);
+  const write = () => slot.current?.querySelector("textarea")?.focus();
+  useLayoutEffect(() => {
+    // What travels to a chat is the composer; it may mark itself.
+    const s = slot.current!;
+    if (!s.querySelector("[data-fly]")) s.dataset.fly = "comp";
+    if (first.current === undefined) first.current = firstTime();
+    if (!first.current) arrive(root.current);
+  }, []);
+  useLayoutEffect(() => {
+    if (!known || !first.current) return;
+    first.current = false;
+    opening(root.current!);
+  }, [known]);
 
   const send = async (text: string) => {
-    if (!dir) return "Add a project first.";
-    if (!cur) return "Pick an agent first.";
-    const c = choice(cur, model);
-    if (!c) return "An API agent needs a model.";
-    const s = await startSession({ ...c, effort, dir, message: text });
-    // The composer travels to its place at the foot of the session while the painting leaves upward
-    // (newsession.css); the transition waits for the session's own composer to be on the page.
-    const root = document.documentElement;
-    root.dataset.vt = "send";
-    const vt = transition(
-      () => go({ name: "session", id: s.id }),
-      undefined,
-      () => document.querySelector(".pane .composer"),
-    );
-    // The side panel waits for the composer to land, then slides in (app.css).
-    void (vt?.finished ?? Promise.resolve()).finally(() => delete root.dataset.vt);
+    let id = chat?.id ?? "";
+    if (chat) await sendMessage(id, text);
+    else {
+      if (!dir) return "Add a project first.";
+      if (!bot && !cur) return "Set up an agent first.";
+      const c = cur && choice(cur, model);
+      if (!bot && !c) return "Pick a model first: an agent by key needs one.";
+      id = (await startSession(bot ? { bot: bot.name, dir, message: text } : { ...c!, effort, dir, message: text })).id;
+    }
+    // The composer travels to the chat, so the chat has to be there when it leaves.
+    await Promise.all([arrived(id), import("./talk").catch(() => {})]);
+    go({ name: "session", id });
     return "";
   };
 
-  // The welcome mark shows only once the replay says there are no sessions, never before data lands,
-  // and never in the desktop app, where the painting is the welcome.
-  const live = useLive();
-  const synced = !!live.synced;
-  const Bg = useHomeBg();
-  const skills = setup?.skills ?? [];
-  const starters = skills.filter((k) => STARTERS[k]);
-  const ag = cur ? agentName(cur.name) : "an agent";
-  const pl = projects?.projects ?? [];
-  const proj = pl.find((p) => p.dir === dir)?.name ?? "";
-  const noProject = !!projects && !pl.length;
-  // One panel in the middle of the view, the only thing on the background drawn behind it: the
-  // composer asks the question itself and lies flat in the panel with its quiet pickers (project
-  // first) in its own row; under it, what waits on you, the sessions last touched and the skill
-  // starters, a few rows each.
-  const picks = (
+  const flip = (p: string) => () => setPop(pop === p ? "" : p);
+  const shut = () => setPop("");
+  const talkTo = (x: string) => (setPref("to", x), shut(), write());
+  const chips = (
     <>
-      {noProject ? (
-        <Button variant="primary" size="sm" onClick={() => setBrowse(true)}>
-          <G n="folder" />
-          Add project
-        </Button>
-      ) : (
-        <Menu
-          label="Project"
-          asChild
-          trigger={
-            <Button
-              variant="quiet"
-              size="sm"
-              className="ns-pick"
-              title="Project: where the session works"
-              disabled={!projects}
-            >
-              <G n="folder" />
-              {proj || "Pick a project"}
-              <G n="down" />
-            </Button>
-          }
-          items={[
-            ...pl.map((p) => ({
-              value: p.dir,
-              label: p.name + (projects?.default === p.dir ? " · default" : ""),
-              icon: p.dir === dir ? <G n="check" /> : undefined,
-            })),
-            { separator: true },
-            ...(dir && projects?.default !== dir
-              ? [{ value: "*default", label: "Make " + proj + " the default" }]
-              : []),
-            { value: "*add", label: "Add project…" },
-          ]}
-          onSelect={(v) => (v === "*add" ? setBrowse(true) : v === "*default" ? makeDefault(dir) : pickDir(v))}
-        />
-      )}
-      <Menu
-        label="Agent"
-        asChild
-        trigger={
-          <Button variant="quiet" size="sm" className="ns-pick" disabled={!ready.length}>
-            {cur ? agentName(cur.name) : setup ? "No agent set up" : "Agent"}
-            <G n="down" />
-          </Button>
-        }
-        items={[
-          ...ready.map((r) => ({
-            value: r.name,
-            label: agentName(r.name) + (r.kind === "api" ? " · API" : ""),
-            icon: r.name === pick ? <G n="check" /> : undefined,
-          })),
-          ...(missing > 0 ? [{ separator: true }, { value: "*agents", label: missing + " not set up…" }] : []),
-        ]}
-        onSelect={(v) => {
-          if (v === "*agents") return go({ name: "setup" });
-          const r = ready.find((x) => x.name === v);
-          if (r) choose(r);
-        }}
-      />
-      {cur && (
-        <Popover
-          ariaLabel="Model and effort"
-          className="ns-model"
-          asChild
-          open={mopen}
-          onOpenChange={setMopen}
-          trigger={
-            <Button variant="quiet" size="sm" className="ns-pick">
-              {model || "Default model"}
-              {effs.length ? <span class="dim">{effort || "default"}</span> : null}
-              <G n="down" />
-            </Button>
-          }
+      <span class="an">
+        <button
+          type="button"
+          class="ch"
+          aria-label={`Who to write to: ${to === "code" ? "Coding session" : to}`}
+          aria-expanded={pop === "to"}
+          onClick={flip("to")}
         >
-          <Suspense fallback={null}>
-            <ModelMenu
-              agent={cur.name}
-              kind={cur.kind}
-              model={model}
-              efforts={effs}
-              effort={effort}
-              onModel={(m) => (setModel(m), setMopen(false))}
-              onEffort={setEffort}
+          {to === "code" ? <Harness a={pick} z={20} /> : <Face n={to} z={20} />}
+          <span class="cut">{to === "code" ? "Coding session" : to}</span>
+          <I n="chev" z={13} />
+        </button>
+        <Pop open={pop === "to"} close={shut} at="start" w={320} cls="up">
+          <Row
+            lead={<Harness a={pick} z={30} />}
+            t="Coding session"
+            d={cur ? "With " + agentName(cur.name) : "No agent is ready yet"}
+            on={() => talkTo("code")}
+            cls={to === "code" ? "cur" : ""}
+          />
+          {ready.length > 1 && (
+            <div class="ags" role="group" aria-label="Agent">
+              {ready.map((r) => {
+                const name = agentName(r.name) + (r.kind === "api" ? ", by key" : "");
+                return (
+                  <button
+                    type="button"
+                    title={name}
+                    aria-label={name}
+                    aria-pressed={r.name === pick}
+                    onClick={() => (choose(r), setPref("to", "code"))}
+                  >
+                    <Harness a={r.name} z={30} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {bots.length > 0 && <h3>Bots</h3>}
+          {bots.map((b) => (
+            <Row
+              key={b.name}
+              lead={<Face n={b.name} z={30} mood={b.state === "working" ? "busy" : ""} />}
+              t={b.name}
+              d={b.about}
+              on={() => talkTo(b.name)}
+              cls={to === b.name ? "cur" : ""}
             />
-          </Suspense>
-        </Popover>
+          ))}
+          <div class="foot">
+            <a class="btn sm" href="#/newbot">
+              <I n="plus" z={15} />
+              New bot
+            </a>
+            {missing > 0 && (
+              <a class="btn sm g" href="#/agents">
+                Set up {missing} more {missing === 1 ? "agent" : "agents"}
+              </a>
+            )}
+          </div>
+        </Pop>
+      </span>
+      {chat ? (
+        <button type="button" class="ch pj" disabled title={"This conversation works in " + chat.dir}>
+          <I n="folder" z={15} />
+          <span class="cut">{place(chat)}</span>
+        </button>
+      ) : (
+        project.pick
+      )}
+      {!bot && cur && (
+        <span class="an">
+          <button
+            type="button"
+            class="ch"
+            aria-label={`Model and effort: ${[model || "Default model", effort].filter(Boolean).join(", ")}`}
+            aria-expanded={pop === "model"}
+            onClick={flip("model")}
+          >
+            <span class="cut">{model || "Default model"}</span>
+            {effort && <span class="t3">{effort}</span>}
+            <I n="chev" z={13} />
+          </button>
+          <Pop open={pop === "model"} close={shut} at="start" w={330} cls="up">
+            <Suspense fallback={null}>
+              <ModelMenu
+                agent={cur.name}
+                kind={cur.kind}
+                model={model}
+                efforts={efforts}
+                effort={effort}
+                onModel={(m) => (setModel(m), shut(), write())}
+                onEffort={setEffort}
+              />
+            </Suspense>
+          </Pop>
+        </span>
       )}
     </>
   );
-  const needs = needsYou(live.store.decisions, live.store.sessions);
-  const waiting = live.store.decisions.filter((d) => d.answer == null).length;
-  const recent = recentSessions(recentList);
+
+  const asks = open(live.store).sort((a, b) => b.asked.localeCompare(a.asked));
+  const recent = recentSessions(all);
+  const skills = setup?.skills ?? [];
+  const name = to === "code" ? (cur ? agentName(cur.name) : "the agent") : to;
   return (
     <>
-      <div class="scroll ns-home">
-        <section class="hello ns" aria-label="New session">
-          {synced && !recentList.length && !isDesktop(window) && (
-            <Suspense fallback={null}>
-              <Splash />
-            </Suspense>
+      <div class="scroll" data-scroll="h" ref={root}>
+        <div class="col home">
+          <Hero to={to} agent={pick} known={known} open={pop === "to"} choose={setPop} />
+          <h1 data-in="1">
+            {hello ? `Nice to meet you, ${hello}` : to === "code" ? "What are we building?" : `What should ${to} do?`}
+          </h1>
+          {hello && (
+            <p class="met-you">
+              It applies from your next message. Change it in <a href="#/setup/you">Settings, under You</a>.
+            </p>
           )}
-          <h2 class="sr">What should {ag} work on?</h2>
-
-          {perr && <Notice variant="danger">{perr}</Notice>}
-
-          <div class="ns-panel">
-            <div class="ns-compose">
-              <Composer
-                placeholder={
-                  noProject
-                    ? `Add a project, then ask ${ag} to…`
-                    : proj
-                      ? `Ask ${ag} to work on ${proj}…`
-                      : `What should ${ag} work on?`
-                }
-                skills={skills}
-                paths={setup?.paths}
-                descs={setup?.descs}
-                agent={cur?.name ?? ""}
-                shimmer={shimmer}
-                draft={draft}
-                canSend={!!cur && !!dir}
-                pills={picks}
-                onSend={send}
-                onAction={onAction}
-              />
-            </div>
-            {!!needs.length && (
-              <section class="ns-sect" aria-labelledby="ns-needs">
-                <h3 class="ns-h">
-                  <span id="ns-needs">Needs you</span>
-                  <span class="n">{waiting}</span>
-                  <span class="sp" />
-                  <a href="#/decisions">All decisions</a>
-                </h3>
-                {needs.map((d) => {
-                  const q = split(d.question);
-                  return (
-                    <a class="ns-r" href={d.href} key={d.id}>
-                      <St s="needs_you" />
-                      <span class="t">
-                        {q.title}
-                        {q.code && <code>{q.code}</code>}
-                      </span>
-                      {d.where && <span class="c w">{d.where}</span>}
-                      <span class="c">{d.age}</span>
-                    </a>
-                  );
-                })}
-              </section>
-            )}
-            {!!recent.length && (
-              <section class="ns-sect" aria-labelledby="ns-recent">
-                <h3 class="ns-h">
-                  <span id="ns-recent">Recent</span>
-                  <span class="sp" />
-                  <a href="#/sessions">All sessions</a>
-                </h3>
-                {recent.map((r) => (
-                  <a class="ns-r" href={r.href} key={r.id}>
-                    <St s={r.status} />
-                    <span class="t">{r.title}</span>
-                    <span class="c w">{r.project}</span>
-                    <span class="c">{r.age}</span>
-                  </a>
-                ))}
-              </section>
-            )}
-            {!!starters.length && (
-              <section class="ns-sect" aria-labelledby="ns-skills">
-                <h3 class="ns-h" id="ns-skills">
-                  Start from a skill
-                </h3>
-                {starters.slice(0, HOME_ROWS).map((k) => (
-                  <button class="ns-r" title={`/${k} ${STARTERS[k]}`} onClick={() => setDraft(`/${k} ${STARTERS[k]}`)}>
-                    <span class="t">{STARTERS[k]}</span>
-                    <span class="c k">/{k}</span>
-                  </button>
-                ))}
-              </section>
+          <div class="slot home-slot" ref={slot}>
+            <Composer
+              placeholder={
+                to !== "code"
+                  ? `Write to ${to}`
+                  : project.none
+                    ? "Add a project, then describe the change"
+                    : `Describe the change to ${name}`
+              }
+              skills={skills}
+              paths={setup?.paths}
+              descs={setup?.descs}
+              agent={bot ? "" : (cur?.name ?? "")}
+              shimmer={shimmer}
+              draft={draft}
+              canSend={bot ? !!(chat || dir) : !!cur && !!dir}
+              pills={chips}
+              onSend={send}
+              onAction={onAction}
+            />
+            {project.error && (
+              <p class="home-err" role="alert">
+                Could not read the projects: {project.error}
+              </p>
             )}
           </div>
-        </section>
-        {Bg && <Bg />}
+          {live.synced && !all.length && (
+            <Start
+              agents={ready}
+              project={project}
+              apps={[...new Set((list?.bots ?? []).flatMap((b) => b.channels.map((c) => APP[c.app] ?? c.app)))]}
+              own={(list?.bots ?? []).filter((b) => !b.ours).map((b) => b.name)}
+            />
+          )}
+          {live.synced && !all.length && skills.some((k) => STARTERS[k]) && (
+            <section data-in="3">
+              <h2 class="h2">Or start from a skill</h2>
+              {skills
+                .filter((k) => STARTERS[k])
+                .slice(0, HOME_ROWS)
+                .map((k) => (
+                  <Row
+                    key={k}
+                    lead={<Tile n="spark" />}
+                    t={STARTERS[k]}
+                    d={"/" + k}
+                    on={() => (
+                      setPref("to", "code"),
+                      setDraft((d) => (d === `/${k} ${STARTERS[k]}` ? d + " " : `/${k} ${STARTERS[k]}`))
+                    )}
+                  />
+                ))}
+            </section>
+          )}
+          {asks.length > 0 && (
+            <section data-in="2">
+              <h2 class="h2">
+                Waiting on you
+                <span class="sp" />
+                {asks.length > HOME_ROWS && <Go to="decisions">{asks.length - HOME_ROWS} more</Go>}
+              </h2>
+              {asks.slice(0, HOME_ROWS).map((d) => (
+                <DecisionRow key={d.id} d={d} sessions={live.store.sessions} />
+              ))}
+            </section>
+          )}
+          {recent.length > 0 && (
+            <section data-in="3">
+              <h2 class="h2">
+                Recent
+                <span class="sp" />
+                <Go to="sessions">All sessions</Go>
+              </h2>
+              {recent.map((s) => (
+                <Row
+                  key={s.id}
+                  lead={<Who bot={s.bot} agent={s.agent} z={34} state={look(s)} />}
+                  t={s.bot || s.title || "New session"}
+                  d={[
+                    s.bot ? "" : place(s),
+                    s.status === "done" ? "" : s.status === "cancelled" ? "stopped" : STATUS_WORD[s.status],
+                    lastSaid(live.store, s) || (s.bot ? s.title : ""),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  href={"#/s/" + encodeURIComponent(s.id)}
+                  right={
+                    <span class="t3" title={ago(s.active || s.updated)}>
+                      {ageShort(s.active || s.updated)}
+                    </span>
+                  }
+                />
+              ))}
+            </section>
+          )}
+        </div>
       </div>
-      {browse && (
-        <Suspense fallback={null}>
-          <FolderPicker
-            open={browse}
-            host={host}
-            start={dir ? dir.replace(/[\\/][^\\/]+$/, "") || "/" : ""}
-            onPick={add}
-            onClose={() => setBrowse(false)}
-          />
-        </Suspense>
-      )}
+      {project.sheet}
     </>
+  );
+}
+
+const Tile = ({ n }: { n: Icon }) => (
+  <span class="ic s">
+    <I n={n} z={16} />
+  </span>
+);
+const Go = ({ to, children }: { to: "decisions" | "sessions"; children: ComponentChildren }) => (
+  <button type="button" onClick={() => go({ name: to })}>
+    {children}
+  </button>
+);
+
+// Hero is who you write to, large. It looks at the pointer, blinks now and then, and opens the choice of
+// who to write to.
+function Hero({
+  to,
+  agent,
+  known,
+  open,
+  choose,
+}: {
+  to: string;
+  agent: string;
+  known: boolean;
+  open: boolean;
+  choose: (pop: string) => void;
+}) {
+  const r = useRef<HTMLButtonElement>(null);
+  // A press outside closes the menu before the click lands here.
+  const was = useRef(false);
+  useEffect(() => {
+    const face = () => r.current?.querySelector<SVGElement>(".face");
+    let t = 0;
+    let raf = 0;
+    const live = () => {
+      if (!document.hidden) play(face(), Math.random() < 0.28 ? "wink" : "blink");
+      t = window.setTimeout(live, 2600 + Math.random() * 3600);
+    };
+    t = window.setTimeout(live, 2400);
+    const look = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || still()) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const f = face();
+        if (!f) return;
+        const b = f.getBoundingClientRect();
+        const x = e.clientX - b.left - b.width / 2;
+        const y = e.clientY - b.top - b.height / 2;
+        const far = Math.hypot(x, y) || 1;
+        const k = (Math.min(1, far / 260) * 6) / far;
+        f.style.setProperty("--lx", String(x * k));
+        f.style.setProperty("--ly", String(y * k));
+      });
+    };
+    addEventListener("pointermove", look);
+    return () => (clearTimeout(t), cancelAnimationFrame(raf), removeEventListener("pointermove", look));
+  }, []);
+  return (
+    <button
+      type="button"
+      class="hero home-hero"
+      ref={r}
+      aria-label="Choose who to write to"
+      aria-expanded={open}
+      onPointerDown={() => (was.current = open)}
+      onClick={(e) => {
+        play(e.currentTarget.querySelector(".face"), "wink");
+        choose(was.current ? "" : "to");
+        was.current = false;
+      }}
+    >
+      {!known ? null : to === "code" ? (
+        <span data-fly="hero" class="f">
+          <Harness a={agent} z={88} />
+        </span>
+      ) : (
+        <Face key={to} n={to} z={96} fly="hero" cls="in" />
+      )}
+    </button>
+  );
+}
+
+// Start is the first day: what is left to do, each step ticked by what is there.
+function Start({
+  agents,
+  project,
+  apps,
+  own,
+}: {
+  agents: Ready[];
+  project: ReturnType<typeof useProject>;
+  apps: string[];
+  own: string[];
+}) {
+  const names = (l: string[]) => l.slice(0, 3).join(", ") + (l.length > 3 ? ` and ${l.length - 3} more` : "");
+  const steps: [boolean, string, string, string, ComponentChildren][] = [
+    [
+      agents.length > 0,
+      "An agent is ready",
+      names(agents.map((a) => agentName(a.name))),
+      "Claude Code, Codex, OpenCode or a model by key",
+      <a class="btn" href="#/agents">
+        <I n="terminal" z={16} />
+        Set up
+      </a>,
+    ],
+    [
+      project.all.length > 0,
+      "Add a project",
+      names(project.all.map((p) => p.name)),
+      "The folder where your code lives",
+      <Btn i="folder" on={project.add}>
+        Choose
+      </Btn>,
+    ],
+    [
+      apps.length > 0,
+      "Talk from your phone",
+      names(apps),
+      "Discord, Slack or Telegram",
+      <a class="btn" href="#/settings/channels">
+        <I n="chat" z={16} />
+        Connect
+      </a>,
+    ],
+    [
+      own.length > 0,
+      "Make a bot",
+      names(own),
+      "Or ask smithy for one",
+      <a class="btn" href="#/newbot">
+        <I n="bot" z={16} />
+        Make one
+      </a>,
+    ],
+  ];
+  return (
+    <section data-in="2">
+      <h2 class="h2">To start</h2>
+      {steps.map(([done, t, is, todo, act], i) => (
+        <Row
+          key={t}
+          lead={<span class={`tick ${done ? "done" : ""}`}>{done ? <I n="check" z={15} /> : i + 1}</span>}
+          t={i || done ? t : "Set up an agent"}
+          d={done ? is : todo}
+          right={done ? undefined : act}
+        />
+      ))}
+    </section>
   );
 }

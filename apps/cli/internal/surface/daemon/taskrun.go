@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/apiloop/tools"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/guard"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/roles"
-	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/mcp"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -295,7 +295,7 @@ func (sv *Server) modelDigest(session, want string, lines []string) string {
 // digestEntry is the cheap model a digest runs on: the session's agent's cheap model, through the
 // session's provider when it has one, like /btw.
 func digestEntry(s Session) roles.Entry {
-	return onProvider(s)(btwTarget(s.Agent, s.Model))
+	return onProvider(s)(btwTarget(s.Agent, s.Model, s.Provider))
 }
 
 func cut(s string) string {
@@ -397,10 +397,15 @@ func (l localTasker) TaskOutput(_ context.Context, id string) (TaskOut, error) {
 	return l.sv.TaskOutput(l.key, id)
 }
 
-// SetTasks gives an API session task_run and task_output.
+// SetTasks gives an API session task_run and task_output, the chat tools and the connected apps.
 func (r *apiRunner) SetTasks(sv *Server, key string) {
-	if !config.MCPToolAllowed("task_run") {
-		return
+	r.model = mcp.APITools(mcp.ChatTools(func() (mcp.Chat, error) { return localTasker{sv, key}, nil }))
+	r.apps = func() apiloop.Tools {
+		if !sv.hasApps(key) {
+			return nil
+		}
+		return mcp.APITools(mcp.AppsTools(func() (mcp.Apps, error) { return localTasker{sv, key}, nil }))
 	}
-	r.tasks = mcp.APITools(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }))
+	r.tasks = mcp.APITools(append(mcp.TaskTools(func() (mcp.Tasker, error) { return localTasker{sv, key}, nil }),
+		mcp.PersonTool(func() (mcp.People, error) { return localTasker{sv, key}, nil })))
 }

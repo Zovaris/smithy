@@ -16,8 +16,7 @@ const KindServers = "servers"
 type Backend struct {
 	Answer func(id, answer, by string) error
 	Input  func(session, text, by string) error
-	Intake func(idea, by string) error
-	Start  func(text, by string) (string, error)
+	Start  func(Request) (string, error)
 	Free   func(id string) bool
 }
 
@@ -31,7 +30,7 @@ func Qualify(server, id string) string {
 }
 
 func (h *Hub) local() Backend {
-	return Backend{Answer: h.Answer, Input: h.Input, Intake: h.Intake, Start: h.Start, Free: h.Free}
+	return Backend{Answer: h.Answer, Input: h.Input, Start: h.Start, Free: h.Free}
 }
 
 func (h *Hub) remotes() map[string]Backend {
@@ -78,7 +77,7 @@ func (h *Hub) names() []string {
 	return append([]string{Local}, out...)
 }
 
-// target is where by's new chats and ideas go; h.mu is held.
+// target is where by's new chats go; h.mu is held.
 func (h *Hub) target(by string) string {
 	t := h.st.Targets[by]
 	if _, ok := h.server(t); !ok || t == "" {
@@ -127,7 +126,7 @@ func (h *Hub) command(by, name string) Note {
 		}
 		h.save()
 	}
-	n.Text += h.serversText(by) + "\n/server <name> picks where new chats and ideas go."
+	n.Text += h.serversText(by) + "\n/server <name> picks where new chats go."
 	return n
 }
 

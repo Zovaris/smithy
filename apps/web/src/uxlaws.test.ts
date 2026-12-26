@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { bare } from "./lib/memory";
-import { decisionHint } from "./components/palette";
 import type { Dec, Sess } from "./lib/store";
 
 const fs = "node:fs";
@@ -21,26 +20,9 @@ describe("memory toolbar", () => {
   });
 });
 
-describe("palette decisions", () => {
-  const s = { id: "s1", title: "refactor the router" } as Sess;
-  const d = (session: string): Dec => ({
-    id: "d",
-    session,
-    question: "Commit?",
-    options: ["commit", "not yet"],
-    asked: "",
-  });
-  it("names the session so equal questions can be told apart", () => {
-    expect(decisionHint(d("s1"), [s])).toBe("refactor the router · commit · not yet");
-  });
-  it("falls back to the options alone", () => {
-    expect(decisionHint(d("gone"), [s])).toBe("commit · not yet");
-  });
-});
-
 describe("Fitts targets", () => {
   it("the composer's send and stop are at least 32px", () => {
-    expect(src("./app.css")).toMatch(/:root:root :is\(\.sph-icon-button[^)]*\) \{ width: var\(--control-h\)/);
+    expect(Number(/\s\.send \{[^}]*? height: (\d+)px/.exec(src("./kit/kit.css"))?.[1])).toBeGreaterThanOrEqual(32);
   });
   it("one Stop per session view: the composer's, not a second one in the header", () => {
     expect(src("./main.tsx")).not.toContain(">Stop<Kbd");
@@ -48,38 +30,8 @@ describe("Fitts targets", () => {
 });
 
 describe("feedback after an action is a toast, never content pushed above the page", () => {
-  it("settings saves toast and insert nothing above the rows", () => {
-    const t = src("./screens/setup.tsx");
-    expect(t).toContain("notify(m)");
-    expect(t).not.toMatch(/\{msg && <Notice/);
-    expect(t).not.toContain('variant="success"');
-  });
   it("memory and slash-command notes toast too", () => {
     expect(src("./screens/memory.tsx")).not.toContain('variant="success"');
     expect(src("./main.tsx")).not.toContain('class="t3 note"');
-  });
-  it("settings rows are titled by label, with the key beside on a search only", () => {
-    const t = src("./screens/settingsparts.tsx");
-    expect(t).toContain("{titleOf(r)}");
-    expect(t).toContain('configKey: id === "filter" ? r.key : undefined');
-  });
-});
-
-describe("usage page", () => {
-  it("is usage only: spend and cap, stats, lifetime; no session or agent lists", () => {
-    const t = src("./screens/agents.tsx");
-    expect(t.indexOf("<Spend />")).toBeLessThan(t.indexOf('title="Stats"'));
-    expect(t).not.toContain("groupAgents");
-  });
-});
-
-describe("/btw pane", () => {
-  it("takes the side panel's column instead of adding a third one", () => {
-    expect(src("./features/chat/btw.css")).toMatch(
-      /min-width: 1280px[^}]*html\.btw-on \.app\.with-rail \{ margin-right: 0; \}[^}]*html\.btw-on \.app\.with-rail > \.rail:not\(\.sheet\) \{ visibility: hidden/s,
-    );
-  });
-  it("offers no Add to session for a failed answer", () => {
-    expect(src("./features/chat/btw.tsx")).toMatch(/\{!it\.err && \(?\s*<Button/);
   });
 });

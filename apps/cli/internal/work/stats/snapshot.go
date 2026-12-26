@@ -26,22 +26,27 @@ import (
 
 // Snapshot is everything the dashboard shows, read at one moment.
 type Snapshot struct {
-	At        time.Time
+	At        time.Time // its zone is the one days are counted in
+	Period    Period    // what the counts cover; the caller sets it
 	Watcher   Watcher
 	Queue     []auto.Queued
+	Specs     []auto.SpecIssue // issues waiting for a spec or getting one
 	Batches   []Batch
 	Tasks     []TaskList
 	Decisions []string
 	Waiting   []Waiting // questions waiting on you in the running daemon, as smithy chat shows them
 	Worktrees []Worktree
 	Activity  []Event
-	Events    []events.Event // the last 7 days of ~/.smithy/events.jsonl, oldest first
-	History   []events.Event // the last 30 days of it, oldest first, for the History view
+	Events    []events.Event // the last 60 days of ~/.smithy/events.jsonl, oldest first
+	First     time.Time      // when the oldest event that log still has happened
+	Sessions  []Session      // the daemon's sessions, set by the caller
 	Rates     map[string]int // API requests left per source, when the source reports it
 	Repo      string
 	Demo      bool
 	System    System
 	Errors    []string
+
+	byItem map[string][]events.Event // Events of a batch item, and of an issue while it was queued
 }
 
 // Waiting is one question an agent waits on you to answer, as the daemon holds it.
@@ -73,7 +78,8 @@ type Watcher struct {
 	Polled   bool
 	Sources  []string
 	LastPoll time.Time
-	Today    int
+	Today    int // issues launched
+	Specs    int // spec runs, counted in Cap too
 	Cap      int
 	Hours    string
 	OpenNow  bool
@@ -128,7 +134,10 @@ var (
 	pendingDecisions = func() ([]string, error) { return decisions.PendingIn(decisionsFile()) }
 )
 
-// Load reads the snapshot from local files; a part that fails to read is left empty and named in
+// maxEvents is how many events a snapshot holds, the newest.
+const maxEvents = 60000
+
+// Load reads the snapshot from local files, days counted in now's zone; a part that fails to read is left empty and named in
 // Errors. Waiting is left to the caller, the daemon that holds the questions.
 func Load(now time.Time) Snapshot {
 	snap := Snapshot{At: now}
@@ -141,17 +150,19 @@ func Load(now time.Time) Snapshot {
 		snap.Errors = append(snap.Errors, "auto state: "+err.Error())
 		st = &auto.State{}
 	}
+	// The daily cap and the hours follow the machine's own day, whatever zone the reader is in.
+	today := now.Local()
 	w := Watcher{Sources: s.Sources, Cap: s.MaxPerDay, Hours: s.Hours, Every: s.Every, Paused: s.Paused,
 		Team:  config.Get("linear.team", ""),
-		Today: len(st.Launched[now.Format("2006-01-02")])}
-	w.OpenNow, _ = auto.InHours(s.Hours, now)
+		Today: len(st.Launched[today.Format("2006-01-02")]), Specs: st.SpecRuns[today.Format("2006-01-02")]}
+	w.OpenNow, _ = auto.InHours(s.Hours, today)
 	for d := 13; d >= 0; d-- {
-		w.Daily = append(w.Daily, len(st.Launched[now.AddDate(0, 0, -d).Format("2006-01-02")]))
+		w.Daily = append(w.Daily, len(st.Launched[today.AddDate(0, 0, -d).Format("2006-01-02")]))
 	}
 	w.Hourly = make([]int, 24)
-	for _, l := range st.Launched[now.Format("2006-01-02")] {
+	for _, l := range st.Launched[today.Format("2006-01-02")] {
 		if !l.At.IsZero() {
-			w.Hourly[l.At.In(now.Location()).Hour()]++
+			w.Hourly[l.At.Local().Hour()]++
 		}
 	}
 	for _, p := range st.LastPoll {
@@ -163,7 +174,7 @@ func Load(now time.Time) Snapshot {
 	w.Serve = auto.ServeOf(now)
 	w.Serve.Agent, w.Serve.SessionLog, w.Serve.Loop, w.Serve.SessionDir = text.Clean(w.Serve.Agent), text.Clean(w.Serve.SessionLog), text.Clean(w.Serve.Loop), text.Clean(w.Serve.SessionDir)
 	snap.Watcher = w
-	snap.Queue = st.Queue
+	snap.Queue, snap.Specs = st.Queue, st.ActiveSpecs()
 
 	for _, name := range cards.Batches() {
 		rows, err := cards.Rows(name)
@@ -212,15 +223,14 @@ func Load(now time.Time) Snapshot {
 	snap.Worktrees = scanWorktrees(snap.Batches, now)
 	snap.Activity = activity(st, snap.Batches)
 	snap.Rates = st.Rate
-	if es, err := readEvents(now.AddDate(0, 0, -30), 60000); err != nil {
+	if es, err := readEvents(midnight(now, kept-1), maxEvents); err != nil {
 		snap.Errors = append(snap.Errors, "events: "+err.Error())
 	} else {
-		snap.History = es
-		week := now.AddDate(0, 0, -7)
-		i := sort.Search(len(es), func(i int) bool { return es[i].T.After(week) })
-		es = es[i:]
-		snap.Events = es
-		snap.Watcher.Spend = spendOf(es, now)
+		snap.Events, snap.First = es, events.First()
+		if len(es) == maxEvents {
+			snap.First = es[0].T
+		}
+		snap.Watcher.Spend = spendOf(es, today)
 	}
 	snap.Watcher.SpendCap = s.MaxCostPerDay
 	snap.Repo = repoName()
@@ -293,13 +303,12 @@ func Sanitize(s Snapshot) Snapshot {
 		w.Path, w.Branch, w.Item = text.Clean(w.Path), text.Clean(w.Branch), text.Clean(w.Item)
 		w.Status = cleanAll(w.Status)
 	}
-	for i := range s.History {
-		e := &s.History[i]
-		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = text.Clean(e.Kind), text.Clean(e.Batch), text.Clean(e.Item), text.Clean(e.Source), text.Clean(e.ID), text.Clean(e.PR), text.Clean(e.Detail)
-	}
 	for i := range s.Events {
 		e := &s.Events[i]
 		e.Kind, e.Batch, e.Item, e.Source, e.ID, e.PR, e.Detail = text.Clean(e.Kind), text.Clean(e.Batch), text.Clean(e.Item), text.Clean(e.Source), text.Clean(e.ID), text.Clean(e.PR), text.Clean(e.Detail)
+	}
+	for i := range s.Sessions {
+		s.Sessions[i].Title = text.Clean(s.Sessions[i].Title)
 	}
 	for i := range s.Activity {
 		e := &s.Activity[i]

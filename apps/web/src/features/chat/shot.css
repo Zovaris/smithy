@@ -1,0 +1,62 @@
+.shot {
+  display: grid;
+  /* The picture is as tall as the box, so its width follows its own shape. */
+  grid-template-rows: 100%;
+  place-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--sel);
+  color: var(--t-text-3);
+  cursor: zoom-in;
+}
+.shot img {
+  display: block;
+  height: 100%;
+  max-width: 280px;
+  object-fit: cover;
+}
+.shot.bad {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: auto !important;
+  padding: 9px 13px;
+  font-size: 13px;
+  cursor: default;
+}
+.shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.me .shots {
+  margin: 3px 0 9px -7px;
+}
+.vw {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.vw img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 190px);
+  border-radius: 11px;
+}
+.vw .vw-w {
+  height: 40dvh;
+  display: grid;
+  place-items: center;
+  color: var(--t-text-3);
+}
+.vw figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}

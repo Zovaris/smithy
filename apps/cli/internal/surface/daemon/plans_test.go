@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 )
 
 // plansHome writes two plans under a fresh plans folder: smithy/v2 (a spec, three tasks, one with
@@ -54,7 +56,7 @@ func TestPlansListsEveryPlanNewestFirst(t *testing.T) {
 	if p.Counts["done"] != 1 || p.Counts["doing"] != 1 || p.Counts["todo"] != 1 || p.Blocked != 1 {
 		t.Fatalf("counts %+v blocked %d", p.Counts, p.Blocked)
 	}
-	if l.Plans[1].Repo != "other" || l.Plans[1].Title != "" {
+	if l.Plans[1].Repo != "other" || l.Plans[1].Title != "Old task" { // no spec: its first task names it
 		t.Fatalf("second %+v", l.Plans[1])
 	}
 }
@@ -122,6 +124,63 @@ func TestPlanRefusesPathsOutsideThePlansFolder(t *testing.T) {
 		if res.StatusCode != 404 {
 			t.Errorf("%s: %d", p, res.StatusCode)
 		}
+	}
+}
+
+func TestWhyIsTheFirstParagraphOfTheSpec(t *testing.T) {
+	long := strings.Repeat("más ", 400)
+	for spec, want := range map[string]string{
+		"# Night mode\nStatus: agreed\n\n## Problem\nPlayers asked for a **warmer** look\nat night, see [the thread](https://x.y/z).\n\nMore.\n\n## Solution\nPaint it.\n": "Players asked for a warmer look at night, see the thread.",
+		"# Modo noche\n\n## Por qué\n\nDe noche `snake_case` cansa.\n":                      "De noche snake_case cansa.",
+		"Just a thought, 2 * 3 * 4.\n":                                                      "Just a thought, 2 * 3 * 4.",
+		"# T\n\n## Problem\n<who hurts, how>\n\n## Solution\nThe answer is not a reason.\n": "",
+		"# T\n\n## Acceptance criteria\n- [ ] it works\n\nLater text.\n":                    "",
+		"# T\n\n| a | b |\n|---|---|\n":                                                     "",
+		"# T\nStatus: draft\n":                                                              "",
+		"":                                                                                  "",
+		"# T\n\n" + long:                                                                    strings.TrimSpace(string([]rune(long)[:whyMax-1])) + "…",
+	} {
+		if got := whyOf(spec); got != want {
+			t.Errorf("%q:\n got %q\nwant %q", spec, got, want)
+		}
+	}
+}
+
+func TestPlanKnowsItsProjectAndTheSessionItCameFrom(t *testing.T) {
+	sv, u, _ := sessionTest(t, nil)
+	home := plansHome(t)
+	repo := filepath.Join(t.TempDir(), "smithy")
+	mkRepo(t, repo)
+	if code, m := post(t, u+"/v1/projects", `{"dir":"`+repo+`"}`); code != 200 {
+		t.Fatalf("add project: %d %v", code, m)
+	}
+	v2 := filepath.Join(home, "smithy", "v2")
+	if err := tasks.NoteSession(v2, "s-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tasks.NoteSession(v2, "s-2"); err != nil { // came back to it later
+		t.Fatal(err)
+	}
+	c := &Client{Base: u, Token: testToken}
+	get := func() PlanInfo {
+		p, err := c.Plan(context.Background(), "smithy", "v2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Info
+	}
+	if p := get(); p.Session != "" || filepath.Base(p.Project) != "smithy" || p.Why != "Read-only." {
+		t.Errorf("a session the daemon does not have: %+v", p)
+	}
+	sv.mu.Lock()
+	sv.sessions["s-1"] = &live{s: Session{ID: "s-1"}}
+	sv.mu.Unlock()
+	if p := get(); p.Session != "s-1" {
+		t.Errorf("session %q, want the one it was made in", p.Session)
+	}
+	l, err := c.Plans(context.Background())
+	if err != nil || l.Plans[0].Session != "s-1" || l.Plans[0].Project == "" || l.Plans[1].Project != "" || l.Plans[1].Session != "" {
+		t.Errorf("list %+v %v", l, err)
 	}
 }
 

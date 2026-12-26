@@ -122,8 +122,11 @@ func TestImagesSavedForTheNextMessage(t *testing.T) {
 	if code, _ := post(t, hs.URL+"/v1/images", `{"data":"`+base64.StdEncoding.EncodeToString([]byte("not an image"))+`"}`); code != 400 {
 		t.Fatalf("not an image: %d", code)
 	}
-	if res := do(t, "POST", hs.URL+"/v1/images", body, map[string]string{LoginHeader: "me@example.com"}); res.StatusCode != 403 {
-		t.Fatalf("a tailnet login cannot write files: %d", res.StatusCode)
+	if res := do(t, "POST", hs.URL+"/v1/images", body, map[string]string{LoginHeader: "me@example.com"}); res.StatusCode != 200 {
+		t.Fatalf("a phone starts a chat with an image as this machine does: %d", res.StatusCode)
+	}
+	if res := do(t, "POST", hs.URL+"/v1/images", body, map[string]string{LoginHeader: "me@example.com", "Origin": "https://evil.example"}); res.StatusCode != 403 {
+		t.Fatalf("another site's page: %d", res.StatusCode)
 	}
 }
 
@@ -270,5 +273,32 @@ func TestSweepPastesRemovesStaleDirs(t *testing.T) {
 	}
 	if _, err := os.Stat(fresh); err != nil {
 		t.Fatalf("fresh paste dir removed: %v", err)
+	}
+}
+
+func TestAnImageAddedBeforeTheChatGoesWithIt(t *testing.T) {
+	t.Parallel()
+	sv, hs := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+	add := func() string {
+		_, m := post(t, hs.URL+"/v1/images", `{"data":"`+base64.StdEncoding.EncodeToString(onePNG)+`"}`)
+		return m["path"].(string)
+	}
+	p, left := add(), add()
+	s, err := sv.StartSession("claude", t.TempDir(), "What is this?\n\nAttached images:\n"+p, "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Title != "What is this?" {
+		t.Errorf("title %q", s.Title)
+	}
+	own := filepath.Join(SessionsDir(), s.ID, "images")
+	if _, err := os.Stat(filepath.Join(own, filepath.Base(p))); err != nil {
+		t.Error(err)
+	}
+	if got := sv.takePastes(s.ID, "And this?\n"+left+"\n/etc/hosts"); got != "And this?\n"+filepath.Join(own, filepath.Base(left))+"\n/etc/hosts" {
+		t.Errorf("a later message: %q", got)
+	}
+	if got := sv.takePastes(s.ID, "Again\n"+p); got != "Again\n"+p {
+		t.Errorf("one taken already: %q", got)
 	}
 }

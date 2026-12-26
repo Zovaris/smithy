@@ -9,11 +9,13 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
@@ -24,15 +26,12 @@ var SlackAPI = "https://slack.com/api"
 // slackWSOK checks the Socket Mode URL Slack hands back (a var for tests only).
 var slackWSOK = wsURLOK
 
-// Slack is the Socket Mode connector: one thread per session in Channel (rooted at a message
-// naming the session), Block Kit buttons for decisions, and a Socket Mode websocket for what
-// comes back. Token is the bot token (xoxb-), AppToken the app-level token (xapp-). Only events
-// from Channel (and ChatChan) and from a user id in Users count: with Users empty it only sends.
-// ChatChan ("" for none) is the chat channel: a new message there starts a session in its thread.
+// Slack is one bot over Socket Mode: threads and Block Kit buttons in each of Channels, and one
+// websocket for what comes back. Token is the bot token (xoxb-), AppToken the app-level token
+// (xapp-). Only events from one of Channels and from a user that channel lists count.
 type Slack struct {
-	Base, Token, AppToken, Channel string
-	ChatChan                       string
-	Users                          map[string]bool
+	Base, Token, AppToken string
+	Channels              []Channel
 	// Poll is how long Receive waits for an event (default 25 s).
 	Poll   time.Duration
 	Client *http.Client
@@ -44,28 +43,18 @@ type Slack struct {
 	done chan struct{}
 }
 
-func (s *Slack) Name() string { return "slack" }
-
 // MultiSelect: a multi-select decision is one multi_static_select menu.
 func (s *Slack) MultiSelect() bool { return true }
 
-// HasChat reports whether a chat channel is set.
-func (s *Slack) HasChat() bool { return s.ChatChan != "" }
-
-// split maps a thread or ref to its channel and ts: a ChatRoot prefix means ChatChan.
-func (s *Slack) split(v string) (string, string) {
-	if rest, ok := strings.CutPrefix(v, ChatRoot); ok && s.ChatChan != "" {
-		return s.ChatChan, rest
+// StartChat is the thread the message that began the conversation is in, or starts.
+func (s *Slack) StartChat(_ context.Context, _ string, in Inbound, _ string) (string, error) {
+	if in.Thread != "" && in.Thread != ChatRoot {
+		return in.Thread, nil
 	}
-	return s.Channel, v
-}
-
-// tag is the thread or ref Receive reports for ts in channel.
-func (s *Slack) tag(channel, ts string) string {
-	if channel == s.ChatChan && channel != s.Channel {
-		return ChatRoot + ts
+	if in.Ref == "" {
+		return "", errors.New("slack: no message to start a thread on")
 	}
-	return ts
+	return in.Ref, nil
 }
 
 func (s *Slack) scrub(v string) string {
@@ -95,12 +84,19 @@ func (s *Slack) call1(ctx context.Context, method, token string, body any, out a
 	if cl == nil {
 		cl = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, "POST", base+"/"+method, bytes.NewReader(b))
+	verb, b := "GET", []byte(nil)
+	if body != nil {
+		verb = "POST"
+		b, _ = json.Marshal(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, verb, base+"/"+method, bytes.NewReader(b))
 	if err != nil {
 		return 0, errors.New("slack: bad request")
 	}
-	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	if verb == "POST" {
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	}
+	method, _, _ = strings.Cut(method, "?")
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -122,7 +118,11 @@ func (s *Slack) call1(ctx context.Context, method, token string, body any, out a
 			n, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 			wait = max(time.Duration(n)*time.Second, time.Second)
 		}
-		return wait, fmt.Errorf("slack %s: HTTP %d %s", method, resp.StatusCode, s.scrub(r.Error))
+		err := fmt.Errorf("slack %s: HTTP %d %s", method, resp.StatusCode, s.scrub(r.Error))
+		if slices.Contains([]string{"invalid_auth", "not_authed", "account_inactive", "token_revoked", "token_expired"}, r.Error) {
+			err = refused{err}
+		}
+		return wait, err
 	}
 	if out != nil {
 		return 0, json.Unmarshal(rb, out)
@@ -156,6 +156,9 @@ func slackText(n Note) string {
 
 func slackBlocks(n Note, buttons []Button) []any {
 	blocks := []any{map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": slackText(n)}}}
+	if n.Kind == KindChat && n.Title == "" && n.URL == "" {
+		blocks[0] = map[string]any{"type": "markdown", "text": chatSlack(n.Text)}
+	}
 	if n.Multi && len(buttons) > 1 {
 		var opts []any
 		for i, b := range buttons {
@@ -191,7 +194,7 @@ func slackBlocks(n Note, buttons []Button) []any {
 }
 
 // Thread posts a root message naming the session; its ts is the thread.
-func (s *Slack) Thread(ctx context.Context, session, title string) (string, error) {
+func (s *Slack) Thread(ctx context.Context, channel, title string) (string, error) {
 	name := text.Clip(text.Clean(title), 120)
 	if name == "" {
 		name = "smithy"
@@ -199,16 +202,32 @@ func (s *Slack) Thread(ctx context.Context, session, title string) (string, erro
 	var r struct {
 		TS string `json:"ts"`
 	}
-	if err := s.call(ctx, "chat.postMessage", s.Token, map[string]any{"channel": s.Channel, "text": "Session: " + slackEsc(name),
+	if err := s.call(ctx, "chat.postMessage", s.Token, map[string]any{"channel": channel, "text": "Session: " + slackEsc(name),
 		"unfurl_links": false, "unfurl_media": false}, &r); err != nil {
 		return "", err
 	}
 	return r.TS, nil
 }
 
-// Send posts n in thread ("" is the channel itself) with one button per option.
-func (s *Slack) Send(ctx context.Context, thread string, n Note, buttons []Button) (string, error) {
-	channel, thread := s.split(thread)
+// Send posts n in thread ("" is the channel itself) with one button per option. A file
+// goes first as text: uploading one takes an OAuth scope the app does not ask for.
+func (s *Slack) Send(ctx context.Context, channel, thread string, n Note, buttons []Button) (string, error) {
+	if n.File != nil {
+		fits := func(p Note) bool { return len([]rune(slackText(p))) < 2800 }
+		if err := sendPages(ctx, *n.File, fits, func(ctx context.Context, p Note) error {
+			_, err := s.Send(ctx, channel, thread, p, nil)
+			return err
+		}); err != nil {
+			return "", err
+		}
+	}
+	files, left := readMedia(n.Media)
+	if len(files) > 0 {
+		if err := s.upload(ctx, channel, thread, files); err != nil {
+			left += len(files)
+		}
+	}
+	n.Text = notSent(n.Text, left)
 	body := map[string]any{"channel": channel, "text": text.Clip(text.Clean(n.Title+" "+line(n.Text, 120)), 200), "blocks": slackBlocks(n, buttons),
 		"unfurl_links": false, "unfurl_media": false}
 	if thread != "" {
@@ -220,12 +239,66 @@ func (s *Slack) Send(ctx context.Context, thread string, n Note, buttons []Butto
 	if err := s.call(ctx, "chat.postMessage", s.Token, body, &r); err != nil {
 		return "", err
 	}
-	return s.tag(channel, r.TS), nil
+	return r.TS, nil
+}
+
+// upload shares files in one message. It needs the files:write scope; without it the note goes alone.
+func (s *Slack) upload(ctx context.Context, channel, thread string, files []part) error {
+	type shared struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	var done []shared
+	for _, f := range files {
+		var r struct {
+			URL string `json:"upload_url"`
+			ID  string `json:"file_id"`
+		}
+		q := url.Values{"filename": {f.name}, "length": {strconv.Itoa(len(f.data))}}
+		if err := s.call(ctx, "files.getUploadURLExternal?"+q.Encode(), s.Token, nil, &r); err != nil {
+			return err
+		}
+		if err := s.put(ctx, r.URL, f.data); err != nil {
+			return err
+		}
+		done = append(done, shared{r.ID, f.name})
+	}
+	body := map[string]any{"files": done, "channel_id": channel}
+	if thread != "" {
+		body["thread_ts"] = thread
+	}
+	return s.call(ctx, "files.completeUploadExternal", s.Token, body, nil)
+}
+
+// put sends a file to the address Slack gave for it, which must be Slack's. No token goes with it.
+func (s *Slack) put(ctx context.Context, to string, data []byte) error {
+	u, err := url.Parse(to)
+	if err != nil || s.Base == "" && (u.Scheme != "https" || u.Host != "slack.com" && !strings.HasSuffix(u.Host, ".slack.com")) {
+		return errors.New("slack: an unexpected address for a file")
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", to, bytes.NewReader(data))
+	if err != nil {
+		return errors.New("slack: an unexpected address for a file")
+	}
+	req.Header.Set("Content-Type", "application/octet-stream")
+	cl := s.Client
+	if cl == nil {
+		cl = &http.Client{Timeout: time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	resp, err := cl.Do(req)
+	if err != nil {
+		return errors.New("slack: a file was not sent")
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("slack: a file was not sent: HTTP %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // Update replaces message ref and removes its buttons.
-func (s *Slack) Update(ctx context.Context, ref string, n Note) error {
-	channel, ref := s.split(ref)
+func (s *Slack) Update(ctx context.Context, channel, ref string, n Note) error {
 	return s.call(ctx, "chat.update", s.Token, map[string]any{"channel": channel, "ts": ref,
 		"text": text.Clip(text.Clean(n.Title), 200), "blocks": slackBlocks(n, nil)}, nil)
 }
@@ -279,6 +352,14 @@ func (s *Slack) drop() {
 	s.ws, s.msgs, s.errs, s.done = nil, nil, nil, nil
 }
 
+// Close ends the socket. An event nobody acknowledged comes again on the next one.
+func (s *Slack) Close() []Inbound {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.drop()
+	return nil
+}
+
 type slackEnvelope struct {
 	ID      string `json:"envelope_id"`
 	Type    string `json:"type"`
@@ -293,11 +374,16 @@ type slackEnvelope struct {
 			TS       string `json:"ts"`
 			ThreadTS string `json:"thread_ts"`
 		} `json:"event"`
-		Type    string              `json:"type"`
-		User    struct{ ID string } `json:"user"`
-		Channel struct{ ID string } `json:"channel"`
+		Auths []struct {
+			User string `json:"user_id"`
+			Bot  bool   `json:"is_bot"`
+		} `json:"authorizations"`
+		Type    string                    `json:"type"`
+		User    struct{ ID, Name string } `json:"user"`
+		Channel struct{ ID string }       `json:"channel"`
 		Message struct {
-			TS string `json:"ts"`
+			TS       string `json:"ts"`
+			ThreadTS string `json:"thread_ts"`
 		} `json:"message"`
 		Actions []struct {
 			Type     string `json:"type"`
@@ -309,27 +395,33 @@ type slackEnvelope struct {
 	} `json:"payload"`
 }
 
-func (s *Slack) allowed(channel, user string) bool {
-	return (channel == s.Channel || (s.ChatChan != "" && channel == s.ChatChan)) && user != "" && s.Users[user]
-}
+// slackTag is a link Slack makes of "#smithy" when the workspace has a channel by that name.
+var slackTag = lazyre.Lazy(`<#[CG][A-Z0-9]+\|smithy>`)
+
+var slackNameRe = lazyre.Lazy(`<@[A-Z0-9]+(\|[^>]*)?>`)
 
 func (s *Slack) inbound(e slackEnvelope) []Inbound {
 	p := e.Payload
 	switch e.Type {
 	case "events_api":
 		ev := p.Event
-		if ev.Type != "message" || ev.Subtype != "" || ev.BotID != "" || ev.Text == "" || !s.allowed(ev.Channel, ev.User) {
+		if ev.Type != "message" || ev.Subtype != "" || ev.BotID != "" || ev.Text == "" || ev.Channel == "" || !heard(s.Channels, ev.Channel, ev.User) {
 			return nil
 		}
-		chat := s.ChatChan != "" && ev.Channel == s.ChatChan
-		if ev.ThreadTS != "" && ev.ThreadTS != ev.TS {
-			return []Inbound{{Thread: s.tag(ev.Channel, ev.ThreadTS), Text: text.Clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: chat}}
+		in := Inbound{Channel: ev.Channel, Thread: ev.TS, Ref: ev.TS, By: ev.User, At: ev.TS,
+			Text: text.Clip(slackUnesc(slackTag.ReplaceAllString(ev.Text, "#smithy")), 4000)}
+		if ev.ThreadTS != "" {
+			in.Thread = ev.ThreadTS
 		}
-		if chat {
-			return []Inbound{{Thread: s.tag(ev.Channel, ev.TS), Ref: s.tag(ev.Channel, ev.TS), Text: text.Clip(slackUnesc(ev.Text), 4000), By: ev.User, Chat: true}}
+		for _, a := range p.Auths {
+			if m := "<@" + a.User + ">"; a.Bot && a.User != "" && strings.Contains(ev.Text, m) {
+				in.Mention = m
+			}
 		}
+		in.Others = slices.ContainsFunc(slackNameRe.FindAllStringSubmatch(ev.Text, -1), func(m []string) bool { return m[0] != in.Mention })
+		return []Inbound{in}
 	case "interactive":
-		if p.Type == "block_actions" && len(p.Actions) == 1 && p.Actions[0].Type == "multi_static_select" && s.allowed(p.Channel.ID, p.User.ID) {
+		if p.Type == "block_actions" && len(p.Actions) == 1 && p.Actions[0].Type == "multi_static_select" && p.Channel.ID != "" && heard(s.Channels, p.Channel.ID, p.User.ID) {
 			var picks []string
 			for _, o := range p.Actions[0].Selected {
 				if len(o.Value) > 64 || strings.Contains(o.Value, ",") {
@@ -340,10 +432,10 @@ func (s *Slack) inbound(e slackEnvelope) []Inbound {
 			if len(picks) == 0 || len(picks) > 100 {
 				return nil
 			}
-			return []Inbound{{Picks: strings.Join(picks, ","), Ref: s.tag(p.Channel.ID, p.Message.TS), By: p.User.ID}}
+			return []Inbound{{Channel: p.Channel.ID, Picks: strings.Join(picks, ","), Ref: p.Message.TS, By: p.User.ID, Name: p.User.Name}}
 		}
-		if p.Type == "block_actions" && len(p.Actions) == 1 && len(p.Actions[0].Value) <= 64 && s.allowed(p.Channel.ID, p.User.ID) {
-			return []Inbound{{Button: p.Actions[0].Value, Ref: s.tag(p.Channel.ID, p.Message.TS), By: p.User.ID}}
+		if p.Type == "block_actions" && len(p.Actions) == 1 && len(p.Actions[0].Value) <= 64 && p.Channel.ID != "" && heard(s.Channels, p.Channel.ID, p.User.ID) {
+			return []Inbound{{Channel: p.Channel.ID, Button: p.Actions[0].Value, Ref: p.Message.TS, Thread: p.Message.ThreadTS, By: p.User.ID, Name: p.User.Name}}
 		}
 	}
 	return nil

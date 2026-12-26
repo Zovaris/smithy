@@ -20,6 +20,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/models"
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -131,6 +132,11 @@ type chatView struct {
 	flows        workflowAPI        // the daemon's workflow endpoints; nil: none
 	flowSt       workflowsView      // the open /workflows
 	schedSt      scheduledView      // the open /scheduled
+	chans        channelsView       // the open /channels
+	bots         botsView           // the open /bots
+	botsOn       bool               // tab opens the bots, the view it was left on, and not the sessions
+	toBot        string             // the bot the next message starts a conversation with; "" for a coding session
+	away         bool               // the terminal lost the focus: nothing on screen counts as read
 	opener       func(string) error // opens a URL; nil: the default browser
 	mcp          mcpPanel
 	queue        queuePanel   // /queue state
@@ -467,6 +473,7 @@ func Chat(args []string) int {
 // runChat runs one chat program against the server a resolves to; a non-nil switch means
 // /connect picked another server and Chat should run again there.
 func runChat(a chatArgs, env string) (int, *chatSwitch) {
+	agent := harness.UnderAgent() // read first: --standalone runs a daemon in this process, which marks it
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	srv := remote.Server{Name: remote.Local}
@@ -625,6 +632,9 @@ func runChat(a chatArgs, env string) (int, *chatSwitch) {
 	}
 	m.decide = func(id, answer string) tea.Cmd {
 		return func() tea.Msg {
+			if isSecret(id) && answer == "approve" && where != whereRemote {
+				return chatDecidedMsg{id: id, err: approveSecret(id, agent)}
+			}
 			_, err := c.Decide(ctx, id, answer)
 			return chatDecidedMsg{id: id, err: err}
 		}
@@ -736,7 +746,7 @@ func (m chatView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if _, motion := msg.(tea.MouseMotionMsg); !motion {
 		cmd = tea.Batch(cmd, m.gfxCmd(shown))
 	}
-	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll())
+	cmd = tea.Batch(cmd, m.mdScan(), m.prPoll(), m.readHere())
 	if k, ok := msg.(tea.KeyPressMsg); ok && (k.String() == "ctrl+k" || k.String() == "ctrl+l") {
 		cmd = tea.Batch(cmd, tea.ClearScreen)
 	}
@@ -759,6 +769,12 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 	}
 	switch msg := msg.(type) {
+	case tea.BlurMsg:
+		m.away = true
+		return m, nil
+	case tea.FocusMsg:
+		m.away = false
+		return m, nil
 	case clockMsg:
 		return m, tea.Batch(clockTick(), m.loadServices())
 	case statsMsg:
@@ -829,8 +845,16 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.boardMoved(msg)
 	case workflowsMsg:
 		return m.workflowsLoaded(msg)
+	case botsMsg:
+		return m.botsLoaded(msg), nil
 	case scheduledMsg:
 		return m.scheduledLoaded(msg)
+	case channelsMsg:
+		return m.channelsLoaded(msg)
+	case channelSavedMsg:
+		return m.channelSaved(msg)
+	case channelTestMsg:
+		return m.channelTested(msg)
 	case workflowDoneMsg:
 		return m.workflowDone(msg)
 	case workflowDetailMsg:
@@ -919,6 +943,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.last >= m.heldTo {
 				m.release()
 			}
+			if k := msg.Event.Kind; m.overlay == overlayBots && (k == daemon.KindSessionStarted || k == daemon.KindSessionStatus || k == daemon.KindAsked || k == daemon.KindAnswered || k == daemon.KindWorkflowRun) {
+				return m, tea.Batch(m.wait(), m.drain(), m.loadBots())
+			}
 			if m.overlay == overlayScheduled && msg.Event.Kind == daemon.KindWorkflowRun {
 				return m, tea.Batch(m.wait(), m.drain(), m.loadCron())
 			}
@@ -978,6 +1005,9 @@ func (m chatView) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay == overlayMemory {
 			return m.memoryInput(msg)
+		}
+		if m.overlay == overlayChannels {
+			return m.channelPaste(msg.Content), nil
 		}
 	case tea.MouseClickMsg:
 		if m.chill != nil {
@@ -1535,6 +1565,10 @@ func (m chatView) finish(out []string, w int) tea.View {
 		out = m.workflowsBox(out, w, m.height)
 	case overlayScheduled:
 		out = m.scheduledBox(out, w, m.height)
+	case overlayChannels:
+		out = m.channelsBox(out, w, m.height)
+	case overlayBots:
+		out = m.botsBox(out, w, m.height)
 	}
 	if len(out) > m.height {
 		out = out[len(out)-m.height:]
@@ -1543,6 +1577,7 @@ func (m chatView) finish(out []string, w int) tea.View {
 	v := tea.NewView(strings.Join(out, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	if m.imagesOnScreen() || m.overlay == overlayAsk && m.askPreviews() {
 		v.MouseMode = tea.MouseModeAllMotion
 	}
@@ -1617,7 +1652,11 @@ func (m chatView) composer(w int) []string {
 	if l, ok := m.commandLine(); ok {
 		out = append(out, row("", l))
 	} else {
-		for _, l := range strings.Split(m.input.View(), "\n") {
+		in := m.input
+		if m.current == "" && m.toBot != "" {
+			in.Placeholder = "Write to " + m.toBot + ", or / for commands"
+		}
+		for _, l := range strings.Split(in.View(), "\n") {
 			if m.shimmer > 0 {
 				l = t.Shimmer(ansi.Strip(l), float64(bw)*float64(shimmerFrames-m.shimmer)/shimmerFrames)
 			}
@@ -1676,6 +1715,12 @@ func (m chatView) metaChips() string {
 	t := m.th
 	parts := strings.Split(m.agentModel(), " "+t.G.Dot+" ")
 	var out []string
+	if b := m.withBot(); b != "" {
+		out = append(out, m.chip(" "+b+" ", t.Accent, t.Overlay, true))
+		if m.current == "" { // its file says which agent and model it runs on
+			return out[0]
+		}
+	}
 	for i, s := range parts {
 		if s == "" {
 			continue

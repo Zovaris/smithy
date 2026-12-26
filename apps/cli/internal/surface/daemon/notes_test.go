@@ -132,3 +132,15 @@ func TestWeeklyNoteMondayOnceKeyedByWeek(t *testing.T) {
 		t.Fatal("sent on Tuesday")
 	}
 }
+
+// A yes in a chat is to all of the question: what its line cuts is in a file.
+func TestALongQuestionComesWithAFile(t *testing.T) {
+	q := "Let the agent use gmail: Send a mail? " + strings.Repeat("a word ", 300) + "the end"
+	n, ok := NoteOf(ev(t, KindAsked, "", Decision{ID: "perm:s-1/1", Session: "s-1", Question: q, Options: []string{"allow", "deny"}}))
+	if !ok || n.File == nil || n.File.Text != q {
+		t.Fatalf("%+v", n)
+	}
+	if n, _ = NoteOf(ev(t, KindAsked, "", Decision{ID: "perm:s-1/2", Session: "s-1", Question: "Run go test?", Options: []string{"allow", "deny"}})); n.File != nil {
+		t.Fatalf("a short one has a file: %+v", n)
+	}
+}

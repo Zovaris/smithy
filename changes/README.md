@@ -33,7 +33,8 @@ Release: `go run ./tools/changes release vX.Y.Z [--topic "Name"]` merges every f
 Unreleased (sections in order, fragments by file name), opens `## vX.Y.Z — date — Name` above it,
 and deletes the fragments, then moves every version beyond the newest two into the top of
 `docs/changelogs/archive.md` (`go run ./tools/changes archive` does just that step and can be rerun;
-`check` treats it as part of a release, not an Unreleased edit). The release PR commits that with the `tools/launcher/VERSION` bump.
+`check` treats it as part of a release, not an Unreleased edit). The release PR commits that with the `tools/launcher/VERSION` bump and the same version in
+`apps/desktop/src-tauri` and `deploy/docker` (`tests/shared/run.sh` checks both).
 
 Converting an in-flight PR: move the lines you added under Unreleased in `CHANGELOG.md` into
 `changes/<id>.md` under the same `###` headings, and revert your edit of `CHANGELOG.md`

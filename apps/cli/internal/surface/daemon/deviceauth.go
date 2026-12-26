@@ -36,6 +36,7 @@ type authState struct {
 }
 
 type ticket struct {
+	token                    bool // asked for with the daemon token, not by a paired device or a Tailscale login
 	who, scope, device, host string
 	exp                      time.Time
 }
@@ -122,6 +123,7 @@ func (sv *Server) liveTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := hex.EncodeToString(b)
+	_, byToken := Authorize(r, sv.token)
 	now := time.Now()
 	sv.auth.mu.Lock()
 	for k, v := range sv.auth.tickets {
@@ -138,7 +140,7 @@ func (sv *Server) liveTicket(w http.ResponseWriter, r *http.Request) {
 	if sv.auth.tickets == nil {
 		sv.auth.tickets = map[string]ticket{}
 	}
-	sv.auth.tickets[t] = ticket{who: r.Header.Get("X-Smithy-Who"), scope: r.Header.Get("X-Smithy-Scope"), device: r.Header.Get("X-Smithy-Device"), host: strings.ToLower(r.Host), exp: now.Add(TicketTTL)}
+	sv.auth.tickets[t] = ticket{who: r.Header.Get("X-Smithy-Who"), scope: r.Header.Get("X-Smithy-Scope"), device: r.Header.Get("X-Smithy-Device"), token: byToken, host: strings.ToLower(r.Host), exp: now.Add(TicketTTL)}
 	sv.auth.mu.Unlock()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"ticket": t, "expires_in": int(TicketTTL.Seconds())})
@@ -146,6 +148,17 @@ func (sv *Server) liveTicket(w http.ResponseWriter, r *http.Request) {
 
 func isLivePath(p string) bool {
 	return p == "/v1/live" || strings.HasPrefix(p, "/v1/servers/") && strings.HasSuffix(p, "/v1/live")
+}
+
+// tokenTicket reports whether r opens a live path with a ticket that was asked for with the daemon token.
+// It does not use the ticket: authenticate does, with the rest of its checks.
+func (sv *Server) tokenTicket(r *http.Request) bool {
+	if !isLivePath(r.URL.Path) {
+		return false
+	}
+	sv.auth.mu.Lock()
+	defer sv.auth.mu.Unlock()
+	return sv.auth.tickets[r.URL.Query().Get("ticket")].token
 }
 
 // redeemTicket uses a ?ticket= on a live path: used reports there was one, ok that it was good.

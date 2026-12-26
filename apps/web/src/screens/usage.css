@@ -1,0 +1,71 @@
+.usage-bad {
+  color: var(--t-fail-text);
+  font-size: 13px;
+  padding: 0 10px 14px;
+}
+.usage-nil {
+  font-size: 13px;
+  color: var(--t-text-3);
+  padding: 10px;
+}
+.usage-cap {
+  margin: 0;
+}
+.spent > div {
+  flex-wrap: wrap;
+}
+.usage-past {
+  margin-left: auto;
+}
+.usage-over u {
+  background: var(--t-fail) !important;
+}
+.spent {
+  margin-bottom: 22px;
+}
+.usage-from {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--t-line);
+  font-size: 12px;
+  color: var(--t-text-3);
+  line-height: 1.7;
+}
+.usage-from .usage-bad {
+  padding: 0;
+  font-size: 12px;
+}
+.usage-table td:first-child {
+  display: table-cell;
+}
+.usage-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.usage-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 26px;
+}
+.usage-total td {
+  font-weight: 600;
+}
+/* On a phone every column fits, so what it cost is in sight; a day keeps its total and not its parts. */
+@media (max-width: 720px) {
+  .usage-table :is(th, td) {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .usage-table td:first-child {
+    white-space: normal;
+  }
+  .usage-name {
+    gap: 8px;
+  }
+  .usage-week :is(th, td):nth-child(n + 3):nth-child(-n + 5) {
+    display: none;
+  }
+}

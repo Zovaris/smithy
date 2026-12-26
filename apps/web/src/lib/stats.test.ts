@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { count, rate, stats, usd } from "./stats";
+import { count, rate, speeds, usd } from "./stats";
 import { blank, fold, type Store } from "./store";
-import { blocked, moved, next, rel, type TaskBoard } from "./tasks";
+import { moved, next, rel, type TaskBoard, waits } from "./tasks";
 
 let seq = 0;
 const ev = (kind: string, data: unknown, session: string, time: string) => ({ seq: ++seq, time, kind, session, data });
@@ -40,28 +40,16 @@ function store(): Store {
 }
 
 describe("stats", () => {
-  it("sums cost and tokens, counts runs per hour in the last 24 h", () => {
-    const s = stats(store(), now);
-    expect(s.runs).toBe(4);
-    expect(s.working).toBe(1);
-    expect(s.waiting).toBe(1);
-    expect(s.cost).toBe(0.5);
-    expect([s.input, s.output]).toEqual([1000, 600]);
-    expect(s.hourly.reduce((a, b) => a + b)).toBe(3);
-    expect(s.hourly[23]).toBe(1);
-    expect(s.hourly[21]).toBe(2);
-    expect(s.failed[21]).toBe(1);
-    expect(s.failed.reduce((a, b) => a + b)).toBe(1);
-    expect(s.costBy.map((x) => x.id)).toEqual(["a"]);
-  });
   it("reads tok/s from output tokens over wall time", () => {
     const st = store();
     expect(rate(st.sessions.a)).toBe(10);
     expect(rate(st.sessions.b)).toBeNull();
-    expect(stats(st, now).tps).toBe(10);
+    expect(speeds(st, now - 24 * 3600_000)).toEqual([10]);
+    expect(speeds(st, now - 24 * 3600_000, "/r")).toEqual([10]);
+    expect(speeds(st, now - 24 * 3600_000, "/elsewhere")).toEqual([]);
+    expect(speeds(st, now)).toEqual([]);
   });
-  it("has no cost when no session reported one", () => {
-    expect(stats(blank(), now).cost).toBeNull();
+  it("says when no session reported a cost", () => {
     expect(usd(null)).toBe("?");
     expect(count(1530)).toBe("1.5k");
   });
@@ -74,6 +62,7 @@ describe("tasks", () => {
     lists: [
       {
         dir: "/p/docs/specs/v1",
+        project: "/p",
         name: "v1",
         updated: "",
         tasks: [
@@ -85,10 +74,10 @@ describe("tasks", () => {
   };
   it("moves a card and unblocks what waited on it", () => {
     const l = b.lists[0];
-    expect(blocked(l, l.tasks[1])).toBe(true);
+    expect(waits(l, l.tasks[1])).toBe("Waits for task 01, A");
     const m = moved(b, l.tasks[0].file, "done");
     expect(m.lists[0].tasks[0].status).toBe("done");
-    expect(blocked(m.lists[0], m.lists[0].tasks[1])).toBe(false);
+    expect(waits(m.lists[0], m.lists[0].tasks[1])).toBe("");
     expect(b.lists[0].tasks[0].status).toBe("doing");
   });
   it("names files from the project and steps columns", () => {

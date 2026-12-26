@@ -10,8 +10,8 @@ const files = readdirSync(root, { recursive: true }).filter(
   (f) => /\.(css|tsx)$/.test(f) && !f.includes("node_modules"),
 );
 
-// The web's type scale: seven sizes (18px is the page title). 16px is the composer's, so iOS does not zoom it.
-const SCALE = ["11px", "12px", "13px", "14px", "16px", "18px", "22px"];
+// The kit's type scale (docs/design/web.md). 16px is every field's on a phone, so iOS does not zoom it.
+const SCALE = [12, 13, 14, 15, 16, 17, 22, 24, 28, 44, 92].map((n) => n + "px");
 
 describe("type scale", () => {
   it("every font size in the app's CSS and inline styles is on the scale", () => {

@@ -32,11 +32,18 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 		}
 		if key := getenv("SMITHY_SESSION_KEY"); key != "" && !o.ReadOnly {
 			env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), key
+			if v := getenv(ChatEnv); v != "" {
+				env[ChatEnv] = v
+			}
 		}
 		servers = append(servers, acp.MCPServer{Name: "smithy", Command: KitMCP[0], Args: args, Env: env})
 	}
 	if o.ReadOnly {
 		return servers, nil
+	}
+	apps, hasApps := appsServer(settings, getenv)
+	if s := apps; hasApps {
+		servers = append(servers, acp.MCPServer{Name: AppsServer, Command: s.Command, Args: s.Args, Env: s.Env})
 	}
 	external, err := config.MCPServers()
 	if err != nil {
@@ -44,7 +51,7 @@ func ACPMCPServers(o Options, getenv func(string) string) ([]acp.MCPServer, erro
 	}
 	for _, name := range sortedKeys(external) {
 		server := external[name]
-		if !server.Enabled || (server.Tools != nil && len(server.Tools) == 0) {
+		if !server.Enabled || hasApps && name == AppsServer || (server.Tools != nil && len(server.Tools) == 0) {
 			continue
 		}
 		if server.URL != "" {

@@ -109,7 +109,7 @@ func TestPollAndReport(t *testing.T) {
 	if err != nil || len(is) != 1 || is[0].Key != "1" || is[0].ID != "B-1" || is[0].Source != "board" {
 		t.Fatalf("poll %+v %v", is, err)
 	}
-	if err := src.Report("B-1", "completed", "https://x/pr/9"); err != nil {
+	if err := src.Report("B-1", "ready", "https://x/pr/9"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := b.Get(blocker); got.State != "review" || got.PRs[0] != "https://x/pr/9" {
@@ -161,7 +161,7 @@ func (f *fakeLinear) serve(t *testing.T) {
 		case strings.Contains(q.Query, "issue(id"):
 			w.Write([]byte(`{"data":{"issue":{"id":"uuid-1","team":{"key":"TK"}}}}`))
 		case strings.Contains(q.Query, "workflowStates"):
-			w.Write([]byte(`{"data":{"workflowStates":{"nodes":[{"id":"s-started","type":"started","position":1},{"id":"s-done","type":"completed","position":1}]}}}`))
+			w.Write([]byte(`{"data":{"workflowStates":{"nodes":[{"id":"s-started","name":"In Progress","type":"started","position":1},{"id":"s-done","name":"Done","type":"completed","position":1}]}}}`))
 		default:
 			w.Write([]byte(`{"data":{}}`))
 		}
@@ -290,5 +290,152 @@ func TestCLI(t *testing.T) {
 	}
 	if c := run("show"); c != 2 {
 		t.Fatalf("show without id exit %d", c)
+	}
+}
+
+func statusIssue(status, stateType, updated string, labels ...string) map[string]any {
+	i := issue("T", stateType, updated)
+	i["state"] = map[string]any{"name": status, "type": stateType}
+	ls := []any{}
+	for _, l := range labels {
+		ls = append(ls, map[string]any{"name": l})
+	}
+	i["labels"] = map[string]any{"nodes": ls}
+	return i
+}
+
+// The status rule through the board: an unlabeled issue in Approved (a started-type status, so
+// linear.states alone would not import it) is queued once, intake holds it back until then, and approving it
+// again after the run reopens the task and queues it once more.
+func TestStatusRuleThroughTheBoard(t *testing.T) {
+	for _, end := range []string{"completed", "blocked"} {
+		t.Run(end, func(t *testing.T) {
+			b := setup(t, map[string]string{"linear.team": "TK"})
+			f := &fakeLinear{}
+			f.serve(t)
+			minute := 0
+			linearHas := func(status, stateType string, labels ...string) {
+				minute++
+				f.mu.Lock()
+				f.issues = []map[string]any{statusIssue(status, stateType, time.Date(2026, 11, 24, 10, minute, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z"), labels...)}
+				f.mu.Unlock()
+			}
+			s := auto.Settings{Mode: "labeled", Label: "auto", Statuses: []string{"Approved"}}
+			lin, err := linear.Open(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := &Source{b: b, lin: lin, set: s}
+			poll := func(want int, what string) {
+				t.Helper()
+				got, err := auto.Poll(s, []auto.Source{src}, io.Discard)
+				if err != nil || len(got) != want {
+					t.Fatalf("%s: queued %+v (%v), want %d", what, got, err, want)
+				}
+			}
+			report := func(state string) {
+				t.Helper()
+				if err := auto.Report([]auto.Source{src}, "board:B-1", state, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			take := func() {
+				t.Helper()
+				if r, err := auto.Take(s, 0, func(string) (string, error) { return t.TempDir(), nil }); err != nil || r.Count != 1 {
+					t.Fatalf("take %+v %v", r, err)
+				}
+			}
+			linearHas("Backlog", "backlog", IntakeLabel)
+			poll(0, "held by intake")
+			linearHas("Approved", "started", IntakeLabel)
+			poll(1, "approved by status, the label still on")
+			poll(0, "still approved while queued")
+			take()
+			poll(0, "still approved while launched")
+			report("started")
+			poll(0, "running")
+			linearHas("In Progress", "started")
+			poll(0, "Linear shows the move")
+			report(end)
+			poll(0, "ended")
+			moves := len(f.mutations("issueUpdate"))
+			linearHas("Approved", "started")
+			poll(1, "approved again")
+			if got, _ := b.Get(1); got.State != "todo" || len(f.mutations("issueUpdate")) != moves {
+				t.Fatalf("reopened task %+v, %d moves in Linear, want %d", got, len(f.mutations("issueUpdate")), moves)
+			}
+			poll(0, "still approved, queued again")
+			take()
+			report("started")
+			poll(0, "running again")
+			if n := len(f.mutations("issueUpdate")); n != moves+1 {
+				t.Errorf("the second run moved the card %d times, want 1", n-moves)
+			}
+		})
+	}
+}
+
+// A run that starts and ends between two syncs is pushed, not mistaken for a new approval.
+func TestSyncDoesNotReopenWhatItHasNotPushed(t *testing.T) {
+	for name, approvedFirst := range map[string]bool{"done after the approval synced": true, "both in one sync": false} {
+		t.Run(name, func(t *testing.T) {
+			b := setup(t, map[string]string{"linear.team": "TK"})
+			f := &fakeLinear{}
+			f.serve(t)
+			lin, err := linear.Open(auto.Settings{Statuses: []string{"Approved"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sync := func() {
+				t.Helper()
+				if err := b.Sync(lin, io.Discard); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.issues = []map[string]any{statusIssue("Backlog", "backlog", "2026-11-24T10:00:00.000Z")}
+			sync()
+			f.issues = []map[string]any{statusIssue("Todo", "unstarted", "2026-11-24T10:01:00.000Z")}
+			sync()
+			f.issues = []map[string]any{statusIssue("Approved", "unstarted", "2026-11-24T10:02:00.000Z")}
+			if approvedFirst {
+				sync()
+			}
+			b.Set(1, map[string]string{"state": "done"})
+			sync()
+			sync()
+			if got, _ := b.Get(1); got.State != "done" {
+				t.Fatalf("task reopened: %+v", got)
+			}
+		})
+	}
+}
+
+// An issue from a chat idea is imported as one held task, whatever auto.mode and linear.states say,
+// until a person approves it; a local task is held until the label is removed.
+func TestAnIdeaIssueIsOneHeldTask(t *testing.T) {
+	b := setup(t, map[string]string{"linear.team": "TK", "linear.states": "triage,backlog,unstarted"})
+	f := &fakeLinear{}
+	f.serve(t)
+	s := auto.Settings{Mode: "all", Label: "auto"}
+	lin, err := linear.Open(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Add(Task{Title: "local", Labels: []string{"auto", IntakeLabel}})
+	src := &Source{b: b, lin: lin, set: s}
+	for i, c := range []struct {
+		labels []string
+		want   int
+	}{{[]string{"Intake"}, 0}, {[]string{"Intake"}, 0}, {[]string{"Intake", "auto"}, 1}} {
+		f.mu.Lock()
+		f.issues = []map[string]any{statusIssue("Triage", "triage", time.Date(2026, 11, 24, 10, i, 0, 0, time.UTC).Format("2006-01-02T15:04:05.000Z"), c.labels...)}
+		f.mu.Unlock()
+		got, err := auto.Poll(s, []auto.Source{src}, io.Discard)
+		if err != nil || len(got) != c.want {
+			t.Fatalf("poll %d queued %+v (%v), want %d", i, got, err, c.want)
+		}
+		if ts, _ := b.List(""); len(ts) != 2 {
+			t.Fatalf("poll %d: %d tasks, want the local one and one for the issue", i, len(ts))
+		}
 	}
 }

@@ -10,7 +10,7 @@ import (
 func TestKindOf(t *testing.T) {
 	t.Parallel()
 	for key, want := range map[string]string{"auto.paused": "bool", "kit.mcp": "bool", "ci.none": "bool", "git.worktree_auto_remove": "bool", "remote.tailnet_ephemeral": "bool", "remote.tailnet": "enum", "ui.splash": "bool", "warden.max": "number", "auto.mode": "enum",
-		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "models.claude.cheap": "text", "linear.key_env": "text"} {
+		"auto.sources": "list", "linear.team": "list", "git.branch": "text", "linear.key_env": "text"} {
 		if got, _ := KindOf(key); got != want {
 			t.Errorf("KindOf(%s) = %s, want %s", key, got, want)
 		}
@@ -98,13 +98,13 @@ func TestNormalizeRoleChains(t *testing.T) {
 			t.Errorf("Normalize(roles.btw, %q) accepted", in)
 		}
 	}
-	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main"} {
-		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, cheap, strong, decisions, btw") {
+	for _, key := range []string{"roles.mian", "roles.main.x", "roles.Main", "roles.cheap", "roles.strong", "roles.decisions"} {
+		if _, _, err := Normalize(key, "claude:opus"); err == nil || !strings.Contains(err.Error(), "the roles are main, btw") {
 			t.Errorf("Normalize(%s) err = %v, want an unknown role error listing the roles", key, err)
 		}
 	}
-	if k, _ := KindOf("roles.cheap"); k != "list" {
-		t.Errorf("roles.cheap kind = %s", k)
+	if k, _ := KindOf("roles.main"); k != "list" {
+		t.Errorf("roles.main kind = %s", k)
 	}
 }
 
@@ -236,6 +236,66 @@ func TestOwnerOnlyCoversLimitsMergeAndDestinations(t *testing.T) {
 	for _, k := range []string{"notify.style", "notify.kinds"} {
 		if OwnerOnly(k) {
 			t.Errorf("%s is not owner-only", k)
+		}
+	}
+}
+
+// One status never both asks for a spec and approves the build, whichever setting is saved last.
+func TestApplyRefusesAStatusWithTwoJobs(t *testing.T) {
+	setup(t)
+	apply := func(k, v string) error { _, _, _, err := Apply(false, k, v); return err }
+	for _, c := range []struct {
+		key, value string
+		ok         bool
+	}{
+		{"auto.statuses", "Approved, Ready", true},
+		{"auto.spec_statuses", "Accepted, approved", false},
+		{"auto.spec_statuses", "Accepted", true},
+		{"auto.statuses", "Approved,ACCEPTED", false},
+		{"auto.spec_review_status", "ready", false},
+		{"auto.spec_review_status", "accepted", false},
+		{"auto.spec_review_status", " Spec in review ", true},
+		{"auto.statuses", "spec in review", false},
+		{"auto.spec_statuses", "Spec in review", false},
+		{"auto.spec_statuses", "", true},
+		{"auto.statuses", "Accepted", true},
+	} {
+		if err := apply(c.key, c.value); (err == nil) != c.ok || err != nil && !strings.Contains(err.Error(), "auto.statuses") && !strings.Contains(err.Error(), "auto.spec_statuses") {
+			t.Errorf("%s = %q: %v, want ok %v", c.key, c.value, err, c.ok)
+		}
+	}
+}
+
+func TestSkillsOffIsSetAsAList(t *testing.T) {
+	if v, _, err := Normalize("kit.skills_off", "hush,pdf"); err != nil || v != "hush,pdf" {
+		t.Fatalf("%q %v", v, err)
+	}
+}
+
+func TestStackCommandsAreSavedInTheRepoOnly(t *testing.T) {
+	t.Setenv("SMITHY_CONFIG", filepath.Join(t.TempDir(), "config.json"))
+	if _, _, _, err := Apply(false, "stack.test", "make test"); err == nil || !strings.Contains(err.Error(), "--repo") {
+		t.Fatalf("saved for the user, where nothing reads it: %v", err)
+	}
+}
+
+func TestSpans(t *testing.T) {
+	for _, c := range []struct {
+		key, value string
+		ok         bool
+	}{
+		{"session.max", "19", false}, {"session.max", "20", true}, {"session.max", "101", false},
+		{"auto.max_per_day", "0", true}, {"auto.max_per_day", "49", false}, {"auto.max_per_day", "200", true},
+		{"usage.interval", "0", false}, {"usage.interval", "5", true}, {"usage.timeout", "121", false}, {"usage.timeout", "many", false},
+		{"warden.max", "0", false}, {"session.goal_max_turns", "0", true}, {"session.goal_max_turns", "-1", false},
+	} {
+		if _, err := typed(c.key, c.value); (err == nil) != c.ok {
+			t.Errorf("%s=%s: %v", c.key, c.value, err)
+		}
+	}
+	for k := range spans {
+		if !numbers[k] {
+			t.Errorf("%s has limits but is not a number", k)
 		}
 	}
 }

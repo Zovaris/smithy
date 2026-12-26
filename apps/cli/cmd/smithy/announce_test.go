@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents"
@@ -60,5 +63,26 @@ func TestAnnounceKeepsRealChildren(t *testing.T) {
 				t.Fatalf("announced %d sessions, want 1", n)
 			}
 		})
+	}
+}
+
+func TestPromptTitleIsTheFirstLineThatSaysSomething(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"# Fix the login\n\nIt fails.":     "Fix the login",
+		"\n---\n\nReview pull request 9\n": "Review pull request 9",
+		"\n\n":                             "",
+		strings.Repeat("word ", 40):        strings.TrimSpace(strings.Repeat("word ", 16)) + "…",
+	} {
+		f := filepath.Join(t.TempDir(), "p.md")
+		if err := os.WriteFile(f, []byte(in), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := promptTitle(f); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	if got := promptTitle("/no/such/file"); got != "" {
+		t.Errorf("missing file: %q", got)
 	}
 }

@@ -43,7 +43,7 @@ the failing test first, runs tasks in parallel and keeps every pull request gree
 - **PRs stay green.** CI fixes, rebases and review threads are handled for you.
 - **You decide.** Nothing reaches production without your yes.
 - **Learns with your yes.** Lessons backed by evidence go into your repo's standards.
-- **Runs unattended.** Label an issue `auto` and it gets built.
+- **Runs unattended.** Label an issue `auto`, or move it to a status you choose, and it gets built.
 - **Any harness.** Claude Code, Codex, OpenCode, Cursor, Antigravity CLI, Copilot CLI, Grok Build, Pi, DeepSeek Harness, Qwen Code and FreeHand.
 - **One roster.** Your models with a tier and the roles each may do; agents spawn children by role on any harness, up to a depth you set (1-5).
 - **Desktop app.** One window for every session, on macOS, Linux and Windows.
@@ -135,7 +135,9 @@ More options: [docs/install.md](docs/install.md).
 
 ## Autonomous mode
 
-Label an issue `auto` on GitHub or Linear, and smithy builds it unattended and reports back.
+Label an issue `auto` on GitHub or Linear, or move it to a Linear status you choose, and smithy builds it
+unattended and reports back. It can also [talk and build in a chat](docs/autonomous.md#a-bot-in-a-chat) and
+[write a spec first](docs/autonomous.md#a-spec-first).
 
 ![How autonomous mode works](docs/auto.svg)
 
@@ -143,7 +145,7 @@ Autonomous mode and the repo watcher are off by default; you turn each on.
 
 ```bash
 smithy config set auto.sources github,linear
-smithy auto on         # builds labeled issues in the daemon; smithy auto off stops it
+smithy auto on         # builds approved issues in the daemon; smithy auto off stops it
 smithy auto serve      # the same without the harness; Esc/q stops it
 smithy tend fix        # the daemon fixes batch PRs; smithy tend watch only shows them, smithy tend off stops it
 smithy status          # the daemon's services, one line each
@@ -185,6 +187,7 @@ smithy wait pr:42                    # until checks finish, merge, conflict or r
 smithy status                        # every task list and batch on this machine
 smithy receipt run -- go test ./...  # record a test run for the PR
 smithy scan                          # secrets in what the change adds
+smithy rules                         # which AGENTS.md rules a CI check or hook can enforce
 ```
 
 `smithy help` lists the commands by task; `smithy help <command>` shows usage, flags and
@@ -215,9 +218,10 @@ from your phone.
 | **Home (light)** | **Home (dark)** |
 | ![Web home in light, An Iron Forge](docs/demo/web-home-light-1440.png) | ![Web home in dark, An Iron Forge](docs/demo/web-home-dark-1440.png) |
 
-The web and the desktop app have the same pages as the TUI. Settings → Roster edits your models, roles and limits (spawn depth 1-5, default 3). The sidebar keeps Decisions,
-Sessions, Stats and Projects; Board, Plans, Usage, Bench, Automations and Memory sit under More.
-The home screen shows one of 20 public-domain paintings, light or dark with the theme.
+The web and the desktop app have the same pages as the TUI. Settings → Models edits your models, roles and limits (spawn depth 1-5, default 3). Your bots
+and the sessions that move stand in a row at the top; every page opens from the grid at its right or
+from the search (⌘K or Ctrl+K). Behind the home stands the light of the bot you write to, a
+public-domain painting, flowing lines or nothing (Settings → Appearance).
 `smithy web open` opens the web; install it as an app from Chrome, or with Add to Home Screen on
 iOS.
 
@@ -233,7 +237,9 @@ Every key and command: [docs/harness-guide.md](docs/harness-guide.md).
 - [Settings](docs/settings.md)
 - [Roster, roles and spawn](docs/roster.md)
 - [Autonomous mode](docs/autonomous.md)
+- [Always-on in Docker, with Discord and Linear](docs/docker.md)
 - [Harnesses](docs/harnesses.md)
+- [Skills, tools and apps](docs/apps.md)
 - [Chat and TUI guide](docs/harness-guide.md)
 - [Workflows and cron](docs/workflows.md)
 - [For AI agents](docs/agents.md)
@@ -252,5 +258,7 @@ Ideas borrowed from [firstmate](https://github.com/kunchenguid/firstmate),
 
 ## License
 
-[Apache-2.0](LICENSE). The smithy name, logo and app icon are not licensed: see
+[Apache-2.0](LICENSE). The web app's icons are [Lucide](https://lucide.dev) (ISC) and, for the logos of agents
+and apps, [Simple Icons](https://simpleicons.org) (CC0); the bots' faces started from
+[Winkfold](https://winkfold.akoder.xyz/) (MIT). The smithy name, logo and app icon are not licensed: see
 [TRADEMARKS.md](TRADEMARKS.md).

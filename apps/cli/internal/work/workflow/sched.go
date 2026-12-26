@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -163,14 +164,20 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 	if every <= 0 {
 		every = 5 * time.Minute
 	}
-	for _, s := range sc.Store.Enabled() {
+	on := sc.Store.Enabled()
+	sc.forget(on)
+	for _, s := range on {
 		switch {
 		case s.GitHub != nil && s.GitHub.Event != EventPRMerged && sc.GitHub != nil:
 			sc.mu.Lock()
 			sc.init()
-			due := now.Sub(sc.polled[s.Name]) >= every
+			gap := every
+			if s.Task != nil && s.Task.Channel != "" { // what happens meanwhile comes in one run
+				gap = max(gap, MinGap)
+			}
+			due := now.Sub(sc.polled[s.key()]) >= gap
 			if due {
-				sc.polled[s.Name] = now
+				sc.polled[s.key()] = now
 			}
 			sc.mu.Unlock()
 			if due {
@@ -180,6 +187,23 @@ func (sc *Scheduler) Tick(ctx context.Context, now time.Time) {
 			sc.watch(ctx, s, now)
 		}
 	}
+}
+
+// key is what a schedule's last look is kept under: another trigger under the same name starts anew.
+func (s Schedule) key() string { return s.Name + "\x00" + s.Trigger() + "\x00" + s.Dir }
+
+// forget drops the last look at every schedule that is not on, so one turned on again starts from what is
+// there then and does not run for what happened while it was off.
+func (sc *Scheduler) forget(on []Schedule) {
+	keep := map[string]bool{}
+	for _, s := range on {
+		keep[s.key()] = true
+	}
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	maps.DeleteFunc(sc.seen, func(k string, _ map[string]bool) bool { return !keep[k] })
+	maps.DeleteFunc(sc.polled, func(k string, _ time.Time) bool { return !keep[k] })
+	maps.DeleteFunc(sc.snaps, func(k string, _ map[string]string) bool { return !keep[k] })
 }
 
 func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
@@ -194,10 +218,10 @@ func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	sc.mu.Lock()
-	seen, primed := sc.seen[s.Name]
+	seen, primed := sc.seen[s.key()]
 	if !primed {
 		seen = map[string]bool{}
-		sc.seen[s.Name] = seen
+		sc.seen[s.key()] = seen
 	}
 	var fresh []Event
 	for _, e := range evs {
@@ -213,13 +237,34 @@ func (sc *Scheduler) github(ctx context.Context, s Schedule, now time.Time) {
 		return
 	}
 	b, _ := json.Marshal(fresh)
-	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, "", now) {
+	note := ""
+	if s.Task != nil {
+		note = itemLinks(fresh)
+	}
+	if !sc.fire(ctx, s, TriggerGitHub, map[string]string{"event": string(b)}, note, now) {
 		sc.mu.Lock()
 		for _, e := range fresh {
 			delete(seen, e.ID)
 		}
 		sc.mu.Unlock()
 	}
+}
+
+// maxLinks is how many items a task's run is told about.
+const maxLinks = 20
+
+// itemLinks tells a task's session what started it: the addresses only, never a title somebody wrote.
+func itemLinks(evs []Event) string {
+	var out []string
+	for _, e := range evs {
+		if itemURLRe.MatchString(e.URL) && len(out) < maxLinks {
+			out = append(out, "- "+e.URL)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "What started this run:\n" + strings.Join(out, "\n")
 }
 
 // snapshot is path → size and mtime for a file, or every file under a folder (no .git or
@@ -252,8 +297,8 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 	cur := snapshot(s.Watch)
 	sc.mu.Lock()
 	sc.init()
-	prev, primed := sc.snaps[s.Name]
-	sc.snaps[s.Name] = cur
+	prev, primed := sc.snaps[s.key()]
+	sc.snaps[s.key()] = cur
 	sc.mu.Unlock()
 	if !primed {
 		return
@@ -275,7 +320,7 @@ func (sc *Scheduler) watch(ctx context.Context, s Schedule, now time.Time) {
 	sort.Strings(changed)
 	if !sc.fire(ctx, s, TriggerWatch, map[string]string{"changed": strings.Join(changed, "\n")}, "", now) {
 		sc.mu.Lock()
-		sc.snaps[s.Name] = prev
+		sc.snaps[s.key()] = prev
 		sc.mu.Unlock()
 	}
 }
@@ -349,6 +394,8 @@ func GitHubEvents(ctx context.Context, dir string, t GitHubTrigger) ([]Event, er
 		cmd = `gh api 'repos/{owner}/{repo}/dependabot/alerts?state=open' --jq '[.[] | {id: (.number|tostring), title: (.security_advisory.severity + " " + .dependency.package.name + ": " + .security_advisory.summary), url: .html_url}]'`
 	case EventPRRed:
 		cmd = `gh pr list --state open --limit 50 --json number,title,url,headRefOid,statusCheckRollup --jq '[.[] | select([.statusCheckRollup[]? | (.conclusion // .state)] | any(. == "FAILURE" or . == "ERROR")) | {id: ((.number|tostring) + "@" + .headRefOid), title, url}]'`
+	case EventPROpened:
+		cmd = `gh pr list --state open --limit 50 --json number,title,url --jq '[.[] | {id: (.number|tostring), title, url}]'`
 	case EventIssue:
 		if strings.ContainsAny(t.Label, `'"\`+"`$") {
 			return nil, fmt.Errorf("label holds a quote")

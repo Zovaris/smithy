@@ -18,8 +18,9 @@ const TaskPrefix = "task-"
 const taskMinutes = 60
 
 var (
-	prURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
-	clockRe = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
+	prURLRe   = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+$`)
+	itemURLRe = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(pull|issues|security/dependabot)/[0-9]+$`)
+	clockRe   = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
 )
 
 // Task is a scheduled task's one agent step: Prompt sent to a new session with Agent, Model and
@@ -31,11 +32,18 @@ type Task struct {
 	Model    string `json:"model,omitempty"`
 	Effort   string `json:"effort,omitempty"`
 	Template string `json:"template,omitempty"`
+	// Channel makes it a routine of a bot: it runs as Bot ("": the channel's own) and what it says is
+	// posted in this chat channel, by its key (<app>/<id>).
+	Channel string `json:"channel,omitempty"`
+	Bot     string `json:"bot,omitempty"`
 }
 
 func (t Task) validate(name, workflow string) error {
 	if strings.TrimSpace(t.Prompt) == "" {
 		return fmt.Errorf("task %s: needs a prompt", name)
+	}
+	if t.Bot != "" && t.Channel == "" {
+		return fmt.Errorf("task %s: a bot needs the channel it posts in", name)
 	}
 	if workflow != TaskPrefix+name || !nameRe.MatchString(workflow) {
 		return fmt.Errorf("task %s: name: use a-z, 0-9 and -, at most %d characters", name, 48-len(TaskPrefix))
@@ -180,12 +188,11 @@ func (sc *Scheduler) RunTask(ctx context.Context, name string) error {
 func (sc *Scheduler) Missed(now time.Time) {
 	st := sc.Store.state()
 	for _, s := range sc.Store.Enabled() {
-		c, err := ParseCron(s.Cron)
-		if s.Cron == "" || err != nil {
+		if s.Cron == "" {
 			continue
 		}
 		var last time.Time
-		for n, i := c.Next(st.Since[s.Name]), 0; !n.IsZero() && !n.After(now) && i < 100000; n, i = c.Next(n), i+1 {
+		for n, i := s.NextRun(st.Since[s.Name]), 0; !n.IsZero() && !n.After(now) && i < 100000; n, i = s.NextRun(n), i+1 {
 			last = n
 		}
 		if last.IsZero() || now.Sub(last) <= sc.Store.grace() {
@@ -322,10 +329,20 @@ func Words(spec string) string {
 // Words says s's trigger in plain words.
 func (s Schedule) Words() string {
 	switch {
+	case s.Cron != "" && s.TZ != "":
+		return Words(s.Cron) + " (" + s.TZ + ")"
 	case s.Cron != "":
 		return Words(s.Cron)
 	case s.GitHub != nil && s.GitHub.Event == EventPRMerged:
 		return "when a PR merges in " + s.GitHub.Repo
+	case s.GitHub != nil && s.GitHub.Event == EventPROpened:
+		return "when a pull request is opened"
+	case s.GitHub != nil && s.GitHub.Event == EventPRRed:
+		return "when the checks of a pull request fail"
+	case s.GitHub != nil && s.GitHub.Event == EventIssue:
+		return "when an issue gets the label " + s.GitHub.Label
+	case s.GitHub != nil && s.GitHub.Event == EventDependabot:
+		return "when Dependabot reports a vulnerability"
 	case s.Watch != "":
 		return "when " + s.Watch + " changes"
 	}

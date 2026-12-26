@@ -19,19 +19,22 @@ var advGroups = []struct {
 	prefixes []string
 }{
 	{"Batches", []string{"tasks.", "git.", "warden.", "route.", "stack.", "ci.", "ask."}},
+	{"Permissions", []string{"agent.permissions", "files."}},
 	{"Tend", []string{"tend."}},
 	{"Watch", []string{"watch."}},
 	{"Guard", []string{"guard."}},
 	{"Decisions", []string{"decide."}},
 	{"Sandbox", []string{"auto.sandbox"}},
 	{"Serve", []string{"serve", "auto.", "pool."}},
-	{"Daemon", []string{"daemon.", "remote.", "client.", "webhooks.", "schedule.", "usage."}},
+	{"Remote access", []string{"remote.", "daemon.allow", "daemon.listen", "daemon.origins", "daemon.trusted_"}},
+	{"Daemon", []string{"daemon.", "client.", "webhooks.", "schedule.", "usage."}},
 	{"Model roles", []string{"roles."}},
-	{"Sessions", []string{"session.", "sessions.", "context.", "shell.", "btw.", "files."}},
+	{"Sessions", []string{"session.", "sessions.", "context.", "shell.", "btw."}},
 	{"Agent", []string{"agent.", "kit.", "models."}},
 	{"Chat apps", []string{"connect.", "notify."}},
 	{"Board and Linear", []string{"board.", "linear."}},
 	{"Look", []string{"ui.", "chat."}},
+	{"About you", []string{"you.", "people"}},
 }
 
 // advGroup is the topic an Advanced setting is listed under; "Other" for an unknown prefix.
@@ -47,7 +50,7 @@ func advGroup(k string) string {
 }
 
 // notifyKinds are the notification kinds a chat app can send.
-var notifyKinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited"}
+var notifyKinds = []string{"pr_ready", "blocked", "stuck", "decision", "orchestrator_failed", "serve_down", "cap_reached", "limited", "spec_written", "spec_failed", "pr_merged", "ci_red", "report"}
 
 // listChoices are the values a comma-list setting picks from; nil when any text goes.
 func listChoices(r api.SettingRow) []string {

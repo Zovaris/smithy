@@ -23,7 +23,10 @@ auto.sources board; the auto label and filters apply as for any source.
   list [--state <state>] [--json]        states: todo in_progress blocked review done canceled
   show <id> [--json]                     id is 12 or B-12
   set <id> [--state s] [--title t] [--body b] [--priority p] [--labels a,b] [--blocked-by ids]
-           [--branch b] [--pr <url>]     a Linear task's title, body, priority, labels come from Linear
+           [--branch b] [--pr <url>] [--status <name>]
+           a Linear task's title, body, priority, labels and status come from Linear; with
+           auto.spec_statuses set, a local task's status asks for a spec (--status Accepted) or
+           approves the build (--status Approved); "" clears it
   claim <id> --by <name> [--ttl 30m] | claim <id> --release --by <name>
   sync                                   pull Linear edits, push states and PRs (board.linear_sync true)`
 
@@ -129,7 +132,7 @@ func run(b *Board, sub string, pos []string, f map[string]string, out io.Writer)
 			return json.NewEncoder(out).Encode(t)
 		}
 		fmt.Fprintln(out, line(t))
-		for _, kv := range [][2]string{{"labels", auto.Clean(strings.Join(t.Labels, ","))}, {"blocked by", ids(t.BlockedBy)},
+		for _, kv := range [][2]string{{"status", auto.Clean(t.LinearStatus)}, {"labels", auto.Clean(strings.Join(t.Labels, ","))}, {"blocked by", ids(t.BlockedBy)},
 			{"branch", auto.Clean(t.Branch)}, {"prs", auto.Clean(strings.Join(t.PRs, " "))}, {"claim", claim(t)}} {
 			if kv[1] != "" {
 				fmt.Fprintf(out, "%s: %s\n", kv[0], kv[1])
@@ -169,7 +172,11 @@ func run(b *Board, sub string, pos []string, f map[string]string, out io.Writer)
 		if !LinearSync() {
 			return fmt.Errorf("board: Linear sync is off; turn it on with smithy config set board.linear_sync true")
 		}
-		lin, err := linear.Open(auto.Settings{})
+		s, err := auto.LoadSettings()
+		if err != nil {
+			return err
+		}
+		lin, err := linear.Open(s)
 		if err != nil {
 			return err
 		}

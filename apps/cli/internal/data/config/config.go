@@ -4,6 +4,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/fsx"
@@ -28,6 +28,14 @@ type Setting struct{ Key, Default, UsedBy, Meaning string }
 
 // Known lists every setting `smithy config list` shows.
 var Known = []Setting{
+	{"you.name", "", "every session and bot", "what to call you"},
+	{"you.language", "", "every session and bot", "the language you are answered in; empty: the one you write in"},
+	{"you.talk", "", "every session and bot", "how you like to be talked to: short (and direct), warm, why (explains the why) or challenge (challenges you); empty: smithy's own way"},
+	{"you.words", "", "every session and bot", "how you like to be talked to, in your own words"},
+	{"you.work", "", "every session and bot", "what you work on"},
+	{"you.accounts", "", "bots", "your accounts in chat apps, a comma list of <app>:<user id>; the only person an app's channels hear is taken for you"},
+	{"you.asked", "false", "smithy web, bots", "true once smithy asked you who you are; it never asks again"},
+	{"people", "", "bots", "what the other people in your chat channels told smithy about themselves, by account"},
 	{"tasks.location", "repo", "smelt plan", "where task lists live: repo, local (~/.smithy/plans) or board"},
 	{"tasks.commit", "ask", "smelt plan", "commit specs and tasks (docs/specs) or keep them out of git (.docs/specs)"},
 	{"git.branch", "{type}/{key}-{slug}", "smelt warden", "branch name template: {type} feat/fix/docs/refactor/test/chore, {key} ticket or task id, {slug} from the title"},
@@ -43,6 +51,7 @@ var Known = []Setting{
 	{"warden.worker_model", "route", "warden", "route: pick cheap/mid/strong per task; session: same model as the parent session; or one model name for every worker"},
 	{"route.domain", "", "smithy route", "comma list of the product's own nouns (secret for a secret scanner) that never count as risk"},
 	{"agent.effort", "medium", "smelt warden scout tend", "reasoning effort for every agent smithy starts: low or medium; anything higher is capped at medium"},
+	{"agent.permissions", "default", "smithy agent", "default: each agent CLI keeps its permission checks, and unattended runs an allow-list; bypass: every one runs without them, for a machine or container of its own. Read from the user settings only; the Docker image starts with bypass"},
 	{"ask.timeout", "10", "use-smithy smelt warden", "minutes to wait for the user's answer to a decision before smithy consult picks (0 = don't start the timer: wait for the answer)"},
 	{"agent.code_mode", "false", "smithy agent --backend api", "true: the API loop also offers run_code, one sandboxed JavaScript program (QuickJS in WebAssembly: 64 MB, 30 s, no files or network) that calls the tools; off until the benchmark shows it saves tokens"},
 	{"agent.timeout", "90", "smelt warden", "minutes before smithy agent kills a headless agent (0 = no limit)"},
@@ -66,8 +75,11 @@ var Known = []Setting{
 	{"decide.enabled", "true", "smithy decide", "false after three failed calls in a row; set true to turn it back on"},
 	{"decide.timeout", "3000", "smithy decide", "milliseconds before a decide call is dropped"},
 	{"auto.sources", "github", "smithy auto", "comma list of issue sources to poll: github, linear, board"},
-	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label; all: every issue that passes the source's filters"},
+	{"auto.mode", "labeled", "smithy auto", "labeled: only issues with the auto.label label or in an auto.statuses status; all: every issue that passes the source's filters"},
 	{"auto.label", "auto", "smithy auto", "label that opts an issue in (auto.mode labeled)"},
+	{"auto.statuses", "", "smithy auto", "comma list of status names that also opt an issue in, label or not (e.g. Approved); moving it out and back queues it again; Linear, and the board with board.linear_sync; empty = off"},
+	{"auto.spec_statuses", "", "smithy auto", "ask for a spec, not a build (comma list, e.g. Accepted): a read-only agent writes it below the issue's text, and a person approves it by moving the issue to one of auto.statuses; empty = no spec step"},
+	{"auto.spec_review_status", "", "smithy auto", "status an issue moves to once its spec is written (e.g. Spec in review); empty = it stays where it is"},
 	{"auto.model_prefix", "model:", "smithy auto", "label prefix for the worker tier (model:cheap, model:mid, model:strong)"},
 	{"auto.speed_prefix", "speed:", "smithy auto", "label prefix for the smelt speed (speed:fast, speed:normal, speed:full)"},
 	{"auto.max_per_day", "50", "smithy auto", "issues launched per local calendar day, 0 = no daily limit (new values: 0 or 50 to 200; a value saved before stays as saved); the rest stay queued (an auto.hours window across midnight can launch up to 2x this overnight)"},
@@ -93,32 +105,33 @@ var Known = []Setting{
 	{"remote.tailnet_tags", "", "smithy remote on --tailnet", "comma list of ACL tags (tag:server) the embedded node advertises; a tagged node has no user login, so daemon.allow is not offered"},
 	{"remote.tailnet_ephemeral", "false", "smithy remote on --tailnet", "true: the embedded node is removed from the tailnet soon after it goes offline"},
 	{"remote.tailnet_control_url", "", "smithy remote on --tailnet", "the coordination server for the embedded node, e.g. a Headscale URL (best effort); empty: Tailscale's"},
-	{"daemon.trusted_proxies", "", "smithy daemon", "comma list of IPs or CIDRs of reverse proxies in front of the daemon whose X-Forwarded-For or CF-Connecting-IP names the real client, for the pairing lockout and devices' last address; empty: every proxied client shares one lockout bucket (the global pairing cap still bounds guessing)"},
+	{"daemon.trusted_proxies", "", "smithy daemon", "comma list of IPs or CIDRs of reverse proxies in front of the daemon whose X-Forwarded-For or CF-Connecting-IP names the real client, for the pairing lockout and devices' last address; empty: every proxied client shares one lockout bucket (the global pairing cap still bounds guessing); the container port (SMITHY_DAEMON_LISTEN_ALL) serves these addresses besides the Docker host, over plain HTTP, so list only a proxy that ends TLS and reaches the daemon without crossing a network"},
 	{"daemon.origins", "", "smithy daemon", "comma list of exact page origins (https://host[:port]; http only on localhost) a detached web client, such as the PWA hosted elsewhere, may call the API from: CORS for exactly those origins, no wildcard, no cookies, the client still needs a token or a daemon.allow login; empty: off, only the daemon's own page"},
 	{"auto.enabled", "false", "smithy auto on|off", "the switch for auto mode: the daemon polls auto.sources and launches only while true; read from the user settings only; a running daemon picks it up on its next tick"},
 	{"auto.paused", "false", "smithy auto", "true holds launches while auto is on (auto.enabled): smithy auto take and serve start nothing until it is false again; polling goes on"},
-	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, read from the user settings only); empty = the one smithy agent detects"},
+	{"auto.agent", "", "smithy auto serve", "agent CLI for serve's orchestrator and the spec step (claude, codex, opencode…, pool: any smithy pool account, or api:<provider>/<model>: smithy's own loop on your key, read from the user settings only); empty = the one smithy agent detects"},
+	{"auto.model", "", "smithy agent", "the model every worker auto mode launches runs on, <agent>:<model>[#low|#medium] (e.g. opencode:openrouter/deepseek/deepseek-chat); it wins over the roster, tiers and auto.retry_stronger; read from the user settings only; empty = the roster or the warden's tier"},
 	{"pool.order", "", "smithy agent", "comma list of harnesses a pool run (AGENT_CLI or auto.agent pool) tries in order, e.g. claude,codex: it stays on the first with a free account, falls back when all of that harness's accounts are limited (logged as pool_fallback) and goes back once a limit resets; empty = least recently used account of any harness"},
 	{"auto.session_hours", "3", "smithy auto serve", "hours one orchestrator session may run before smithy agent ends it (its workers keep going)"},
 	{"auto.sandbox", "off", "smithy agent", "isolation for unattended workers (--profile auto) on top of the allow-list: off or native (the OS sandbox: Seatbelt on macOS, bubblewrap on Linux; claude, codex and the api loop shell); fails closed: a worker whose sandbox can't start is not started; auto.sandbox* are read from the user settings only, never a repo's"},
 	{"auto.sandbox_domains", "", "smithy agent", "comma list of extra hosts a native-sandboxed worker may reach (github.com, api.github.com, api.anthropic.com, api.linear.app always)"},
 	{"auto.sandbox_weaker_net", "true", "smithy agent", "macOS native sandbox: enableWeakerNetworkIsolation so gh and other Go CLIs can verify TLS (opens the system TLS trust service to the worker); false turns it off and gh then fails inside workers"},
 	{"ci.none", "false", "smithy verify", "true: this repo has no CI, so verify, wait and pr merge take a fresh passing local test receipt (smithy receipt run, clean tree, tests ran) on the PR's head commit as green instead of PR checks; no such receipt keeps the PR pending. false: PR checks only, and no checks is never green"},
-	{"auto.merge", "manual", "tend auto", "merge mode for auto batches (production stays the user's, always)"},
+	{"auto.merge", "manual", "tend auto", "merge mode for auto batches: manual, auto (all but the default branch), main (a chat's bot also merges its own pull requests there, once their checks pass)"},
 	{"notify.telegram.chat", "", "smithy auto serve", "Telegram chat id serve notifies (bot token: smithy auth set telegram); empty = no notifications"},
 	{"notify.style", "plain", "smithy auto serve", "Telegram message look: emoji (an icon per line) or plain (status tag, one monospace detail line, no emoji)"},
-	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited", "smithy auto serve", "comma list of notification kinds sent to Telegram"},
-	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat"},
+	{"notify.kinds", "pr_ready,blocked,stuck,decision,orchestrator_failed,serve_down,cap_reached,limited,spec_written,spec_failed,pr_merged,ci_red", "smithy daemon, smithy auto serve", "comma list of the events that send a message to your chat channels and browsers; report adds the weekly report"},
+	{"connect.telegram.notify", "", "smithy daemon", "Telegram notifications channel: numeric id of a supergroup with topics, alerts only, a topic per session; empty = notify.telegram.chat, none = no alerts"},
 	{"connect.telegram.chat", "", "smithy daemon", "Telegram chat channel: numeric id of a supergroup with topics; a new message starts a session in its own topic, replies continue it; empty = off"},
 	{"connect.telegram.kinds", "", "smithy daemon", "comma list of kinds the daemon's Telegram connector sends; empty = notify.kinds; notify.telegram.chat must be a supergroup with topics, the bot an admin that can manage topics"},
-	{"connect.telegram.users", "", "smithy daemon", "comma list of Telegram user ids whose buttons, topic replies and idea: messages count; empty = send only"},
-	{"connect.slack.notify", "", "smithy daemon", "Slack notifications channel id (C…), alerts only, a thread per session; empty = connect.slack.channel"},
+	{"connect.telegram.users", "", "smithy daemon", "comma list of Telegram user ids whose buttons, topic replies and messages count; empty = send only"},
+	{"connect.slack.notify", "", "smithy daemon", "Slack notifications channel id (C…), alerts only, a thread per session; empty = connect.slack.channel, none = no alerts"},
 	{"connect.slack.chat", "", "smithy daemon", "Slack chat channel id (C…); a new message starts a session in its thread, replies continue it; empty = off"},
 	{"connect.slack.channel", "", "smithy daemon", "Slack channel id (C…) the daemon's Slack connector posts in, a thread per session (tokens: smithy auth set slack and slack_app); empty = off"},
 	{"connect.push.kinds", "", "smithy daemon", "comma list of kinds the daemon sends as Web Push to browsers that turned on Notify this device; empty = notify.kinds"},
 	{"connect.slack.kinds", "", "smithy daemon", "comma list of kinds the daemon's Slack connector sends; empty = notify.kinds"},
 	{"connect.slack.users", "", "smithy daemon", "comma list of Slack user ids whose buttons and thread replies count; empty = send only"},
-	{"connect.discord.notify", "", "smithy daemon", "Discord notifications channel id, alerts only, a thread per session; empty = connect.discord.channel"},
+	{"connect.discord.notify", "", "smithy daemon", "Discord notifications channel id, alerts only, a thread per session; empty = connect.discord.channel, none = no alerts"},
 	{"connect.discord.chat", "", "smithy daemon", "Discord chat channel id in the same server; a new message starts a session in a thread on it, replies continue it; empty = off"},
 	{"connect.discord.channel", "", "smithy daemon", "numeric Discord text channel id the daemon's Discord connector posts in, a public thread per session (token: smithy auth set discord); empty = off"},
 	{"connect.discord.users", "", "smithy daemon", "comma list of Discord user ids whose buttons and thread replies count; empty = send only"},
@@ -135,9 +148,6 @@ var Known = []Setting{
 	{"session.model", "", "smithy daemon", "model a new CLI session passes to its agent (--model); the picker (/model) sets it and roles.main's primary follows; switching session.agent brings back that agent's last pick (session.models.<agent>); empty = the agent's own default"},
 	{"btw.model", "session", "smithy daemon", "model a /btw side thread runs on: session (the session's own harness and model) or <harness>:<model> (claude:haiku, opencode:deepseek/deepseek-chat, api:<provider>/<model>); the btw role's alias: roles.btw, when set, wins and adds fallbacks"},
 	{"roles.main", "", "smithy daemon", "model chain for new sessions: <agent>:<model> entries, first is the primary, the rest fallbacks on a usage limit, quota or auth error (claude:opus,codex:gpt-5); empty = session.agent and session.model"},
-	{"roles.cheap", "", "smithy agent --role cheap", "model chain for cheap workers; empty = models.<harness>.cheap"},
-	{"roles.strong", "", "smithy agent --role strong", "model chain for strong workers; empty = models.<harness>.strong"},
-	{"roles.decisions", "", "smithy consult", "model chain that settles decisions; empty = $CONSULT_MODEL, else strong; deprecated once a roster exists (its decide role)"},
 	{"roles.btw", "", "smithy daemon", "model chain for /btw side questions; session = the session's own agent and model; empty = btw.model, else session"},
 	{"session.goal_max_turns", "10", "smithy daemon", "turns the daemon sends on its own toward a session's /goal before it stops and leaves it to you"},
 	{"session.goal_max_cost", "5", "smithy daemon", "USD of reported agent cost a /goal loop may spend before it stops (unknown cost counts as 0); 0 = no cost cap"},
@@ -151,10 +161,17 @@ var Known = []Setting{
 	{"context.limit_models", "", "smithy daemon, smithy agent", "context window cap per model, comma separated model=size: claude-opus-4-1=600k; overrides context.limit_providers and context.limit"},
 	{"kit.mcp", "true", "smithy agent", "false: driven CLIs don't get smithy's own MCP server (smithy mcp); /skills in the TUI and the web Setup screen toggle it"},
 	{"kit.skills", "", "smithy agent", "comma list of installed skills linked into every driven CLI that takes skills (claude, codex, opencode, pi); /skills toggles them"},
+	{"kit.skills_off", "", "smithy agent", "comma list of skills that sessions of claude, codex and opencode started by smithy leave out, by name, wherever they come from; no skill file is touched. The web Skills page switches them"},
+	{"ui.sounds", "true", "web", "false turns every sound of the web and desktop app off"},
+	{"ui.sounds_needs", "true", "web", "a short sound when something needs you"},
+	{"ui.sounds_done", "true", "web", "a short sound when a session or a task finishes"},
+	{"ui.sounds_failed", "true", "web", "a short sound when something fails"},
+	{"ui.sounds_bot", "true", "web", "a short sound when a bot writes to you"},
+	{"ui.sounds_volume", "50", "web", "how loud the sounds are, 0 to 100"},
 	{"ui.theme", "steel", "smithy, smithy stats, web", "color theme the TUI and web share: steel (graphite, ember accent), frost, plum, moss, dune, dusk, rose, flexoki or tinta, each a full palette; /theme and the web palette pick it"},
 	{"ui.home_art", "random", "web (desktop app)", "Home background in the desktop app: random (a public-domain painting picked per launch, never the last one twice), 0 to 19 for one painting, or off"},
 	{"ui.home_art_vis", "60", "web (desktop app)", "how strongly the Home background shows, 0 to 100"},
-	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent sidebar over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
+	{"ui.transparency", "auto", "web (desktop app)", "the desktop window's translucent ground over the system material: auto (on for macOS, off elsewhere), on or off; never on Linux or with the system's Reduce transparency"},
 	{"ui.transparency_level", "75", "web (desktop app)", "how solid the translucent window's tint over the desktop is, 40 to 95 (percent); lower lets more of the desktop through"},
 	{"ui.voice", "", "web", "the voice read aloud uses: a voice name the browser lists, or empty for the system's default voice"},
 	{"ui.agent_tabs", "false", "smithy", "true shows the open sessions as tabs under the chat header; false puts an agents chip in the header that opens the agents panel (tab, /agents)"},
@@ -205,7 +222,14 @@ func repoTop() string {
 		return c.top
 	}
 	repoLookups.Add(1)
-	top := ghx.RepoRoot(cwd)
+	top := settingsTop(cwd)
+	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
+	return top
+}
+
+// settingsTop is the checkout whose .smithy holds dir's repo settings ("" outside a repo).
+func settingsTop(dir string) string {
+	top := ghx.RepoRoot(dir)
 	if top != "" {
 		if _, err := ghx.Run("git", "-C", top, "ls-files", "--error-unmatch", ".smithy/config.json"); err != nil {
 			if common, err := ghx.Run("git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil && filepath.Base(common) == ".git" {
@@ -215,13 +239,26 @@ func repoTop() string {
 			}
 		}
 	}
-	repoMemo.Store(&repoCache{cwd: cwd, top: top, at: time.Now()})
 	return top
 }
 
 // loadFile reads a settings file; a missing or empty file is an empty object, and one that
 // exists but isn't a JSON object is an error naming the file, so it is never taken as unset.
-func loadFile(file string) (map[string]any, error) {
+func loadFile(file string) (map[string]any, error) { return load(file, json.Unmarshal) }
+
+// loadExact is loadFile for a file that is written back: its numbers keep every digit.
+func loadExact(file string) (map[string]any, error) {
+	return load(file, func(b []byte, v any) error {
+		if !json.Valid(b) {
+			return json.Unmarshal(b, v) // its error names the place; a Decoder would stop at the first value
+		}
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber()
+		return d.Decode(v)
+	})
+}
+
+func load(file string, decode func([]byte, any) error) (map[string]any, error) {
 	m := map[string]any{}
 	if file == "" {
 		return m, nil
@@ -236,7 +273,7 @@ func loadFile(file string) (map[string]any, error) {
 	if len(bytes.TrimSpace(b)) == 0 {
 		return m, nil
 	}
-	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+	if err := decode(b, &m); err != nil || m == nil {
 		if err == nil {
 			err = errors.New("null")
 		}
@@ -453,9 +490,29 @@ func Snapshot() func(key string) (string, string, error) {
 
 // UserOnly reports a key read from the user's settings only: it picks where a stored key goes
 // (provider.*, decide.url, usage.* for a usage script) or which env var is sent as one (*.key_env), so a checked-out repo
-// setting it could hand the user's key to another host.
+// setting it could hand the user's key to another host. The chat channels decide who can drive
+// agents, so they are the user's too.
 func UserOnly(key string) bool {
-	return key == "roster" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || strings.HasSuffix(key, ".key_env")
+	return channelKey(key) || Personal(key) || key == "roster" || key == "kit.skills_off" || strings.HasPrefix(key, "roster.") || strings.HasPrefix(key, "provider.") || strings.HasPrefix(key, "usage.") || key == "decide.url" || key == "auto.model" || key == "agent.permissions" || strings.HasSuffix(key, ".key_env")
+}
+
+// RepoOnly reports keys read from one repo's settings and never from the user's: stack.*, the commands
+// smithy stack could not detect there.
+func RepoOnly(key string) bool { return strings.HasPrefix(key, "stack.") }
+
+// ChannelsKey is the list of chat channels: a JSON list the connect package reads and checks.
+const ChannelsKey = "connect.channels"
+
+// CheckChannels validates a ChannelsKey value; the connect package sets it (it imports config).
+var CheckChannels func(raw string) error
+
+func channelKey(key string) bool {
+	for _, p := range []string{ChannelsKey, "connect.telegram", "connect.slack", "connect.discord"} {
+		if key == p || strings.HasPrefix(key, p+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // warnedRepo holds the repo file and key pairs already warned about, so each repo warns once.
@@ -489,6 +546,23 @@ func Get(key, fallback string) string {
 	return fallback
 }
 
+// GetIn is Get as run in the project folder dir: its repo's settings, then the user's. An empty dir
+// is the current folder.
+func GetIn(dir, key, fallback string) string {
+	if dir == "" {
+		return Get(key, fallback)
+	}
+	if top := settingsTop(dir); top != "" && !UserOnly(key) {
+		if v, ok := readKey(filepath.Join(top, ".smithy", "config.json"), key); ok {
+			return v
+		}
+	}
+	if v, ok := readKey(UserFile(), key); ok {
+		return v
+	}
+	return cmp.Or(defaultOf(key), fallback)
+}
+
 // Set writes key = value into file; value is stored as JSON when it parses as JSON.
 func Set(file, key, value string) error {
 	if err := ValidKey(key); err != nil {
@@ -502,7 +576,7 @@ func Set(file, key, value string) error {
 }
 
 func set(file, key, value string) error {
-	m, err := loadFile(file)
+	m, err := loadExact(file)
 	if err != nil {
 		return err
 	}
@@ -510,18 +584,26 @@ func set(file, key, value string) error {
 	if err := json.Unmarshal([]byte(value), &v); err != nil {
 		v = value
 	}
-	cur := m
+	// A number a float64 cannot hold exactly (a Discord id) stays text, or its last digits change.
+	if n, ok := v.(float64); ok && math.Abs(n) >= 1<<53 {
+		v = strings.TrimSpace(value)
+	}
+	put(m, key, v)
+	return writeJSON(file, m)
+}
+
+// put sets key in m, making the objects on the way.
+func put(m map[string]any, key string, v any) {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
 			next = map[string]any{}
-			cur[p] = next
+			m[p] = next
 		}
-		cur = next
+		m = next
 	}
-	cur[parts[len(parts)-1]] = v
-	return writeJSON(file, m)
+	m[parts[len(parts)-1]] = v
 }
 
 func writeJSON(file string, m map[string]any) error {
@@ -552,24 +634,27 @@ func Unset(file, key string) (bool, error) {
 }
 
 func unset(file, key string) (bool, error) {
-	m, err := loadFile(file)
-	if err != nil {
+	m, err := loadExact(file)
+	if err != nil || !drop(m, key) {
 		return false, err
 	}
-	cur := m
+	return true, writeJSON(file, m)
+}
+
+// drop removes key from m; it reports whether the key was there.
+func drop(m map[string]any, key string) bool {
 	parts := strings.Split(key, ".")
 	for _, p := range parts[:len(parts)-1] {
-		next, ok := cur[p].(map[string]any)
+		next, ok := m[p].(map[string]any)
 		if !ok {
-			return false, nil
+			return false
 		}
-		cur = next
+		m = next
 	}
-	if _, ok := cur[parts[len(parts)-1]]; !ok {
-		return false, nil
-	}
-	delete(cur, parts[len(parts)-1])
-	return true, writeJSON(file, m)
+	last := parts[len(parts)-1]
+	_, ok := m[last]
+	delete(m, last)
+	return ok
 }
 
 // Normalize returns the value to save for key and a note for the user.
@@ -585,8 +670,27 @@ func Normalize(key, value string) (string, string, error) {
 		}
 		return strings.TrimSpace(value), "", nil
 	}
+	if key == ChannelsKey || strings.HasPrefix(key, ChannelsKey+".") {
+		if key != ChannelsKey {
+			return "", "", fmt.Errorf("%s: edit the channels as a whole (smithy config set %s '<json>')", key, ChannelsKey)
+		}
+		if CheckChannels != nil {
+			if err := CheckChannels(value); err != nil {
+				return "", "", err
+			}
+		}
+		return strings.TrimSpace(value), "", nil
+	}
+	if Personal(key) {
+		v, err := normalizePersonal(key, value)
+		return v, "", err
+	}
 	if strings.HasPrefix(key, "roles.") {
 		return normalizeChain(key, value)
+	}
+	if key == "auto.model" && strings.TrimSpace(value) != "" && NormalPick != nil {
+		v, err := NormalPick(value)
+		return v, "", err
 	}
 	if strings.HasPrefix(key, "provider.") {
 		return normalizeProvider(key, value)
@@ -615,36 +719,18 @@ func Normalize(key, value string) (string, string, error) {
 	return "", "", fmt.Errorf("agent.effort must be low or medium, got %q", value)
 }
 
+// NormalPick checks an auto.model value and gives it as saved; the agents package sets it (it imports config).
+var NormalPick func(raw string) (string, error)
+
 // CheckRoster validates a roster value; the roster package sets it (it imports config).
 var CheckRoster func(raw string) error
 
-func tier(t string) bool { return t == "cheap" || t == "mid" || t == "strong" }
-
-// Model returns the user's model for a tier in the current harness.
-func Model(t string) (string, error) {
-	h, _ := harness.Detect()
-	return ModelFor(h, t)
-}
-
-// ModelFor returns the user's model for a tier in harness h.
-func ModelFor(h, t string) (string, error) {
-	v, ok, err := readKeyErr(UserFile(), "models."+h+"."+t)
-	if err != nil {
-		return "", err
-	}
-	if ok {
-		return v, nil
-	}
-	return "", ErrUnset
-}
-
 const usage = `usage: smithy config <command>
-  model <cheap|mid|strong>              model for this harness; exit 3 when unset
-  set-model <cheap|mid|strong> <name> [harness]
   get <key>                             effective value (repo, user, default); exit 3 when unset
   set [--repo] <key> <value>            value stored as JSON when it is JSON
   unset [--repo] <key>                  remove a saved value (back to the default)
   list                                  every setting: value, source, what it does
+Models per tier and role are the roster: smithy roster.
 Unset with no default: ask the user once, then save with set (--repo when it only applies here).`
 
 // readFail returns 3 for an unset value, else prints err and returns 1.
@@ -662,40 +748,7 @@ func Main(args []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	h, _ := harness.Detect()
 	switch args[0] {
-	case "model":
-		if len(args) < 2 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config model <cheap|mid|strong>")
-			return 2
-		}
-		m, err := Model(args[1])
-		if err != nil {
-			return readFail(err)
-		}
-		fmt.Println(m)
-	case "set-model":
-		if len(args) < 3 || !tier(args[1]) {
-			fmt.Fprintln(os.Stderr, "usage: smithy config set-model <cheap|mid|strong> <name> [harness]")
-			return 2
-		}
-		if len(args) > 3 {
-			h = args[3]
-		}
-		if h == "" || strings.ContainsAny(h, "/.") || strings.TrimSpace(h) != h {
-			fmt.Fprintf(os.Stderr, "bad harness name %q: no /, . or spaces, not empty\n", h)
-			return 2
-		}
-		if strings.TrimSpace(args[2]) == "" {
-			fmt.Fprintln(os.Stderr, "the model name is empty")
-			return 2
-		}
-		key := "models." + h + "." + args[1]
-		if err := Set(UserFile(), key, strconv.Quote(args[2])); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		fmt.Printf("saved %s = %s (%s)\n", key, args[2], UserFile())
 	case "get":
 		if len(args) < 2 {
 			return 2
@@ -765,16 +818,6 @@ func Main(args []string) int {
 			if _, err := loadFile(f); err != nil {
 				return readFail(err)
 			}
-		}
-		for _, t := range []string{"cheap", "mid", "strong"} {
-			v, ok := readKey(UserFile(), "models."+h+"."+t)
-			src := ""
-			if ok {
-				src = "user"
-			} else {
-				v = "unset"
-			}
-			fmt.Printf("%-16s %-14s %-8s %s model in %s\n", "models."+t, v, src, t, h)
 		}
 		for _, s := range Known {
 			v, src, err := Effective(s.Key)

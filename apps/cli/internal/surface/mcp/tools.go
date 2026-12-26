@@ -26,10 +26,6 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
-func BuiltinNames() []string {
-	return []string{"answer", "ask", "ask_parent", "await", "board_claim", "board_list", "board_set", "board_show", "cancel", "config_get", "config_set", "get", "inbox", "search", "secret_call", "send", "spawn", "start_session", "task_output", "task_run", "time"}
-}
-
 // SearchTool searches files under root (the run's working folder) with smithy search's engines and caps.
 func SearchTool(root string) Tool {
 	return Tool{Name: "search", Description: "Search file contents under the working folder (ripgrep when bundled; git ls-files; a walker). Returns path:line:text, capped.",

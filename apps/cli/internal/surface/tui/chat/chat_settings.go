@@ -20,7 +20,12 @@ type settingsAPI interface {
 	SetServe(ctx context.Context, on bool) error
 	Doctor(ctx context.Context) ([]string, error)
 	Tend(ctx context.Context) (api.TendList, error)
-	ConnectTest(ctx context.Context) (api.ConnectTestResult, error)
+	Channels(ctx context.Context) (api.ChannelList, error)
+	SaveChannel(ctx context.Context, e api.ChannelEdit) (api.ChannelsSaved, error)
+	RemoveChannel(ctx context.Context, e api.ChannelEdit) (api.ChannelsSaved, error)
+	SaveBot(ctx context.Context, app, bot string, t api.BotTokens) (api.ChannelsSaved, error)
+	RemoveBot(ctx context.Context, app, bot string) (api.ChannelsSaved, error)
+	ConnectTest(ctx context.Context, channel string) (api.ConnectTestResult, error)
 	SessionLinks(ctx context.Context, id string) (api.SessionLinks, error)
 	AddLink(ctx context.Context, id, ref string) (api.SessionLinks, error)
 	RemoveLink(ctx context.Context, id, ref string) (api.SessionLinks, error)
@@ -266,25 +271,22 @@ func (m chatView) settingsCommand(name, arg string) (tea.Model, tea.Cmd) {
 			}
 			return settingsDoneMsg{panel: tendPanel(l), tend: &l}
 		}
-	case name == "channels" && arg == "test":
-		m.system("sending a test message to every chat channel…")
+	case name == "channels" && len(f) > 0 && f[0] == "test":
+		only := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(arg), "test"))
+		if only == "" {
+			m.system("sending a test message to every chat channel…")
+		} else {
+			m.system("sending a test message to " + only + "…")
+		}
 		run = func(ctx context.Context) ([]string, error) {
-			r, err := api.ConnectTest(ctx)
+			r, err := api.ConnectTest(ctx, only)
 			if r.Error != "" {
 				r.Results = append(r.Results, r.Error)
 			}
 			return r.Results, err
 		}
-	case name == "channels":
-		return m, func() tea.Msg {
-			ctx, cancel := daemonCtx()
-			defer cancel()
-			s, err := api.Settings(ctx)
-			if err != nil {
-				return sessionErrMsg{what: "/channels", err: err}
-			}
-			return settingsDoneMsg{panel: channelsPanel(s)}
-		}
+	case name == "channels" && len(f) == 0:
+		return m.openChannels()
 	case name == "doctor":
 		m.info, m.overlay, m.pal = infoPanel{title: "Doctor", lines: []string{"running smithy doctor…"}}, overlayInfo, palette{}
 		return m, func() tea.Msg {
@@ -324,29 +326,6 @@ func keysPanel(s api.Settings) *infoPanel {
 	lines = append(lines, "#ADD OR REPLACE ONE", "-> smithy auth set <service>\tin a terminal; the key is read without echo",
 		"#SERVE", map[bool]string{true: "ok serve on\t/serve off pauses new work", false: "serve off (auto.paused)\t/serve on resumes it"}[s.Serve])
 	return &infoPanel{title: "API keys", lines: lines}
-}
-
-// channelsPanel is /channels: each chat connector's notifications and chat channel, how to set
-// them, and the test-send.
-func channelsPanel(s api.Settings) *infoPanel {
-	val := map[string]string{}
-	for _, r := range s.Settings {
-		val[r.Key] = r.Value
-	}
-	lines := []string{}
-	for _, svc := range []string{"telegram", "slack", "discord"} {
-		lines = append(lines, "#"+strings.ToUpper(svc))
-		for _, p := range []string{"notify", "chat"} {
-			k := "connect." + svc + "." + p
-			v := val[k]
-			if v == "" {
-				v = "unset"
-			}
-			lines = append(lines, k+" "+v+"\t/set "+k+" <id>")
-		}
-	}
-	lines = append(lines, "#TEST", "-> /channels test\tsends a test message to every channel set, from the current settings")
-	return &infoPanel{title: "Chat channels", lines: lines}
 }
 
 // tendPanel is /tend: the warden batch and chat session PRs the daemon tends, each with its status, tend's next

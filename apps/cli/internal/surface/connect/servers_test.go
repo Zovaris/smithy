@@ -14,9 +14,8 @@ func (c *calls) backend(name string) Backend {
 	return Backend{
 		Answer: func(id, answer, by string) error { c.got = append(c.got, name+" answer "+id+"="+answer); return nil },
 		Input:  func(s, text, by string) error { c.got = append(c.got, name+" input "+s+"="+text); return nil },
-		Intake: func(idea, by string) error { c.got = append(c.got, name+" idea "+idea); return nil },
-		Start: func(text, by string) (string, error) {
-			c.got = append(c.got, name+" start "+text)
+		Start: func(q Request) (string, error) {
+			c.got = append(c.got, name+" start "+q.Text)
 			return "s-" + name, nil
 		},
 		Free: func(id string) bool { return strings.HasPrefix(id, "ask:") },
@@ -26,7 +25,7 @@ func (c *calls) backend(name string) Backend {
 func serversHub(t *testing.T, c Connector, rec *calls) *Hub {
 	h := hub(t, c)
 	l := rec.backend("local")
-	h.Answer, h.Input, h.Intake, h.Start, h.Free = l.Answer, l.Input, l.Intake, l.Start, l.Free
+	h.Answer, h.Input, h.Start, h.Free = l.Answer, l.Input, l.Start, l.Free
 	h.Remotes = func() map[string]Backend { return map[string]Backend{"box": rec.backend("box")} }
 	return h
 }
@@ -83,9 +82,8 @@ func TestServerCommandPicksWhereChatsStart(t *testing.T) {
 		t.Fatalf("after /server box %q", got)
 	}
 	h.Handle(ctx, c, Inbound{Chat: true, Ref: "m9", Text: "fix it", By: "u"})
-	h.Handle(ctx, c, Inbound{Chat: true, Ref: "m8", Text: "idea: dark mode", By: "u"})
 	h.Handle(ctx, c, Inbound{Chat: true, Ref: "m7", Text: "other", By: "v"})
-	if !slices.Equal(rec.got, []string{"box start fix it", "box idea dark mode", "local start other"}) {
+	if !slices.Equal(rec.got, []string{"box start fix it", "local start other"}) {
 		t.Fatalf("calls %v", rec.got)
 	}
 	if !h.IsChat("box|s-box") || h.IsChat("s-box") {

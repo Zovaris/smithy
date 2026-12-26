@@ -1,17 +1,13 @@
-import { PageHead } from "../components/pagehead";
-import { Scope, useScope } from "../components/scope";
-import { Meter, Mk } from "../components/ledger";
 import { useEffect, useState } from "preact/hooks";
 import { useHashLocation } from "wouter-preact/use-hash-location";
-import { Md } from "../components/md";
-import { LoadError } from "../components/loaderr";
-import { Empty } from "../components/empty";
 import { Loading } from "../components/loading";
-import { IconButton } from "@zovaris/sephiro/icon-button";
-import "@zovaris/sephiro/css/icon-button.css";
-import { go } from "../lib/router";
+import { Md } from "../components/md";
+import { ProjScope, useScope } from "../components/projscope";
+import { Start } from "../components/start";
+import { Badge, Box, Btn, Empty, Glide, I, Page, Row, Who } from "../kit/kit";
+import { safeHref } from "../lib/href";
 import { openPR, prSession } from "../lib/jump";
-import { live } from "../lib/live";
+import { live, useLive } from "../lib/live";
 import {
   ago,
   fieldOf,
@@ -33,14 +29,14 @@ import {
   type PlanList,
   type TaskCard,
 } from "../lib/plans";
+import { go, href } from "../lib/router";
+import { waits } from "../lib/tasks";
+import { Failed } from "./failed";
 import "./plans.css";
-import { safeHref } from "../lib/href";
-
-const ADD = 'smithy tasks add "<title>"';
 
 // Plans is every plan smelt keeps in ~/.smithy/plans/<repo>/<plan>, read-only: the list, then a
-// plan's tasks (status, PR) and spec, then one file. The address names what is open, so a plan or
-// a task file is a link to share; the TUI's /plans reads the same data from the daemon.
+// plan's tasks and spec, then one file. The address names what is open, so a plan or a task file
+// is a link to share.
 export default function Plans() {
   const at = plansAt(useHashLocation()[0]);
   if (at.repo && at.plan && at.file) return <FilePage at={at as Required<At>} />;
@@ -53,19 +49,18 @@ function useLoad<T>(key: string, load: () => Promise<T>): { v: T | null; err: st
   const [n, setN] = useState(0);
   const [st, setSt] = useState<{ key: string; v: T | null; err: string }>({ key: "", v: null, err: "" });
   useEffect(() => {
-    let live = true;
+    let on = true;
     load().then(
-      (v) => live && setSt({ key, v, err: "" }),
-      (e) => live && setSt({ key, v: null, err: String(e?.message ?? e) }),
+      (v) => on && setSt({ key, v, err: "" }),
+      (e) => on && setSt({ key, v: null, err: String(e?.message ?? e) }),
     );
-    return () => void (live = false);
+    return () => void (on = false);
   }, [key, n]);
   const retry = () => setN(n + 1);
   return st.key === key ? { ...st, retry } : { v: null, err: "", retry };
 }
 
-// Crumbs is a plan page's way back: a back button to the level above (Esc does the same, unless
-// a field or dialog has it) and the path, each level above a link.
+// Esc goes to the level above, unless a field, a menu or a dialog has it.
 function useEscUp(up: string) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -73,7 +68,7 @@ function useEscUp(up: string) {
       const a = document.activeElement;
       if (
         a?.closest("input, textarea, select, [contenteditable], dialog, [role=dialog], [role=menu], [role=listbox]") ||
-        document.querySelector("dialog[open], [role=dialog]")
+        document.querySelector("dialog[open], [role=dialog], .pop")
       )
         return;
       location.hash = up;
@@ -83,63 +78,111 @@ function useEscUp(up: string) {
   }, [up]);
 }
 
-function Crumbs({ items }: { items: { label: string; href?: string }[] }) {
-  const up = [...items].reverse().find((c) => c.href)?.href ?? PLANS_HREF;
-  useEscUp(up);
-  return (
-    <div class="pl-top">
-      <IconButton
-        size="sm"
-        className="pl-back"
-        label={"Back to " + ([...items].reverse().find((c) => c.href)?.label ?? "Plans")}
-        title="Back (Esc)"
-        onClick={() => (location.hash = up)}
-        icon={
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M19 12H5M11 18l-6-6 6-6" />
-          </svg>
-        }
-      />
-      <nav class="pl-crumbs" aria-label="Breadcrumb">
-        {items.map((c, i) => (
-          <span key={i}>
-            {i > 0 && (
-              <span class="pl-sep" aria-hidden="true">
-                /
-              </span>
-            )}
-            {c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}
-          </span>
-        ))}
-      </nav>
-    </div>
+// A task that only waits for another one is not a problem: it is still to do.
+const word = (s: string) => (s === "doing" ? "working" : s === "blocked" ? "waiting" : s === "todo" ? "to do" : s);
+
+// Steps is one bar a task: done, being worked on, still to do.
+const Steps = ({ of }: { of: string[] }) => (
+  <div class="segs" aria-hidden="true">
+    {of.map((s, i) => (
+      <i key={i} class={s === "done" ? "in" : s === "doing" ? "at" : ""} />
+    ))}
+  </div>
+);
+
+// Lead is who made the plan: the bot or the agent of the session it comes from, when there is one.
+function Lead({ p }: { p: PlanInfo }) {
+  const s = useLive().store.sessions[p.session ?? ""];
+  return s ? (
+    <Who bot={s.bot} agent={s.agent} z={40} />
+  ) : (
+    <span class="ic">
+      <I n="layers" />
+    </span>
   );
 }
 
-// MK is the square a task's state wears: doing ember (working), done green, blocked red.
-const MK: Record<string, string> = { doing: "run", done: "done", blocked: "fail" };
-const word = (s: string) => (s === "doing" ? "working" : s);
+// The list only has the counts of a plan, so its bars go done, working, then the rest.
+const stepsOf = (p: PlanInfo) => {
+  const n = (s: string) => p.counts[s] ?? 0;
+  const out = [...Array(n("done")).fill("done"), ...Array(n("doing")).fill("doing")];
+  return [...out, ...Array(Math.max(0, p.total - out.length)).fill("todo")];
+};
+const countsOf = (p: PlanInfo) => {
+  const n = (s: string) => p.counts[s] ?? 0;
+  return [
+    n("doing") && `${n("doing")} working`,
+    n("todo") - p.blocked > 0 && `${n("todo") - p.blocked} ready to start`,
+    p.blocked && `${p.blocked} waiting for another task`,
+    n("dropped") && `${n("dropped")} dropped`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+};
 
-function Status({ t }: { t: Pick<TaskCard, "status" | "blocked"> }) {
-  const s = statusOf(t);
-  return <span class={"pl-status lg-w " + (MK[s.label] ?? "")}>{word(s.label)}</span>;
+function ListPage() {
+  const [all, setAll] = useScope();
+  const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
+  return (
+    <Page t="Plans">
+      <div class="bar2">
+        <ProjScope all={all} set={setAll} />
+        {l && !!l.plans.length && (
+          <span class="t3 s13">
+            {l.plans.length} plan{l.plans.length === 1 ? "" : "s"}
+          </span>
+        )}
+      </div>
+      {err && <Failed what="the plans" err={err} again={retry} />}
+      {!l && !err && <Loading page={false} label="Reading the plans" />}
+      {l && !l.plans.length && (
+        <Empty
+          i="layers"
+          t="No plans yet"
+          d={
+            <>
+              Ask for something big in a session and tell it to plan first. The plan shows here with its tasks, and you
+              start them one by one. Plans are kept in <code>{l.home}</code>.
+            </>
+          }
+        >
+          <Btn k="p" i="plus" on={() => go({ name: "new" })}>
+            Plan in a session
+          </Btn>
+        </Empty>
+      )}
+      {l && !!l.plans.length && (
+        <div class="plans pl-list">
+          {l.plans.map((p) => (
+            <a key={p.repo + "/" + p.name} href={planHref(p.repo, p.name)}>
+              <div class="top">
+                <Lead p={p} />
+                <div class="tx">
+                  <b>{p.title || p.name}</b>
+                  <span class="d">
+                    {p.repo}, changed {ago(p.updated)}
+                  </span>
+                </div>
+                <span class="t3 s13">
+                  {p.counts.done ?? 0} of {p.total} done
+                </span>
+              </div>
+              {p.why && <p class="pl-why">{p.why}</p>}
+              {countsOf(p) && <span class="d">{countsOf(p)}</span>}
+              <Steps of={stepsOf(p)} />
+            </a>
+          ))}
+        </div>
+      )}
+    </Page>
+  );
 }
 
+// PR opens the session working on the pull request in /pr; without one the link goes to GitHub.
 function PR({ t }: { t: TaskCard }) {
-  if (!t.pr) return <span class="t3">-</span>;
+  if (!t.pr) return null;
   const u = t.pr_url;
-  if (!u) return <span>{t.pr}</span>;
-  // The session working on the PR opens it in /pr; otherwise the link goes to GitHub.
+  if (!u) return <span class="t3">{t.pr}</span>;
   const open = (e: MouseEvent) => {
     const id = prSession(live().store.changes, u);
     if (id && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) {
@@ -148,198 +191,99 @@ function PR({ t }: { t: TaskCard }) {
     }
   };
   return (
-    <a href={safeHref(u)} target="_blank" rel="noopener noreferrer" onClick={open}>
+    <a class="btn sm" href={safeHref(u)} target="_blank" rel="noopener noreferrer" onClick={open}>
+      <I n="pr" z={14} />
       {prLabel(t.pr)}
     </a>
   );
 }
 
-function ListPage() {
-  const [all, setAll] = useScope();
-  const { v: l, err, retry } = useLoad<PlanList>("list" + all, () => loadPlans(all));
-  if (!l)
-    return err ? (
-      <section class="page">
-        <PageHead title="Plans" />
-        <LoadError what="plans" err={err} onRetry={retry} />
-      </section>
-    ) : (
-      <Loading label="Reading the plans" />
-    );
-  const n = (p: PlanInfo, s: string) => p.counts[s] ?? 0;
-  return (
-    <section class="page pl" aria-label="Plans">
-      <PageHead
-        title="Plans"
-        sub={
-          l.plans.length
-            ? `${l.plans.length} plan${l.plans.length === 1 ? "" : "s"} in ${l.home}`
-            : `No plans in ${l.home} yet.`
-        }
-      >
-        <Scope all={all} onChange={setAll} />
-      </PageHead>
-      {l.plans.length === 0 ? (
-        <Empty title="No plans yet" action="New session" onAction={() => go({ name: "new" })} command={ADD}>
-          smelt writes a plan, a spec and its task files, to <code>{l.home}/&lt;repo&gt;/&lt;plan&gt;</code> when it
-          plans work.
-        </Empty>
-      ) : (
-        <div class={"pl-list" + (l.plans.some((p) => p.title && p.title !== p.name) ? "" : " notitle")}>
-          <div class="lg-h pl-row" aria-hidden="true">
-            <span class="pl-c1">Plan</span>
-            <span class="pl-c2">Title</span>
-            <span class="pl-c3">Done</span>
-            <span class="pl-c4">Open</span>
-            <span class="pl-c5">Changed</span>
-          </div>
-          {l.plans.map((p) => (
-            <a class="lg-r pl-row pl-name" href={planHref(p.repo, p.name)} key={p.repo + "/" + p.name}>
-              <span class="pl-c1">
-                <span class="lg-dim">{p.repo}/</span>
-                {p.name}
-              </span>
-              <span class="pl-c2 c">{p.title && p.title !== p.name ? p.title : ""}</span>
-              <span class="pl-c3 c">
-                <Progress done={n(p, "done")} total={p.total} />
-              </span>
-              <span class="pl-c4 c">
-                {!!n(p, "doing") && (
-                  <span class="pl-st">
-                    <Mk c="run" />
-                    {n(p, "doing")} working
-                  </span>
-                )}
-                {!!p.blocked && (
-                  <span class="pl-st">
-                    <Mk c="fail" />
-                    {p.blocked} blocked
-                  </span>
-                )}
-                {!!(n(p, "todo") - p.blocked) && (
-                  <span class="pl-st">
-                    <Mk c="idle" />
-                    {n(p, "todo") - p.blocked} todo
-                  </span>
-                )}
-              </span>
-              <span class="pl-c5 c">{ago(p.updated)}</span>
-            </a>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-// Progress is a plan's done tasks as a dot meter, one dot a task, then "2 of 4".
-function Progress({ done, total }: { done: number; total: number }) {
-  return (
-    <span class="pl-prog">
-      <Meter
-        v={total ? done / total : 0}
-        n={Math.min(Math.max(total, 1), 16)}
-        tall
-        tone={total > 0 && done === total ? "done" : ""}
-      />
-      {done} of {total}
-    </span>
-  );
-}
-
-// PlanPage is one plan: its name in the head with its progress, then its tasks as two-line ledger
-// rows (number, title, state, PR) beside the spec, read as a document.
 function PlanPage({ repo, plan }: { repo: string; plan: string }) {
   const { v: p, err, retry } = useLoad<Plan>(repo + "/" + plan, () => loadPlan(repo, plan));
-  const crumbs = [{ label: "Plans", href: PLANS_HREF }, { label: `${repo}/${plan}` }];
+  useEscUp(PLANS_HREF);
   if (!p)
-    return err ? (
-      <section class="page pl">
-        <Crumbs items={crumbs} />
-        <LoadError what="the plan" err={err} onRetry={retry} />
-      </section>
-    ) : (
-      <section class="page pl">
-        <Crumbs items={crumbs} />
-        <Loading page={false} label="Reading the plan" />
-      </section>
+    return (
+      <Page t={plan} up={PLANS_HREF}>
+        {err ? <Failed what="the plan" err={err} again={retry} /> : <Loading page={false} label="Reading the plan" />}
+      </Page>
     );
   return <PlanBody p={p} repo={repo} plan={plan} />;
 }
 
-// PlanBody is a loaded plan; the head's "Plans" is the link back (main.tsx) and Esc goes back too.
 function PlanBody({ p, repo, plan }: { p: Plan; repo: string; plan: string }) {
-  useEscUp(PLANS_HREF);
+  const [tab, setTab] = useState<"Tasks" | "Spec">("Tasks");
   const done = p.tasks.filter((t) => t.status === "done").length;
+  const ready = p.tasks.some((t) => t.status === "todo" && !waits(p, t));
   return (
-    <section class="page pl pl-plan" aria-label={`Plan ${repo}/${plan}`}>
-      <PageHead
-        title="Plans"
-        sub={
-          <span class="pl-head">
-            <span class="pl-sep" aria-hidden="true">
-              /
-            </span>
-            <b>{plan}</b>
-            <Meter
-              v={p.tasks.length ? done / p.tasks.length : 0}
-              n={Math.min(Math.max(p.tasks.length, 1), 16)}
-              tall
-              tone="done"
-            />
-            {done} of {p.tasks.length} done{p.info.blocked ? ` · ${p.info.blocked} blocked` : ""} · changed{" "}
-            {ago(p.info.updated)} · {repo}
-          </span>
-        }
-      >
-        {p.spec && (
-          <a class="pl-spec lg-mono" href={fileHref(repo, plan, "spec.md")}>
-            spec.md
+    <Page t={p.info.title || plan} up={PLANS_HREF}>
+      {p.info.why && <p class="why">{p.info.why}</p>}
+      <p class="pl-sub">
+        {repo}. {done} of {p.tasks.length} done
+        {p.info.blocked ? `, ${p.info.blocked} waiting for another task` : ""}. Changed {ago(p.info.updated)}.
+      </p>
+      <div class="pl-steps">
+        <Steps of={p.tasks.map((t) => statusOf(t).label)} />
+      </div>
+      <div class="bar2 pl-bar">
+        <Glide cls="seg" label="Plan">
+          {(["Tasks", "Spec"] as const).map((t) => (
+            <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </Glide>
+        <span class="sp" />
+        {p.info.session && (
+          <a class="btn" href={href({ name: "session", id: p.info.session })}>
+            <I n="chat" z={16} />
+            Open the conversation
           </a>
         )}
-      </PageHead>
-      <div class="pl-split">
-        <section aria-label="Tasks" class="pl-sec">
-          <h3 class="lg-h">
-            Tasks <span class="n">{p.tasks.length}</span>
-          </h3>
-          {p.tasks.length === 0 && <p class="pl-none">No task files in this plan.</p>}
-          {p.tasks.map((t) => (
-            <div class="lg-r two pl-trow" key={t.file} data-sel={t.status === "doing" ? "" : undefined}>
-              <span class="lg-mono lg-dim">{t.nn}</span>
-              <span class="t">
-                <a class="pl-task" href={fileHref(repo, plan, fileOf(t))}>
-                  {t.title || fileOf(t)}
-                </a>
-                <br />
-                <span class="c">
-                  <Status t={t} />
-                  {t.blockers.length > 0 && t.status === "todo" && <> · blocked by {t.blockers.join(", ")}</>}
-                </span>
-              </span>
-              {t.pr && (
-                <span class="lg-chip">
-                  <PR t={t} />
-                </span>
-              )}
-              {t.status === "doing" && <Mk c="run" />}
-            </div>
-          ))}
-          {p.spec && (
-            <>
-              <h3 class="lg-h pl-gap">Files</h3>
-              <a class="lg-r" href={fileHref(repo, plan, "spec.md")}>
-                <span class="t lg-mono">spec.md</span>
-                <span class="c">{ago(p.info.updated)}</span>
-              </a>
-            </>
-          )}
-        </section>
-        <article aria-label="Spec" class="pl-doc">
-          {p.spec ? <Md text={p.spec} /> : <p class="t3">This plan has no spec.md.</p>}
-        </article>
       </div>
-    </section>
+      {tab === "Tasks" && ready && !p.info.project && (
+        <p class="pl-sub">
+          No project here is called {repo}, so a task cannot start from this page.{" "}
+          <a class="lk" href="#/projects">
+            Add its folder
+          </a>
+        </p>
+      )}
+      {tab === "Tasks" ? (
+        <Box pad={!p.tasks.length}>
+          {!p.tasks.length && <p class="nil">No task files in this plan.</p>}
+          {p.tasks.map((t, i) => {
+            const s = statusOf(t).label;
+            const stop = waits(p, t);
+            return (
+              <Row
+                key={t.file}
+                href={fileHref(repo, plan, fileOf(t))}
+                lead={
+                  <span class={`tick ${s === "done" ? "done" : s === "doing" ? "now" : ""}`}>
+                    {s === "done" ? <I n="check" z={15} /> : s === "doing" ? <i /> : i + 1}
+                  </span>
+                }
+                t={t.title || fileOf(t)}
+                d={stop || `Task ${t.nn}, ${t.status === "todo" ? "ready to start" : word(s)}`}
+                right={
+                  <>
+                    {s === "doing" && <Badge k="ember">working</Badge>}
+                    <PR t={t} />
+                    {t.status === "todo" && !stop && p.info.project && <Start t={t} project={p.info.project} />}
+                  </>
+                }
+              />
+            );
+          })}
+        </Box>
+      ) : (
+        <Box pad>
+          <article class="pl-doc" aria-label="Spec">
+            {p.spec ? <Md text={p.spec} /> : <p class="nil">This plan has no spec.md.</p>}
+          </article>
+        </Box>
+      )}
+    </Page>
   );
 }
 
@@ -348,68 +292,64 @@ function FilePage({ at }: { at: Required<At> }) {
   const { v: f, err, retry } = useLoad<PlanFile>(key, () => loadPlanFile(at.repo, at.plan, at.file));
   const { v: p } = useLoad<Plan>(at.repo + "/" + at.plan, () => loadPlan(at.repo, at.plan));
   const t = p?.tasks.find((x) => fileOf(x) === at.file);
-  const crumbs = [
-    { label: "Plans", href: PLANS_HREF },
-    { label: `${at.repo}/${at.plan}`, href: planHref(at.repo, at.plan) },
-    { label: at.file },
-  ];
-  if (!f)
-    return err ? (
-      <section class="page pl">
-        <Crumbs items={crumbs} />
-        <LoadError what="the file" err={err} onRetry={retry} />
-      </section>
-    ) : (
-      <section class="page pl">
-        <Crumbs items={crumbs} />
-        <Loading page={false} label="Reading the file" />
-      </section>
+  const up = planHref(at.repo, at.plan);
+  useEscUp(up);
+  const parts = f && fileParts(f);
+  const title = t ? `${t.nn} · ${t.title}` : parts?.title || at.file;
+  if (!f || !parts)
+    return (
+      <Page t={title} up={up}>
+        {err ? <Failed what="the file" err={err} again={retry} /> : <Loading page={false} label="Reading the file" />}
+      </Page>
     );
-  const parts = fileParts(f);
+  const stop = p && t ? waits(p, t) : "";
   return (
-    <section class="page pl pl-file-page" aria-label={at.file}>
-      <header>
-        <Crumbs items={crumbs} />
-        <h2>{t ? `${t.nn} · ${t.title}` : parts.title || at.file}</h2>
-        {parts.fields.length === 0 && t && (
-          <p class="pl-meta">
-            <Status t={t} />
-            {t.pr && (
-              <>
-                {" "}
-                · PR <PR t={t} />
-              </>
-            )}
-            {t.blockers.length > 0 && <> · after {t.blockers.join(", ")}</>}
-          </p>
-        )}
-      </header>
-      {parts.fields.length > 0 && (
-        <dl class="pl-fields" aria-label="Header">
-          {parts.fields.map(([k, v], i) => {
-            const x = fieldOf(k, v);
-            return (
-              <div key={i}>
-                <dt>{k}</dt>
-                <dd class={x.tone ? "tone-" + x.tone : ""}>
-                  {x.href ? (
-                    <a href={safeHref(x.href)} target="_blank" rel="noopener noreferrer">
-                      {x.label}
-                    </a>
-                  ) : (
-                    x.label || "-"
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-      {parts.md.trim() && (
-        <div class="pl-doc">
-          <Md text={parts.md} />
+    <Page t={title} up={up}>
+      <p class="why">
+        {at.repo}, {at.file}
+        {stop && `. ${stop}`}
+      </p>
+      {t?.status === "todo" && !stop && p?.info.project && (
+        <div class="bar2">
+          <Start t={t} project={p.info.project} />
         </div>
       )}
-    </section>
+      {!parts.fields.length && t && (
+        <div class="bar2">
+          <Badge k={t.status === "doing" ? "ember" : t.status === "done" ? "ok" : ""}>{word(statusOf(t).label)}</Badge>
+          <PR t={t} />
+        </div>
+      )}
+      {!!parts.fields.length && (
+        <Box pad>
+          <dl class="pl-fields">
+            {parts.fields.map(([k, v], i) => {
+              const x = fieldOf(k, v);
+              return (
+                <div key={i}>
+                  <dt>{k}</dt>
+                  <dd class={x.tone ? "pl-" + x.tone : ""}>
+                    {x.href ? (
+                      <a href={safeHref(x.href)} target="_blank" rel="noopener noreferrer">
+                        {x.label}
+                      </a>
+                    ) : (
+                      x.label || "-"
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </Box>
+      )}
+      {parts.md.trim() && (
+        <Box pad>
+          <article class="pl-doc">
+            <Md text={parts.md} />
+          </article>
+        </Box>
+      )}
+    </Page>
   );
 }

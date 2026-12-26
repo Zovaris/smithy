@@ -1,0 +1,79 @@
+/* The bots, and the page that starts a conversation with one. The grid is the kit's .cast. */
+.bots-cast button {
+  justify-content: flex-start;
+}
+.bots-cast b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+}
+.cast button > .bots-about {
+  font-size: 13px;
+  color: var(--t-text-2);
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cast button > .bots-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  margin-top: 8px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+.bots-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bots-start {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 236px);
+}
+.bots-start .bots-does {
+  margin-top: 16px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--t-text);
+  text-wrap: balance;
+}
+.bots-start .hello button:disabled {
+  opacity: 0.45;
+}
+.bots-off {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--t-fail-text);
+  overflow-wrap: anywhere;
+}
+.bots-comp {
+  position: sticky;
+  bottom: calc(18px + var(--sb, 0px));
+  width: 100%;
+  max-width: 752px;
+  margin: 12px auto 0;
+}
+.bots-comp .ch.pj {
+  display: inline-flex;
+}
+.bots-info {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.bots-facts svg {
+  flex: none;
+}
+.bots-facts > span > span {
+  text-align: start;
+}

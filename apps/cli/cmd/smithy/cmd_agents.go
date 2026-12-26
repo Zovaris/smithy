@@ -8,7 +8,7 @@ import (
 
 func registerAgents() {
 	register("agent", "run one headless agent CLI on a prompt file", agents.AgentUsage,
-		"--bg --readonly --cwd= --log= --model= --effort= --timeout= --profile= --backend= --role=", agents.AgentMain)
+		"--bg --readonly --cwd= --log= --model= --effort= --timeout= --profile= --backend= --role= --resume=", agents.AgentMain)
 	register("consult", "ask the strongest model to settle one decision", agents.ConsultUsage,
 		"--context=", agents.ConsultMain)
 	register("decisions", "the log of the user's decisions taken without them", decisions.Usage,
@@ -19,4 +19,5 @@ func registerAgents() {
 		"--list install --harness=", func(a []string) int { skills.BinaryVersion = version; return skills.SkillsMain(a) })
 	register("setup", "use-smithy setup: installed skills, settings, instructions block", agents.SetupUsage,
 		"", agents.SetupMain)
+	registerSub("setup", "status", "--all")
 }

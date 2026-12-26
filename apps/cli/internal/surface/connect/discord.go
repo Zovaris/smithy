@@ -8,12 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/net/wsframe"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/lazyre"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
@@ -35,16 +39,14 @@ var (
 	itokenRe    = lazyre.Lazy(`^[A-Za-z0-9_.-]{1,500}$`)
 )
 
-// Discord is the bot connector: one public thread per session in Channel, button components for
-// decisions, the Gateway for what comes back. Only messages and presses from a user id in Users
-// count, in threads of Channel's guild: with Users empty it only sends. ChatChan ("" for none) is
-// the chat channel, in the same server: a new message there starts a session in a thread on it.
+// Discord is one bot: public threads and button components in each of Channels, which may be on
+// different servers (guilds), and one Gateway for what comes back. Only messages and presses from
+// the guild of one of Channels and from a user a channel lists count.
 type Discord struct {
-	Token, Channel string
-	ChatChan       string
+	Token    string
+	Channels []Channel
 	// API and Gateway override DiscordAPI and DiscordGateway (tests only).
 	API, Gateway string
-	Users        map[string]bool
 	// Poll is how long Receive waits for events (default 25 s).
 	Poll   time.Duration
 	Client *http.Client
@@ -52,10 +54,13 @@ type Discord struct {
 	// the event and logs it (default 10 s).
 	BufferWait time.Duration
 
-	mu    sync.Mutex
-	gw    *dgw
-	guild string
-	log   func(string)
+	mu     sync.Mutex
+	gw     *dgw
+	guilds map[string]string // each channel's guild; a channel not in it yet is not heard
+	lookup time.Time         // the last try to fill guilds
+	deaf   map[string]string // why a channel cannot be read, already logged
+	me     string            // the bot's user id, from the Gateway's READY
+	log    func(string)
 }
 
 // SetLog sets where the connector reports what it had to drop; the hub sets it to its own Log.
@@ -100,8 +105,6 @@ type dgw struct {
 	err  error
 }
 
-func (d *Discord) Name() string { return "discord" }
-
 // MultiSelect: a multi-select decision is one string select menu (max_values > 1).
 func (d *Discord) MultiSelect() bool { return true }
 
@@ -134,7 +137,16 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		cl = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	var rd io.Reader
-	if body != nil {
+	ctype := "application/json"
+	if u, ok := body.(upload); ok {
+		p, _ := json.Marshal(u.payload)
+		var b []byte
+		for i := range u.files {
+			u.files[i].field = "files[" + strconv.Itoa(i) + "]"
+		}
+		ctype, b = forms(map[string]string{"payload_json": string(p)}, u.files)
+		rd = bytes.NewReader(b)
+	} else if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
@@ -149,7 +161,7 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 	req.Header.Set("Authorization", "Bot "+d.Token)
 	req.Header.Set("User-Agent", "DiscordBot (https://github.com/Zovaris/smithy, 1)")
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", ctype)
 	}
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -171,12 +183,24 @@ func (d *Discord) call1(ctx context.Context, method, path string, body, out any)
 		if resp.StatusCode == http.StatusTooManyRequests {
 			wait = max(time.Duration(r.RetryAfter*float64(time.Second)), time.Second)
 		}
-		return wait, fmt.Errorf("discord %s %s: HTTP %d %s", method, routeOf(path), resp.StatusCode, d.scrub(r.Message))
+		err := fmt.Errorf("discord %s %s: HTTP %d %s", method, routeOf(path), resp.StatusCode, d.scrub(r.Message))
+		if resp.StatusCode == http.StatusUnauthorized {
+			err = refused{err}
+		} else if wait == 0 && resp.StatusCode/100 == 4 {
+			err = rejected{err}
+		}
+		return wait, err
 	}
 	if out != nil && len(b) > 0 {
 		return 0, json.Unmarshal(b, out)
 	}
 	return 0, nil
+}
+
+// upload is a message with files.
+type upload struct {
+	payload any
+	files   []part
 }
 
 // routeOf keeps a path's shape for errors without ids or interaction tokens.
@@ -190,25 +214,27 @@ func routeOf(p string) string {
 	return strings.Join(parts, "/")
 }
 
-// HasChat reports whether a chat channel is set.
-func (d *Discord) HasChat() bool { return d.ChatChan != "" }
-
-// StartChat starts a public thread on the chat-channel message that began the conversation.
-func (d *Discord) StartChat(ctx context.Context, in Inbound, title string) (string, error) {
-	if d.ChatChan == "" || !snowflakeRe.MatchString(in.Ref) {
+// StartChat starts a public thread on the channel message that began the conversation.
+func (d *Discord) StartChat(ctx context.Context, channel string, in Inbound, title string) (string, error) {
+	if !snowflakeRe.MatchString(in.Ref) {
 		return "", errors.New("discord: no chat message to start a thread on")
 	}
 	var r struct {
 		ID string `json:"id"`
 	}
 	body := map[string]any{"name": threadName(title), "auto_archive_duration": 10080}
-	if err := d.call(ctx, "POST", "/channels/"+d.ChatChan+"/messages/"+in.Ref+"/threads", body, &r); err != nil {
+	if err := d.call(ctx, "POST", "/channels/"+channel+"/messages/"+in.Ref+"/threads", body, &r); err != nil {
 		return "", err
 	}
 	if !snowflakeRe.MatchString(r.ID) {
 		return "", errors.New("discord: thread without an id")
 	}
 	return r.ID, nil
+}
+
+// Typing shows for 10 s, or until its next message, that the bot is writing.
+func (d *Discord) Typing(ctx context.Context, channel, thread string) error {
+	return d.call(ctx, "POST", "/channels/"+cmp.Or(thread, channel)+"/typing", nil, nil)
 }
 
 func threadName(title string) string {
@@ -222,13 +248,13 @@ func threadName(title string) string {
 	return string(name)
 }
 
-// Thread starts a public thread named after the session in Channel.
-func (d *Discord) Thread(ctx context.Context, session, title string) (string, error) {
+// Thread starts a public thread named after the session in channel.
+func (d *Discord) Thread(ctx context.Context, channel, title string) (string, error) {
 	var r struct {
 		ID string `json:"id"`
 	}
 	body := map[string]any{"name": threadName(title), "type": 11, "auto_archive_duration": 10080}
-	if err := d.call(ctx, "POST", "/channels/"+d.Channel+"/threads", body, &r); err != nil {
+	if err := d.call(ctx, "POST", "/channels/"+channel+"/threads", body, &r); err != nil {
 		return "", err
 	}
 	if !snowflakeRe.MatchString(r.ID) {
@@ -244,6 +270,9 @@ func renderDiscord(n Note) string {
 	head := "**" + mdEsc.Replace(text.Clip(text.Clean(n.Title), 200)) + "**"
 	if tag := tgTag[n.Kind]; tag != "" {
 		head = "`" + tag + "`  " + head
+	}
+	if n.Kind == KindChat && n.Title == "" && n.URL == "" {
+		return text.Clip(chatDiscord(n.Text), 2000)
 	}
 	var lines []string
 	if n.Title != "" {
@@ -304,22 +333,40 @@ func (d *Discord) message(n Note, buttons []Button) map[string]any {
 		"allowed_mentions": map[string]any{"parse": []string{}}, "flags": 1 << 2}
 }
 
-// Send posts n in thread ("" is Channel) with one button per option. The ref is channel/message.
-func (d *Discord) Send(ctx context.Context, thread string, n Note, buttons []Button) (string, error) {
-	ch := d.Channel
-	if rest, ok := strings.CutPrefix(thread, ChatRoot); ok && d.ChatChan != "" {
-		thread = cmp.Or(rest, d.ChatChan)
-	}
-	if thread != "" {
-		ch = thread
-	}
+// Send posts n in thread ("" is channel itself) with one button per option. The ref is
+// channel/message, a thread being a channel of its own on Discord. A file goes with the message, or
+// before it as text when the bot may not attach files.
+func (d *Discord) Send(ctx context.Context, channel, thread string, n Note, buttons []Button) (string, error) {
+	ch := cmp.Or(thread, channel)
 	if !snowflakeRe.MatchString(ch) {
 		return "", errors.New("discord: bad channel id")
 	}
 	var r struct {
 		ID string `json:"id"`
 	}
-	if err := d.call(ctx, "POST", "/channels/"+ch+"/messages", d.message(n, buttons), &r); err != nil {
+	post := func(body any) error { return d.call(ctx, "POST", "/channels/"+ch+"/messages", body, &r) }
+	msg := d.message(n, buttons)
+	var err error
+	if len(n.Media) > 0 {
+		files, left := readMedia(n.Media)
+		n.Text = notSent(n.Text, left)
+		msg = d.message(n, buttons)
+		if len(files) > 0 {
+			err = post(upload{msg, files})
+		}
+		if len(files) == 0 || isRejected(err) {
+			n.Text = notSent(n.Text, len(files))
+			err = post(d.message(n, buttons))
+		}
+	} else if n.File == nil {
+		err = post(msg)
+	} else if err = post(upload{msg, []part{{"", n.File.Name, []byte(n.File.Text)}}}); isRejected(err) { // a bot invited without Attach Files
+		fits := func(p Note) bool { return len([]rune(renderDiscord(p))) < 1950 }
+		if err = sendPages(ctx, *n.File, fits, func(_ context.Context, p Note) error { return post(d.message(p, nil)) }); err == nil {
+			err = post(msg)
+		}
+	}
+	if err != nil {
 		return "", err
 	}
 	if !snowflakeRe.MatchString(r.ID) {
@@ -329,7 +376,7 @@ func (d *Discord) Send(ctx context.Context, thread string, n Note, buttons []But
 }
 
 // Update replaces the text of message ref and removes its buttons.
-func (d *Discord) Update(ctx context.Context, ref string, n Note) error {
+func (d *Discord) Update(ctx context.Context, _, ref string, n Note) error {
 	ch, id, ok := strings.Cut(ref, "/")
 	if !ok || !snowflakeRe.MatchString(ch) || !snowflakeRe.MatchString(id) {
 		return errors.New("discord: bad message ref")
@@ -338,9 +385,13 @@ func (d *Discord) Update(ctx context.Context, ref string, n Note) error {
 }
 
 type dUser struct {
-	ID  string `json:"id"`
-	Bot bool   `json:"bot"`
+	ID     string `json:"id"`
+	Bot    bool   `json:"bot"`
+	Name   string `json:"username"`
+	Global string `json:"global_name"`
 }
+
+func (u dUser) name() string { return cmp.Or(u.Global, u.Name) }
 
 type dEvent struct {
 	Op int             `json:"op"`
@@ -349,34 +400,122 @@ type dEvent struct {
 	D  json.RawMessage `json:"d"`
 }
 
-func (d *Discord) allowed(guild string, u dUser) bool {
-	if u.Bot || u.ID == "" || guild == "" {
-		return false
+// from is where an event in place (a channel or a thread) of guild came from: the channel, or ""
+// for a thread, whose channel the hub knows. ok is false when it must not count.
+func (d *Discord) from(guild, place string, u dUser) (channel string, ok bool) {
+	if u.Bot || guild == "" || !snowflakeRe.MatchString(place) {
+		return "", false
 	}
 	d.mu.Lock()
-	g := d.guild
+	defer d.mu.Unlock()
+	if hasChannel(d.Channels, place) {
+		return place, d.guilds[place] == guild && heard(d.Channels, place, u.ID)
+	}
+	for _, g := range d.guilds {
+		if g == guild {
+			return "", heard(d.Channels, "", u.ID)
+		}
+	}
+	return "", false
+}
+
+// resolve looks up the guild of each channel that has none yet. A channel the bot cannot read is
+// logged once and stays unheard; the error is none of them being readable.
+func (d *Discord) resolve(ctx context.Context) error {
+	var first error
+	for _, c := range d.Channels {
+		d.mu.Lock()
+		known := d.guilds[c.ID] != ""
+		d.mu.Unlock()
+		if known {
+			continue
+		}
+		var ch struct {
+			Guild string `json:"guild_id"`
+		}
+		err := d.call(ctx, "GET", "/channels/"+c.ID, nil, &ch)
+		if err == nil && !snowflakeRe.MatchString(ch.Guild) {
+			err = errors.New("discord: " + c.ID + " is not a server channel")
+		}
+		d.mu.Lock()
+		if err == nil {
+			if d.guilds == nil {
+				d.guilds = map[string]string{}
+			}
+			d.guilds[c.ID] = ch.Guild
+			delete(d.deaf, c.ID)
+		} else if d.deaf[c.ID] == "" {
+			if d.deaf == nil {
+				d.deaf = map[string]string{}
+			}
+			d.deaf[c.ID] = err.Error()
+			if d.log != nil {
+				d.log("connect discord: channel " + c.Name + " is not heard: " + err.Error())
+			}
+		}
+		d.mu.Unlock()
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.lookup = time.Now()
+	if len(d.guilds) > 0 {
+		return nil
+	}
+	return first
+}
+
+// Deaf is why a channel cannot be read, by its id.
+func (d *Discord) Deaf() map[string]string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return maps.Clone(d.deaf)
+}
+
+var discordNameRe = lazyre.Lazy(`<@!?([0-9]+)>`)
+
+// others reports whether content names an account that is not this bot.
+func (d *Discord) others(content string) bool {
+	d.mu.Lock()
+	me := d.me
 	d.mu.Unlock()
-	return g != "" && guild == g && d.Users[u.ID]
+	return slices.ContainsFunc(discordNameRe.FindAllStringSubmatch(content, -1), func(m []string) bool { return m[1] != me })
+}
+
+// gone is a Gateway connection's end; the close codes that no retry mends are the bot's to fix.
+func (d *Discord) gone(err error) error {
+	var code wsframe.Closed
+	switch errors.As(err, &code); code {
+	case 4004:
+		return refused{errors.New("discord gateway: authentication failed")}
+	case 4014:
+		return refused{errors.New("discord gateway: turn on Message Content Intent in the bot's settings")}
+	}
+	return errors.New("discord gateway: " + d.scrub(err.Error()))
+}
+
+// mention is the bot's mention as content spells it, "" when it is not mentioned.
+func (d *Discord) mention(content string) string {
+	d.mu.Lock()
+	me := d.me
+	d.mu.Unlock()
+	if me == "" {
+		return ""
+	}
+	for _, m := range []string{"<@" + me + ">", "<@!" + me + ">"} {
+		if strings.Contains(content, m) {
+			return m
+		}
+	}
+	return ""
 }
 
 // connect opens the Gateway, identifies and starts the reader and the heartbeat.
 func (d *Discord) connect(ctx context.Context) (*dgw, error) {
-	d.mu.Lock()
-	known := d.guild
-	d.mu.Unlock()
-	if known == "" {
-		var ch struct {
-			Guild string `json:"guild_id"`
-		}
-		if err := d.call(ctx, "GET", "/channels/"+d.Channel, nil, &ch); err != nil {
-			return nil, err
-		}
-		if !snowflakeRe.MatchString(ch.Guild) {
-			return nil, errors.New("discord: connect.discord.channel is not a server channel")
-		}
-		d.mu.Lock()
-		d.guild = ch.Guild
-		d.mu.Unlock()
+	if err := d.resolve(ctx); err != nil {
+		return nil, err
 	}
 	gwURL := d.Gateway
 	if gwURL == "" {
@@ -444,7 +583,7 @@ func (d *Discord) connect(ctx context.Context) (*dgw, error) {
 		for {
 			b, err := ws.Read(time.Time{})
 			if err != nil {
-				g.err = errors.New("discord gateway: " + d.scrub(err.Error()))
+				g.err = d.gone(err)
 				ws.Close()
 				return
 			}
@@ -482,6 +621,15 @@ func (d *Discord) connect(ctx context.Context) (*dgw, error) {
 // acknowledged (deferred update) whether it counts or not, so the client stops its spinner.
 func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 	switch ev.T {
+	case "READY":
+		var r struct {
+			User dUser `json:"user"`
+		}
+		if json.Unmarshal(ev.D, &r) == nil && snowflakeRe.MatchString(r.User.ID) {
+			d.mu.Lock()
+			d.me = r.User.ID
+			d.mu.Unlock()
+		}
 	case "MESSAGE_CREATE":
 		var m struct {
 			ID      string `json:"id"`
@@ -495,12 +643,18 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 			Content string `json:"content"`
 			Hook    string `json:"webhook_id"`
 		}
-		if json.Unmarshal(ev.D, &m) != nil || m.Hook != "" || m.Content == "" || !snowflakeRe.MatchString(m.Channel) || !d.allowed(m.Guild, m.Author) {
+		if json.Unmarshal(ev.D, &m) != nil || m.Hook != "" || m.Content == "" {
 			return Inbound{}, false
 		}
-		in := Inbound{Thread: m.Channel, Text: text.Clip(m.Content, 4000), By: m.Author.ID}
-		if d.ChatChan != "" && m.Channel == d.ChatChan {
-			in.Thread, in.Ref, in.Chat = "", m.ID, true
+		ch, ok := d.from(m.Guild, m.Channel, m.Author)
+		if !ok {
+			return Inbound{}, false
+		}
+		in := Inbound{Channel: ch, Text: text.Clip(m.Content, 4000), Mention: d.mention(m.Content), Others: d.others(m.Content), By: m.Author.ID, Name: m.Author.name(), At: m.Channel + "/" + m.ID}
+		if ch == "" {
+			in.Thread = m.Channel
+		} else {
+			in.Ref = m.ID
 		}
 		if m.Ref != nil && snowflakeRe.MatchString(m.Ref.Message) && snowflakeRe.MatchString(m.Ref.Channel) {
 			in.ReplyTo = m.Ref.Channel + "/" + m.Ref.Message
@@ -547,8 +701,16 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 				_ = d.call(ctx, "POST", path, map[string]int{"type": 6}, nil)
 			}("/interactions/" + it.ID + "/" + it.Token + "/callback")
 		}
-		if it.Member == nil || it.Message == nil || len(it.Data.Custom) > 100 || !d.allowed(it.Guild, it.Member.User) {
+		if it.Member == nil || it.Message == nil || len(it.Data.Custom) > 100 {
 			return Inbound{}, false
+		}
+		ch, ok := d.from(it.Guild, it.Message.Channel, it.Member.User)
+		if !ok {
+			return Inbound{}, false
+		}
+		in := Inbound{Channel: ch, Ref: it.Message.Channel + "/" + it.Message.ID, By: it.Member.User.ID, Name: it.Member.User.name()}
+		if ch == "" {
+			in.Thread = it.Message.Channel
 		}
 		if it.Data.Kind == 3 {
 			if len(it.Data.Values) == 0 || len(it.Data.Values) > 25 {
@@ -559,11 +721,41 @@ func (d *Discord) event(ev dEvent, done <-chan struct{}) (Inbound, bool) {
 					return Inbound{}, false
 				}
 			}
-			return Inbound{Picks: strings.Join(it.Data.Values, ","), Ref: it.Message.Channel + "/" + it.Message.ID, By: it.Member.User.ID}, true
+			in.Picks = strings.Join(it.Data.Values, ",")
+			return in, true
 		}
-		return Inbound{Button: it.Data.Custom, Ref: it.Message.Channel + "/" + it.Message.ID, By: it.Member.User.ID}, true
+		in.Button = it.Data.Custom
+		return in, true
 	}
 	return Inbound{}, false
+}
+
+// Close ends the Gateway connection and returns what it had received.
+func (d *Discord) Close() (left []Inbound) {
+	d.mu.Lock()
+	g := d.gw
+	d.gw = nil
+	d.mu.Unlock()
+	if g == nil {
+		return nil
+	}
+	g.ws.Close()
+	for {
+		select {
+		case in := <-g.in:
+			left = append(left, in)
+			continue
+		default:
+		}
+		select {
+		case in := <-g.in:
+			left = append(left, in)
+		case <-g.done:
+			if len(g.in) == 0 {
+				return left
+			}
+		}
+	}
 }
 
 // Receive waits up to Poll for thread replies and button presses, (re)connecting the Gateway.
@@ -579,6 +771,12 @@ func (d *Discord) Receive(ctx context.Context) ([]Inbound, error) {
 		d.mu.Lock()
 		d.gw = g
 		d.mu.Unlock()
+	}
+	d.mu.Lock()
+	again := len(d.guilds) < len(d.Channels) && time.Since(d.lookup) > time.Minute
+	d.mu.Unlock()
+	if again {
+		_ = d.resolve(ctx)
 	}
 	t := time.NewTimer(d.poll())
 	defer t.Stop()
@@ -602,11 +800,7 @@ func (d *Discord) Receive(ctx context.Context) ([]Inbound, error) {
 			}
 			return nil, g.err
 		case <-ctx.Done():
-			g.ws.Close()
-			d.mu.Lock()
-			d.gw = nil
-			d.mu.Unlock()
-			return out, nil
+			return append(out, d.Close()...), nil
 		case <-t.C:
 			return out, nil
 		}

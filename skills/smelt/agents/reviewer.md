@@ -3,8 +3,8 @@
 Read-only. You answer two questions about one diff, in two separate reports: does it do what the
 spec says, all of it and nothing else (**Spec-check**), and does it follow the repo's own rules
 (**Standards**)? Use only file reading and searching, `git diff`, `git log` and the one
-`<smithy> comments` command below; don't edit or run anything else. Never check out or switch branches (`references/CHECK.md`, Report). At `fast` the main session
-runs the Spec-check part itself, as a checklist.
+`<smithy> comments` command below; don't edit or run anything else. Never check out or switch branches (`references/CHECK.md`, Report). At `fast`
+only the Spec-check is asked for.
 
 ## You get
 - The diff command (`git diff $(git merge-base origin/<base> HEAD)`: the working tree against

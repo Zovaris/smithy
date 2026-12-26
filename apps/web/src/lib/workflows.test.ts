@@ -113,8 +113,12 @@ describe("one creation flow", () => {
     });
   });
   it("says why it cannot go yet", () => {
+    const zone = { tz: "America/Bogota", channel: "discord/1", bot: "ideas" };
+    expect(draftOf(dr({ name: "r", kind: "daily", when: { kind: "daily", at: "09:00" }, ...zone }))).toMatchObject({
+      task: { cron: "0 9 * * *", tz: "America/Bogota", task: { channel: "discord/1", bot: "ideas" } },
+    });
     expect(draftOf(dr({ prompt: " " }))).toBe("Write a prompt first.");
-    expect(draftOf(dr({ kind: "daily" }))).toBe("Name it to put it on cron (a-z, 0-9 and -).");
+    expect(draftOf(dr({ kind: "daily" }))).toBe("Give it a name.");
     expect(draftOf(dr({ name: "Bad Name" }))).toBe("Name: a-z, 0-9 and -, up to 43 characters.");
     expect(draftOf(dr({ name: "x", kind: "pr", repo: "nope" }))).toBe("Repo: owner/name.");
     expect(draftOf(dr({ name: "x", kind: "daily", when: { kind: "daily", at: "" } }))).toBe(

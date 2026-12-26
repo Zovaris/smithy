@@ -20,7 +20,8 @@ func TestEveryKnownKeyHasAListedGroup(t *testing.T) {
 		}
 	}
 	for key, want := range map[string]string{"ui.theme": "Appearance", "roles.btw": "Models", "session.model": "Models",
-		"tend.watch": "Tend", "auto.mode": "Serve", "notify.style": "Notify", "daemon.port": "Advanced", "kit.mcp": "Servers", "provider.x.url": "Models"} {
+		"tend.watch": "Tend", "auto.mode": "Serve", "notify.style": "Notify", "daemon.port": "Advanced", "kit.mcp": "Agent", "guard.block": "Safety", "auto.sandbox_domains": "Safety",
+		"agent.permissions": "Safety", "remote.tailnet": "Access", "daemon.allow": "Access", "provider.x.url": "Models"} {
 		if got := GroupOf(key); got != want {
 			t.Errorf("%s in %q, want %q", key, got, want)
 		}

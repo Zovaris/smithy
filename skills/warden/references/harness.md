@@ -10,7 +10,7 @@ before spawning: a respawn reuses it; a relaunch renders it again (`references/a
 
 | Operation | How |
 |---|---|
-| **spawn** worker | `smithy agent --bg [--model <m>] --cwd <worktree> --log <batch-dir>/<id>.log <batch-dir>/<id>.brief.md` (writes the card as `working` with the worker's pid; a worker that dies before reporting turns it `failed`) |
+| **spawn** worker | `smithy agent --bg [--model <m>] --cwd <worktree> --log <batch-dir>/<id>.log <batch-dir>/<id>.brief.md` (writes the card as `working` with the worker's pid; a worker that dies before reporting turns it `failed`). `<m>`: the roster id `smithy route` printed, a tier, or a model's name in its CLI |
 | **tell** worker | append to `<batch-dir>/<id>.inbox.md`, then respawn it in the same worktree |
 | **wake** warden | `smithy wait batch:<batch>` as a background job; if the harness can't wake on exit, in the foreground (returns within `--max` minutes) |
 | **end** worker | `kill <pid>` if alive |
@@ -49,14 +49,22 @@ launch-all.
 |---|---|---|---|---|
 | Claude Code CLI | `claude --bg -n "warden <batch> <id>" [--model <m>] "<brief>"` · `SendMessage` to its address · `claude stop <id>` + `claude rm <id>` | `smithy wait` with `run_in_background` | "Send it to the warden with SendMessage, to: <name>." | Your name: `ListAgents` prints "This session is <name>"; render briefs with `smithy brief <batch> <id> --to <name>`. Launch from the workspace root with this session's `--permission-mode`. `claude agents --json` lists workers. Subagent: Agent tool. No PR auto-fix (verify on each wake). Unattended flag: `claude -p --permission-mode auto` |
 | Claude Code desktop (optional) | `start_session` · `SendMessage` to its `local_…` id · `archive_session` | `smithy wait` with `run_in_background` | "Put it in the card's note." | Below |
-| Codex | `codex exec` (git dir writable, network on) · resume (`codex exec resume <id>`) untested | foreground | "Put it in the card's note." | subagent: `spawn_agent` |
-| OpenCode | `opencode run --standalone --auto` | resumes on background exit | "Put it in the card's note." | has subagents |
-| Antigravity CLI | `agy --mode auto --dangerously-skip-permissions -p` | foreground | "Put it in the card's note." | subagents untested |
-| Copilot CLI | `copilot --allow-all-tools --no-ask-user -p` | foreground | "Put it in the card's note." | subagents untested |
-| Grok Build | `grok --always-approve -p` | foreground | "Put it in the card's note." | subagents untested |
-| Cursor | `agent -p --force` | foreground | "Put it in the card's note." | has subagents |
-| DeepSeek Harness (dsh) | `dsh headless --approval-policy never` | resumes on background exit | "Put it in the card's note." | has subagents |
-| Pi | `pi -p` | foreground | "Put it in the card's note." | no subagents: `smithy agent --readonly` |
+
+A roster id is `<harness>:<provider>/<model>[#effort]`. These two rows spawn only `claude:` ids, with `<model>` alone as
+`<m>`; an id of another harness goes through `smithy agent`, whatever harness you are in.
+
+Every other harness uses the default table; `smithy agent` picks and flags the CLI (`smithy help agent`).
+What differs is the wake and the subagent tool:
+
+| Harness | wake | subagents |
+|---|---|---|
+| OpenCode, DeepSeek Harness (dsh) | resumes on background exit | yes |
+| Codex | foreground | `spawn_agent` |
+| Cursor | foreground | yes |
+| Antigravity CLI, Copilot CLI, Grok Build | foreground | untested |
+| Pi | foreground | none: `smithy agent --readonly` |
+
+Qwen Code and FreeHand run as workers only (`AGENT_CLI`); smithy installs no skills there, and FreeHand refuses read-only runs.
 
 ### Claude Code desktop
 

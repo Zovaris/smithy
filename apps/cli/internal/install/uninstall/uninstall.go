@@ -55,7 +55,7 @@ var homeFiles = map[string]bool{HomeMarker: true, "auth.json": true, "auth.key":
 	"tend": true, "loose": true, "auto": true, "skills": true}
 
 // homePrefixes cover smithy's files that carry a suffix (db journals, rotated logs, locks).
-var homePrefixes = []string{"smithy.db", "events", "daemon", "decide", "proxy"}
+var homePrefixes = []string{"smithy.db", "events", "daemon", "decide", "proxy", "telegram-"}
 
 // ownHome reports whether dir is smithy's own home: it holds the marker, or at least one of
 // smithy's key files and nothing smithy does not write. Else it says why.

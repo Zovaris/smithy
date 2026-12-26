@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -61,8 +62,48 @@ func headingOf(r io.Reader) string {
 	return ""
 }
 
-// summary is a plan's info from its cards.
+// The lines that open a block other than a paragraph, and the marks inside one.
+var (
+	mdBlock = regexp.MustCompile("^([-*+] |\\d+[.)] |[|<>]|```|~~~|---+ *$)")
+	mdLink  = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
+	mdMark  = regexp.MustCompile("`([^`]+)`|\\*{1,2}([^*\\s](?:[^*]*[^*\\s])?)\\*{1,2}")
+)
+
+// whyMax is the longest reason a plan shows; the spec has the rest.
+const whyMax = 600
+
+// whyOf is why a plan exists in the words of its spec: the paragraph the text opens with, whatever
+// its heading is called, as plain text. "" when the first section holds no paragraph, or opens with
+// a list, a table or a template's blank.
+func whyOf(spec string) string {
+	_, _, body := tasks.Header(spec)
+	var para []string
+	for l := range strings.Lines(body) {
+		l = strings.TrimSpace(l)
+		if other := strings.HasPrefix(l, "#") || mdBlock.MatchString(l+" "); l == "" || other {
+			if len(para) > 0 {
+				break
+			}
+			if other && l[0] != '#' {
+				return ""
+			}
+			continue
+		}
+		para = append(para, l)
+	}
+	why := mdMark.ReplaceAllString(mdLink.ReplaceAllString(strings.Join(para, " "), "$1"), "$1$2")
+	if r := []rune(why); len(r) > whyMax {
+		why = strings.TrimSpace(string(r[:whyMax-1])) + "…"
+	}
+	return why
+}
+
+// summary is a plan's info from its cards. A plan whose spec has no title, or
+// only the folder's name, is called by its first task's.
 func summary(repo, name, title string, cs []TaskCard) PlanInfo {
+	if (title == "" || title == name) && len(cs) > 0 {
+		title = cs[0].Title
+	}
 	p := PlanInfo{Repo: repo, Name: name, Title: title, Total: len(cs), Counts: map[string]int{}}
 	for _, c := range cs {
 		p.Counts[c.Status]++
@@ -73,15 +114,15 @@ func summary(repo, name, title string, cs []TaskCard) PlanInfo {
 	return p
 }
 
+// specHead is how much of a spec its title and its reason are looked for in.
+const specHead = 16 << 10
+
 // planInfo reads one plan's summary; its cards come back for the caller that shows them.
 func planInfo(repo, name, dir string) (PlanInfo, []TaskCard) {
 	cs := planCards(tasks.Read(dir))
-	title := ""
-	if f, err := os.Open(filepath.Join(dir, "spec.md")); err == nil {
-		title = headingOf(f)
-		f.Close()
-	}
-	p := summary(repo, name, title, cs)
+	spec, _ := readPlanFile(dir, "spec.md", specHead)
+	p := summary(repo, name, headingOf(strings.NewReader(spec)), cs)
+	p.Why, p.Session = whyOf(spec), tasks.SessionOf(dir)
 	if fi, err := os.Stat(dir); err == nil {
 		p.Updated = fi.ModTime()
 	}
@@ -151,6 +192,7 @@ func demoPlans() []demoPlan {
 		}
 		cs := planCards(ts)
 		p := summary(filepath.Base(filepath.Dir(tl.Dir)), filepath.Base(tl.Dir), headingOf(strings.NewReader(tl.Text["spec.md"])), cs)
+		p.Why = whyOf(tl.Text["spec.md"])
 		p.Updated = now.Add(-time.Duration(i*5+2) * time.Hour).UTC().Truncate(time.Second)
 		out = append(out, demoPlan{plan: Plan{Info: p, Spec: tl.Text["spec.md"], Tasks: cs}, text: tl.Text})
 	}
@@ -185,7 +227,32 @@ func (sv *Server) listPlans(w http.ResponseWriter, r *http.Request) {
 	if sc != nil {
 		ps = sc.plans(ps)
 	}
+	all := make([]*PlanInfo, len(ps))
+	for i := range ps {
+		all[i] = &ps[i]
+	}
+	sv.place(all)
 	writeJSON(w, 200, PlanList{Home: home, Plans: ps})
+}
+
+// place gives each plan the project of its repo, a saved one before one only known by its sessions,
+// and drops the session of a plan when the daemon has it no more.
+func (sv *Server) place(ps []*PlanInfo) {
+	repos := map[string]Known{}
+	for _, k := range sv.withKnown(Projects()).Known {
+		n := filepath.Base(k.Dir)
+		if r, ok := repos[n]; k.Git && (!ok || k.Saved && !r.Saved) {
+			repos[n] = k
+		}
+	}
+	sv.mu.Lock()
+	defer sv.mu.Unlock()
+	for _, p := range ps {
+		p.Project = repos[p.Repo].Dir
+		if sv.sessions[p.Session] == nil {
+			p.Session = ""
+		}
+	}
 }
 
 // getPlan is GET /v1/plans/{repo}/{plan}: the plan's spec and its tasks.
@@ -203,7 +270,8 @@ func (sv *Server) getPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, cs := planInfo(repo, name, dir)
-	spec, _ := readPlanFile(dir, "spec.md")
+	spec, _ := readPlanFile(dir, "spec.md", planFileMax)
+	sv.place([]*PlanInfo{&info})
 	writeJSON(w, 200, Plan{Info: info, Spec: tasks.MarkEmpty(spec), Tasks: cs})
 }
 
@@ -232,7 +300,7 @@ func (sv *Server) getPlanFile(w http.ResponseWriter, r *http.Request) {
 		missing()
 		return
 	}
-	text, err := readPlanFile(dir, file)
+	text, err := readPlanFile(dir, file, planFileMax)
 	if err != nil {
 		missing()
 		return
@@ -250,8 +318,8 @@ func planFile(name, text string) PlanFile {
 	return PlanFile{Name: name, Text: text, Title: title, Fields: fields, Body: body}
 }
 
-// readPlanFile reads a regular file of dir, at most planFileMax bytes.
-func readPlanFile(dir, file string) (string, error) {
+// readPlanFile reads a regular file of dir, at most most bytes.
+func readPlanFile(dir, file string, most int64) (string, error) {
 	p := filepath.Join(dir, file)
 	fi, err := os.Stat(p)
 	if err != nil {
@@ -265,6 +333,6 @@ func readPlanFile(dir, file string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, planFileMax))
+	b, err := io.ReadAll(io.LimitReader(f, most))
 	return string(b), err
 }

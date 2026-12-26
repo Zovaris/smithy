@@ -5,7 +5,7 @@ import { ACTIONS, action, suggest } from "./commands";
 import { nextDetail } from "./detail";
 import { THEMES } from "./theme";
 
-const TUI_ONLY = ["detach", "quit", "exit", "web", "tools", "mcps", "queue", "compact"];
+const TUI_ONLY = ["detach", "quit", "exit", "web", "tools", "mcps", "queue"];
 const WEB_ONLY = ["agents", "settings", "welcome", "ask", "answer", "prompt"];
 
 const names = ACTIONS.map((a) => a.name);
@@ -69,7 +69,8 @@ describe("commands", () => {
     expect(slash).not.toMatch(/arg === "plum"/);
   });
   it("lists every command slash.ts handles, so none goes to the agent as text", () => {
-    const handled = [...slash.matchAll(/\ba === "(\w+)"/g)].map((m) => m[1]);
+    const places = /PLACE: [^=]*= \{([^}]*)\}/.exec(slash)![1];
+    const handled = [...slash.matchAll(/\ba === "(\w+)"/g), ...places.matchAll(/(\w+): "/g)].map((m) => m[1]);
     expect(handled).toContain("bench");
     expect(handled.filter((h) => !names.includes(h))).toEqual([]);
   });

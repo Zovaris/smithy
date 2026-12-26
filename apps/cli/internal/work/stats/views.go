@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -17,12 +18,19 @@ import (
 // Report is what GET /v1/stats returns: every view, already shaped into tables, so the TUI and
 // the web render the same rows.
 type Report struct {
-	At     time.Time `json:"at"`
-	Repo   string    `json:"repo"`
-	Watch  string    `json:"watch"` // watching, paused, stale or not running
-	Demo   bool      `json:"demo,omitempty"`
-	Views  []View    `json:"views"`
-	Errors []string  `json:"errors,omitempty"`
+	At    time.Time `json:"at"`
+	Repo  string    `json:"repo"`
+	Watch string    `json:"watch"` // watching, paused, stale or not running
+	Demo  bool      `json:"demo,omitempty"`
+	// Period is what the counts cover, 24h, 7d or 30d, and From when it began. Note says when the
+	// record starts later than that, so what came before is not counted.
+	Period   string    `json:"period"`
+	From     time.Time `json:"from"`
+	Note     string    `json:"note,omitempty"`
+	Launched []Slot    `json:"launched"` // workers started, over the period
+	Sessions Sessions  `json:"sessions"`
+	Views    []View    `json:"views"`
+	Errors   []string  `json:"errors,omitempty"`
 }
 
 // View is one stats view: a name, what it holds, and a table.
@@ -47,24 +55,46 @@ type Row struct {
 // Names are the views in order.
 var Names = []string{"Overview", "Agents", "Incoming", "Decisions", "Done", "Activity", "Worktrees", "Plans", "System", "History"}
 
-var meanings = map[string]string{
-	"Overview":  "The forge at a glance: the watcher, the daily cap, workers by stage, CI health, lead time and spend.",
-	"Agents":    "Every worker: issue, title, repo, branch, model, stage, CI, PR, heartbeat, age and cost.",
-	"Incoming":  "Issues waiting to start, and the ones recently skipped and why.",
-	"Decisions": "What waits on you: questions, decisions agents took alone, PRs ready for review, blocked work.",
-	"Done":      "Finished work: issue, title, PR, result, how long it took, cost and when.",
-	"Activity":  "Every event of the last 7 days, newest first.",
-	"Worktrees": "Every smithy worktree on disk: branch, item, age, dirty, ahead/behind, orphaned.",
-	"Plans":     "Task lists and their progress: done, doing, todo, and todo tasks waiting on a blocker. /plans opens each plan.",
-	"System":    "Versions, paths, keys, notifications and the account pool.",
-	"History":   "Past days' finished work from the last 30 days of events, by day.",
+// meaning is what a view holds and what time it covers, in one sentence.
+func meaning(view string, p Period) string {
+	last := "in the " + p.Words()
+	switch view {
+	case "Overview":
+		return "What works now, what starts by itself, and what started and merged " + last + "."
+	case "Agents":
+		return "Every worker there is now: its issue, branch, checks, pull request, age and cost."
+	case "Incoming":
+		return "Issues waiting to start now, and the newest ones skipped " + last + " and why."
+	case "Decisions":
+		return "What waits for you now: questions, choices agents made alone, pull requests to review and blocked work."
+	case "Done":
+		return "Work finished " + last + ": its pull request, how long it took and what it cost."
+	case "Activity":
+		return "What happened " + last + ", newest first."
+	case "Worktrees":
+		return "The work folders smithy made that are there now, and which ones nothing uses any more."
+	case "Plans":
+		return "Task lists and how far they are now. /plans opens each plan."
+	case "System":
+		return "Versions, folders, keys, notices and accounts, as they are now."
+	case "History":
+		return "Work finished before today, by day. Always the last 30 days."
+	}
+	return ""
 }
 
 // Build shapes a snapshot into the report.
 func Build(s Snapshot) Report {
-	r := Report{At: s.At, Repo: s.Repo, Watch: watchWord(s.Watcher), Demo: s.Demo, Errors: s.Errors}
+	s.byItem = byItem(s.Events)
+	from := s.Period.Start(s.At)
+	r := Report{At: s.At, Repo: s.Repo, Watch: watchWord(s.Watcher), Demo: s.Demo, Errors: s.Errors,
+		Period: string(cmp.Or(s.Period, Day)), From: from, Launched: launchedIn(s.Period, s.Events, s.At),
+		Sessions: sessionsIn(s.Period, s.Sessions, s.Events, s.At)}
+	if s.First.After(from) {
+		r.Note = "The record starts on " + s.First.In(s.At.Location()).Format("2 January 2006, 15:04") + ". Nothing before that is counted."
+	}
 	for _, n := range Names {
-		v := View{Name: n, Meaning: meanings[n]}
+		v := View{Name: n, Meaning: meaning(n, s.Period)}
 		switch n {
 		case "Overview":
 			v.Cols, v.Rows = []string{"", ""}, overviewRows(s)
@@ -78,8 +108,11 @@ func Build(s Snapshot) Report {
 			v.Cols, v.Rows = []string{"issue", "title", "PR", "result", "took", "cost", "when"}, doneRows(s)
 		case "Activity":
 			v.Cols, v.Rows = []string{"when", "kind", "what", "where"}, activityRows(s)
+			if len(v.Rows) >= maxActivity {
+				v.Meaning += fmt.Sprintf(" Only the newest %d.", maxActivity)
+			}
 		case "Worktrees":
-			v.Cols, v.Rows = []string{"path", "branch", "item", "age", "dirty", "ahead/behind", "state"}, worktreeRows(s)
+			v.Cols, v.Rows = []string{"folder", "state", "branch", "item", "age", "dirty", "ahead/behind"}, worktreeRows(s)
 		case "Plans":
 			v.Cols, v.Rows = []string{"plan", "done", "doing", "todo", "blocked"}, planRows(s)
 		case "System":
@@ -153,7 +186,7 @@ func overviewRows(s Snapshot) []Row {
 		hours = w.Hours
 	}
 	capTone := ""
-	if w.Cap > 0 && w.Today >= w.Cap {
+	if w.Cap > 0 && w.Today+w.Specs >= w.Cap {
 		capTone = "warn"
 	}
 	out := []Row{head("Watcher"),
@@ -162,6 +195,9 @@ func overviewRows(s Snapshot) []Row {
 		kv("last poll", poll, "muted"),
 		kv("hours", hours, "muted"),
 		kv("launched today", fmt.Sprintf("%d / %d", w.Today, w.Cap), capTone)}
+	if w.Specs > 0 {
+		out = append(out, kv("specs today", fmt.Sprintf("%d, in the same daily cap", w.Specs), capTone))
+	}
 	if w.Spend != nil {
 		sp := w.Spend[len(w.Spend)-1]
 		v := usage.Cost(&sp)
@@ -170,8 +206,13 @@ func overviewRows(s Snapshot) []Row {
 		}
 		out = append(out, kv("spend today", v, ""))
 	}
-	launched, done := throughput(s.Events, s.At)
-	pl, pd := throughput(s.Events, s.At.Add(-24*time.Hour))
+	from, last := s.Period.Start(s.At), s.Period.Words()
+	es := within(s.Events, from, s.At)
+	launched, done := kv("launched, "+last, fmt.Sprint(launches(es)), ""), kv("done, "+last, fmt.Sprint(doneIn(es)), "")
+	if a, b := s.Period.before(s.At); !s.First.IsZero() && !s.First.After(a) { // the record holds the period before too
+		es := within(s.Events, a, b)
+		launched, done = prev(launched, launches(es)), prev(done, doneIn(es))
+	}
 	working, waiting, stuck, ready, ci := Counts(s)
 	out = append(out, head("Workers"),
 		kv("working", fmt.Sprint(working), "accent"),
@@ -179,12 +220,11 @@ func overviewRows(s Snapshot) []Row {
 		kv("stuck", fmt.Sprint(stuck), map[bool]string{true: "err"}[stuck > 0]),
 		kv("ready", fmt.Sprint(ready), map[bool]string{true: "ok"}[ready > 0]),
 		kv("CI running", fmt.Sprint(ci), ""),
-		prev(kv("launched, last 24 h", fmt.Sprint(sum(launched)), ""), sum(pl)),
-		prev(kv("done, last 24 h", fmt.Sprint(sum(done)), ""), sum(pd)))
-	out = append(out, head("CI"))
-	runs := ciRuns(s.Events, 20)
+		launched, done)
+	out = append(out, head("CI, "+last))
+	runs := ciRuns(s.Events, from)
 	if len(runs) == 0 {
-		out = append(out, kv("runs", "no CI results yet", "muted"))
+		out = append(out, kv("runs", "no CI results", "muted"))
 	} else {
 		green := 0
 		var took []time.Duration
@@ -204,17 +244,17 @@ func overviewRows(s Snapshot) []Row {
 		if rate < 50 {
 			t = "err"
 		}
-		out = append(out, kv("green", fmt.Sprintf("%d%% of the last %d runs", rate, len(runs)), t),
-			kv("CI time", fmt.Sprintf("median %s, p90 %s", Dur(percentile(took, 0.5)), Dur(percentile(took, 0.9))), ""))
+		out = append(out, kv("green", fmt.Sprintf("%d%% of %s", rate, text.Plural(len(runs), "run", "runs")), t),
+			kv("CI time", fmt.Sprintf("median %s, slowest 10%% %s", Dur(percentile(took, 0.5)), Dur(percentile(took, 0.9))), ""))
 	}
-	toReady, toMerge := leadTimes(s.Events)
+	toReady, toMerge := leadTimes(s.Events, from)
 	lead := func(ds []time.Duration) string {
 		if len(ds) == 0 {
-			return "no data yet"
+			return "nothing got there"
 		}
-		return fmt.Sprintf("median %s, slowest 10%% %s, %d items", Dur(percentile(ds, 0.5)), Dur(percentile(ds, 0.9)), len(ds))
+		return fmt.Sprintf("median %s, slowest 10%% %s, %s", Dur(percentile(ds, 0.5)), Dur(percentile(ds, 0.9)), text.Plural(len(ds), "item", "items"))
 	}
-	out = append(out, head("Lead time, last 7 days"), kv("issue → PR ready", lead(toReady), ""), kv("PR ready → merged", lead(toMerge), ""))
+	out = append(out, head("Lead time, "+last), kv("issue → PR ready", lead(toReady), ""), kv("PR ready → merged", lead(toMerge), ""))
 	n := len(needRows(s))
 	out = append(out, head("Needs you"))
 	if n == 0 {
@@ -223,14 +263,6 @@ func overviewRows(s Snapshot) []Row {
 		out = append(out, kv("waiting", text.Plural(n, "item waits", "items wait")+" for you, in Decisions", "warn"))
 	}
 	return out
-}
-
-func sum(l []int) int {
-	n := 0
-	for _, v := range l {
-		n += v
-	}
-	return n
 }
 
 func items(s Snapshot) []Item {
@@ -297,16 +329,34 @@ func ciWord(s string) string {
 	return "-"
 }
 
-func timeline(s Snapshot, it Item) [][2]string {
-	var out [][2]string
-	for _, e := range s.Events {
-		if e.Batch == it.Batch && e.Item == it.ID || (e.Kind == "queued" && it.Source != "" && e.ID == it.Source) {
-			what := e.Kind
-			if e.Detail != "" && e.Kind != "queued" && e.Kind != "launched" {
-				what += " " + e.Detail
-			}
-			out = append(out, [2]string{e.T.Local().Format("15:04"), what})
+// byItem groups what happened by batch item ("batch/item") and by queued issue ("queued:id"), in
+// order, so a report over many items reads the events once.
+func byItem(es []events.Event) map[string][]events.Event {
+	out := map[string][]events.Event{}
+	for _, e := range es {
+		if e.Kind == "queued" {
+			out["queued:"+e.ID] = append(out["queued:"+e.ID], e)
+		} else if e.Item != "" {
+			out[e.Batch+"/"+e.Item] = append(out[e.Batch+"/"+e.Item], e)
 		}
+	}
+	return out
+}
+
+func timeline(s Snapshot, it Item) [][2]string {
+	var es []events.Event
+	if it.Source != "" {
+		es = append(es, s.byItem["queued:"+it.Source]...)
+	}
+	es = append(es, s.byItem[it.Batch+"/"+it.ID]...)
+	sort.SliceStable(es, func(i, j int) bool { return es[i].T.Before(es[j].T) })
+	var out [][2]string
+	for _, e := range es {
+		what := e.Kind
+		if e.Detail != "" && e.Kind != "queued" && e.Kind != "launched" {
+			what += " " + e.Detail
+		}
+		out = append(out, [2]string{e.T.In(s.At.Location()).Format("15:04"), what})
 	}
 	return out
 }
@@ -389,11 +439,20 @@ func incomingRows(s Snapshot) []Row {
 	var out []Row
 	for _, q := range s.Queue {
 		out = append(out, Row{Cells: []string{q.ID, q.Title, q.Source, or(q.Model), or(q.Speed), text.Ago(s.At.Sub(q.QueuedAt))}, URL: webURL(q.URL),
-			Detail: [][2]string{{"source", q.Source}, {"issue", q.ID}, {"title", q.Title}, {"queued", q.QueuedAt.Local().Format("2006-01-02 15:04")}, {"url", q.URL}, {"text", q.Body}}})
+			Detail: [][2]string{{"source", q.Source}, {"issue", q.ID}, {"title", q.Title}, {"queued", q.QueuedAt.In(s.At.Location()).Format("2006-01-02 15:04")}, {"url", q.URL}, {"text", q.Body}}})
+	}
+	if len(s.Specs) > 0 {
+		out = append(out, Row{Cells: []string{"Specs", "", "", "", "", ""}, Head: true})
+	}
+	for _, sp := range s.Specs {
+		doing := sp.Doing(s.Watcher.Serve)
+		out = append(out, Row{Cells: []string{sp.ID, doing + ": " + sp.Title, sp.Source, "-", "-", text.Ago(s.At.Sub(sp.Since))}, URL: webURL(sp.URL),
+			Detail: [][2]string{{"source", sp.Source}, {"issue", sp.ID}, {"title", sp.Title}, {"state", doing}, {"status", sp.Status}, {"since", sp.Since.In(s.At.Location()).Format("2006-01-02 15:04")}, {"url", sp.URL}}})
 	}
 	skipped := false
-	for i := len(s.Events) - 1; i >= 0 && len(out) < 60; i-- {
-		e := s.Events[i]
+	es := within(s.Events, s.Period.Start(s.At), s.At)
+	for i := len(es) - 1; i >= 0 && len(out) < 60; i-- {
+		e := es[i]
 		if e.Kind != "skipped" {
 			continue
 		}
@@ -403,7 +462,7 @@ func incomingRows(s Snapshot) []Row {
 		}
 		reason, title, _ := strings.Cut(e.Detail, ": ")
 		out = append(out, Row{Cells: []string{e.ID, title, e.Source, "-", "-", text.Ago(s.At.Sub(e.T))}, Tone: "muted",
-			Detail: [][2]string{{"issue", e.Source + " " + e.ID}, {"title", title}, {"why", reason}, {"seen", e.T.Local().Format("2006-01-02 15:04")}}})
+			Detail: [][2]string{{"issue", e.Source + " " + e.ID}, {"title", title}, {"why", reason}, {"seen", e.T.In(s.At.Location()).Format("2006-01-02 15:04")}}})
 	}
 	return out
 }
@@ -470,20 +529,40 @@ func needRows(s Snapshot) []Row {
 	return out
 }
 
+// maxActivity and maxPolls are how many rows Activity keeps.
+const maxActivity, maxPolls = 500, 50
+
 func activityRows(s Snapshot) []Row {
-	es := s.Events
-	if len(es) == 0 {
+	from := s.Period.Start(s.At)
+	es := within(s.Events, from, s.At)
+	if len(s.Events) == 0 {
 		for i := len(s.Activity) - 1; i >= 0; i-- {
 			a := s.Activity[i]
+			if a.At.Before(from) || a.At.After(s.At) {
+				continue
+			}
 			es = append(es, events.Event{T: a.At, Kind: a.Kind, Detail: a.Text, PR: a.URL})
 		}
 	}
 	var out []Row
-	for i := len(es) - 1; i >= 0 && len(out) < 500; i-- {
+	polls, others := 0, 0
+	for i := len(es) - 1; i >= 0; i-- {
 		e := es[i]
+		// The watcher polls every few minutes: only the newest polls show, so they push nothing else
+		// out.
+		switch e.Kind {
+		case "poll":
+			if polls++; polls > maxPolls {
+				continue
+			}
+		default:
+			if others++; others > maxActivity {
+				continue
+			}
+		}
 		what := e.Detail
 		switch e.Kind {
-		case "queued", "launched", "skipped", "report":
+		case "queued", "launched", "skipped", "report", "spec_queued", "spec_started", "spec_written", "spec_failed":
 			what = strings.TrimSpace(e.ID + " " + e.Detail)
 		case "stage", "ci", "merged":
 			what = e.Item + " " + e.Detail
@@ -496,7 +575,7 @@ func activityRows(s Snapshot) []Row {
 			where = e.Batch
 		}
 		out = append(out, Row{Cells: []string{text.Ago(s.At.Sub(e.T)), e.Kind, what, where}, Tone: kindTone(e.Kind, e.Detail), URL: webURL(e.PR),
-			Detail: [][2]string{{"time", e.T.Local().Format("2006-01-02 15:04:05")}, {"kind", e.Kind}, {"what", what}, {"source", or(e.Source)},
+			Detail: [][2]string{{"time", e.T.Format(time.RFC3339)}, {"kind", e.Kind}, {"what", what}, {"source", or(e.Source)},
 				{"issue", or(e.ID)}, {"batch", or(e.Batch)}, {"item", or(e.Item)}, {"pr", or(e.PR)}}})
 	}
 	return out
@@ -506,11 +585,13 @@ func kindTone(k, detail string) string {
 	switch k {
 	case "poll", "skipped":
 		return "muted"
-	case "queued", "launched":
+	case "queued", "launched", "spec_queued", "spec_started":
 		return "accent"
+	case "spec_failed":
+		return "err"
 	case "ci":
 		return map[string]string{"green": "ok", "red": "err", "running": "accent"}[ciWord(detail)]
-	case "merged", "report":
+	case "merged", "report", "spec_written":
 		return "ok"
 	case "stage":
 		switch detail {
@@ -546,7 +627,7 @@ func worktreeRows(s Snapshot) []Row {
 			}
 			d = append(d, [2]string{k, l})
 		}
-		out = append(out, Row{Cells: []string{layout.Tilde(w.Path), or(w.Branch), or(w.Item), age, dirty, fmt.Sprintf("%d↑ %d↓", w.Ahead, w.Behind), state}, Tone: tone, Detail: d})
+		out = append(out, Row{Cells: []string{filepath.Base(w.Path), state, or(w.Branch), or(w.Item), age, dirty, fmt.Sprintf("%d↑ %d↓", w.Ahead, w.Behind)}, Tone: tone, Detail: d})
 	}
 	return out
 }
@@ -617,15 +698,16 @@ type job struct {
 	use                                   *usage.Usage
 }
 
-// doneJobs is the finished runs in es, newest first; with cards, finished cards es lacks too.
-func doneJobs(s Snapshot, es []events.Event, cards bool) []*job {
+// doneJobs is the runs that finished since from, newest first; what started them may be older. With
+// cards, the finished cards the events lack too.
+func doneJobs(s Snapshot, from time.Time, cards bool) []*job {
 	used := map[string]*usage.Usage{}
 	titles := map[string]string{}
 	issues := map[string]string{}
 	starts := map[string]time.Time{}
 	jobs := map[string]*job{}
 	var order []string
-	for _, e := range es {
+	for _, e := range s.Events {
 		k := e.Batch + "/" + e.Item
 		if e.Kind == "usage" && e.Usage != nil && e.Item != "" {
 			sum := *e.Usage
@@ -665,9 +747,11 @@ func doneJobs(s Snapshot, es []events.Event, cards bool) []*job {
 			}
 		}
 	}
-	if cards {
-		for _, it := range items(s) {
-			k := it.Batch + "/" + it.ID
+	known := map[string]Item{}
+	for _, it := range items(s) {
+		k := it.Batch + "/" + it.ID
+		known[k] = it
+		if cards {
 			res := map[string]string{"merged": "merged", "reported": "merged", "dropped": "closed"}[it.Stage]
 			if _, ok := jobs[k]; ok || res == "" || it.Updated == nil {
 				continue
@@ -680,14 +764,15 @@ func doneJobs(s Snapshot, es []events.Event, cards bool) []*job {
 	var js []*job
 	for _, k := range order {
 		j := jobs[k]
+		if j.end.Before(from) || j.end.After(s.At) {
+			continue
+		}
 		j.issue, j.title, j.start, j.use = issues[k], titles[k], starts[k], used[k]
-		for _, it := range items(s) {
-			if it.Batch == j.batch && it.ID == j.item && j.title == "" {
-				j.title = it.Title
-			}
-			if it.Batch == j.batch && it.ID == j.item && j.use == nil {
-				j.use = it.Usage
-			}
+		if j.title == "" {
+			j.title = known[k].Title
+		}
+		if j.use == nil {
+			j.use = known[k].Usage
 		}
 		js = append(js, j)
 	}
@@ -699,7 +784,7 @@ func resultTone(r string) string {
 	return map[string]string{"merged": "ok", "ready": "accent", "closed": "muted", "blocked": "err", "changes requested": "warn"}[r]
 }
 
-func jobRow(j *job) Row {
+func jobRow(j *job, loc *time.Location) Row {
 	took := "-"
 	if !j.start.IsZero() && j.end.After(j.start) {
 		took = Dur(j.end.Sub(j.start))
@@ -710,13 +795,13 @@ func jobRow(j *job) Row {
 	}
 	return Row{Cells: []string{issue, or(j.title), ShortPR(or(j.pr)), j.result, took, costOf(j.use)}, Tone: resultTone(j.result), URL: webURL(j.pr),
 		Detail: [][2]string{{"issue", issue}, {"title", or(j.title)}, {"batch", j.batch}, {"item", j.item}, {"pr", or(j.pr)},
-			{"result", j.result}, {"started", stampOr(j.start)}, {"finished", stampOr(j.end)}, {"took", took}, {"usage", usageOf(j.use)}}}
+			{"result", j.result}, {"started", stampOr(j.start, loc)}, {"finished", stampOr(j.end, loc)}, {"took", took}, {"usage", usageOf(j.use)}}}
 }
 
 func doneRows(s Snapshot) []Row {
 	var out []Row
-	for _, j := range doneJobs(s, s.Events, true) {
-		r := jobRow(j)
+	for _, j := range doneJobs(s, s.Period.Start(s.At), true) {
+		r := jobRow(j, s.At.Location())
 		r.Cells = append(r.Cells, text.Ago(s.At.Sub(j.end)))
 		out = append(out, r)
 	}
@@ -726,8 +811,7 @@ func doneRows(s Snapshot) []Row {
 // historyRows is past days' finished work, newest day first, each day under a heading row with its
 // count and known cost. Today's work stays in Done.
 func historyRows(s Snapshot) []Row {
-	now := s.At.Local()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	loc, today := s.At.Location(), midnight(s.At, 0)
 	var out []Row
 	head := -1
 	var n int
@@ -744,11 +828,11 @@ func historyRows(s Snapshot) []Row {
 		out[head].Cells[1] = sum
 	}
 	day := ""
-	for _, j := range doneJobs(s, s.History, false) {
+	for _, j := range doneJobs(s, Month.Start(s.At), false) {
 		if !j.end.Before(today) {
 			continue
 		}
-		if d := j.end.Local().Format("2006-01-02 Mon"); d != day {
+		if d := j.end.In(loc).Format("2006-01-02 Mon"); d != day {
 			flush()
 			day, n, spent, known = d, 0, 0, false
 			head = len(out)
@@ -759,8 +843,8 @@ func historyRows(s Snapshot) []Row {
 			spent += *j.use.CostUSD
 			known = true
 		}
-		r := jobRow(j)
-		r.Cells = append(r.Cells[:4], r.Cells[5], j.end.Local().Format("15:04"))
+		r := jobRow(j, loc)
+		r.Cells = append(r.Cells[:4], r.Cells[5], j.end.In(loc).Format("15:04"))
 		out = append(out, r)
 	}
 	flush()
@@ -781,11 +865,11 @@ func usageOf(u *usage.Usage) string {
 	return u.String()
 }
 
-func stampOr(t time.Time) string {
+func stampOr(t time.Time, loc *time.Location) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return t.Local().Format("2006-01-02 15:04")
+	return t.In(loc).Format("2006-01-02 15:04")
 }
 
 func webURL(u string) string {

@@ -56,6 +56,52 @@ func TestTickGitHubNewEventsOnly(t *testing.T) {
 	}
 }
 
+// One that was off, or that waits for something else now, does not run for what was there before.
+func TestTickGitHubStartsAnewWhenTurnedOn(t *testing.T) {
+	t.Parallel()
+	s := store(t)
+	addSched(t, s, `{"name":"bug","workflow":"hello","github":{"event":"issue_labeled","label":"bug"}}`)
+	if err := s.EnableSchedule("bug", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	evs := map[string][]Event{"bug": {{ID: "1"}}, "help": {{ID: "7"}}}
+	f := &fake{}
+	sc := &Scheduler{Store: s, Env: f.env(), PollEvery: time.Nanosecond, GitHub: func(_ context.Context, _ string, g GitHubTrigger) ([]Event, error) {
+		return evs[g.Label], nil
+	}}
+	now := time.Now()
+	runs := func(want int, when string) {
+		t.Helper()
+		now = now.Add(time.Second)
+		sc.Tick(t.Context(), now)
+		sc.Wait()
+		if h, _ := s.ScheduleHistory("bug", 9); len(h) != want {
+			t.Fatalf("%s: %d runs, want %d", when, len(h), want)
+		}
+	}
+	runs(0, "first look")
+	if err := s.DisableSchedule("bug"); err != nil {
+		t.Fatal(err)
+	}
+	evs["bug"] = append(evs["bug"], Event{ID: "2"})
+	runs(0, "off")
+	if err := s.EnableSchedule("bug", now); err != nil {
+		t.Fatal(err)
+	}
+	runs(0, "on again")
+	evs["bug"] = append(evs["bug"], Event{ID: "3"})
+	runs(1, "a new one")
+	sch, _, _ := s.GetSchedule("bug")
+	sch.GitHub.Label = "help"
+	if err := s.SaveSchedule(sch); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnableSchedule("bug", now); err != nil {
+		t.Fatal(err)
+	}
+	runs(1, "another label")
+}
+
 func TestTickWatch(t *testing.T) {
 	t.Parallel()
 	s := store(t)

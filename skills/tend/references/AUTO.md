@@ -13,9 +13,10 @@ no in-chat loop; `smithy status` lists the active services.
 Security: tell the user to run serve under a dedicated OS user or machine with a least-privilege
 GitHub token and a test or least-privilege Linear key. The `--profile auto` guard differs per
 harness (`smithy agent --help`) and reduces the risk from injected issue text but cannot remove it;
-where a harness has no guard against data egress, `auto.sandbox native` is the isolation where it is supported
-(one harness and the API backend's shell; `smithy doctor` says which), and a
-least-privilege key limits the rest.
+with `agent.permissions bypass` (the Docker image's default) it does not apply at all: only the
+dangerous-command guard, the container and narrow keys limit a run. Where a harness can't stop data egress, `auto.sandbox native` is
+the isolation where it is supported (one harness and the API backend's shell; `smithy doctor` says
+which), and a least-privilege key limits the rest.
 
 ## Once (`tend auto once <dir>`, started by serve)
 Steps 1 and 2 below for that one dir, then warden's batch check (its `references/acting.md`)
@@ -28,9 +29,12 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
    `Speed:` headers (`route`: `smithy route` decides the tier, the roster's `build` role the model), `production` recorded; cleanup `auto`. No
    plan-line question; change a value only with `smithy batch set`.
 2. As cards move, `smithy auto report <Ref> <state> [--pr <url>]` (`Ref:` header, or
-   `<source>:<Key>` such as `linear:TES-1`): `started` at launch, `completed --pr <url>` when
-   merged or ready, `blocked` with the reason. With `auto.retry_stronger` on, an issue's first
+   `<source>:<Key>` such as `linear:TES-1`): `started` at launch, `ready --pr <url>` when
+   its pull request is ready, `completed` when it is done with no pull request, `blocked` with the
+   reason. The loop itself reports a merged pull request as completed, also after this session ended. With `auto.retry_stronger` on, an issue's first
    `blocked` prints `auto retry <Ref> on <tier>` instead: it is queued again on the next tier.
+   Add `--needs-person` when no model can solve it (a denied command, a missing tool, key or
+   package): then it is not tried again until a person approves it.
 
 ## Rules
 - Unattended runs need workers that outlive this session: run tend where warden launches them
@@ -44,8 +48,8 @@ every item is ready, merged or blocked, or when `auto.session_hours` passes; wor
   optional sandbox is on; say so and suggest a least-privilege key.
 - Touch only issues `smithy auto` hands you: never issues outside the configured teams and
   filters, never other repos.
-- Merges into production stay the user's (use-smithy **Merges**), whatever `auto.merge` says.
+- Never merge into production, whatever `auto.merge` says: it is the user's (use-smithy **Merges**).
 - Stop when the user asks (`smithy auto off`): leave running batches to warden, report.
 
 ## End
-One line per issue: `auto <source:id> started|completed <pr>|blocked: <why>`, then `done:`.
+One line per issue: `auto <source:id> started|ready <pr>|completed|blocked: <why>`, then `done:`.

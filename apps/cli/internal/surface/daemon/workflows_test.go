@@ -86,6 +86,24 @@ func TestWorkflowSaveValidateGuards(t *testing.T) {
 	}
 }
 
+func TestWorkflowRemove(t *testing.T) {
+	sv, u, _ := workflowTest(t)
+	dir := sv.Workflows.Store.Dir
+	os.MkdirAll(filepath.Join(dir, "schedules"), 0o700)
+	os.WriteFile(filepath.Join(dir, "schedules", "daily.json"), []byte(`{"name":"daily","workflow":"hello","cron":"0 9 * * *"}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "broken.json"), []byte(`{`), 0o600)
+	for name, want := range map[string]int{"hello": 400, "askme": 200, "broken": 200, "nobody": 404} {
+		if res := do(t, "DELETE", u+"/v1/workflows/"+name, "", auth); res.StatusCode != want {
+			b, _ := io.ReadAll(res.Body)
+			t.Errorf("%s: %d %s, want %d", name, res.StatusCode, b, want)
+		}
+	}
+	left, _ := sv.Workflows.Store.List()
+	if len(left) != 1 || left[0].Name != "hello" {
+		t.Fatalf("left %+v", left)
+	}
+}
+
 func TestWorkflowExamplesAPI(t *testing.T) {
 	_, u, _ := workflowTest(t)
 	add := func() []string {

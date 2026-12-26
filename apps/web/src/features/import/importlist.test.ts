@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import tui from "../../../../cli/internal/surface/tui/chat/importpick.go?raw";
 import type { ImportableSession } from "../../lib/api.gen";
-import { groups, HARNESSES, targets } from "./importlist";
+import { found, groups, HARNESSES, targets } from "./importlist";
 
 const s = (harness: string, id: string, updated: string): ImportableSession => ({
   harness,
@@ -46,5 +46,26 @@ describe("/import picker", () => {
       { value: "claude", label: "claude" },
       { value: "api:openai", label: "OpenAI API" },
     ]);
+  });
+});
+
+describe("search", () => {
+  const s = (harness: string, id: string, title: string, updated: string) => ({
+    harness,
+    id,
+    title,
+    updated,
+    dir: "/w/app",
+    resume: "",
+  });
+  const l = [
+    s("codex", "1", "Move the build", "2026-01-02T00:00:00Z"),
+    s("claude", "2", "Fix the timer", "2026-01-01T00:00:00Z"),
+  ];
+  it("is newest first and narrows by harness and words", () => {
+    expect(found(l, "", "").map((x) => x.id)).toEqual(["1", "2"]);
+    expect(found(l, "claude", "").map((x) => x.id)).toEqual(["2"]);
+    expect(found(l, "", "TIMER").map((x) => x.id)).toEqual(["2"]);
+    expect(found(l, "", "app")).toHaveLength(2);
   });
 });

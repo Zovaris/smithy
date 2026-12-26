@@ -1,12 +1,15 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/bots"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/connect"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/notify"
@@ -19,6 +22,9 @@ import (
 const KindInput = "user_input"
 
 const notesSource = "notes:connect"
+
+// noteLine is the most runes that every chat app shows of one line of a note.
+const noteLine = 500
 
 func session(id string) string {
 	kind, rest, _ := strings.Cut(id, ":")
@@ -49,8 +55,26 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		}
 		n := connect.Note{Key: "asked|" + d.ID, Kind: "decision", Session: session(d.ID), Title: "Decision needed",
 			Text: line1(d.Question, 500), Decision: d.ID, Options: d.Options, Multi: d.Multi}
-		if strings.HasPrefix(d.ID, "intake:") || strings.HasPrefix(d.ID, "perm:") {
+		if strings.HasPrefix(d.ID, "perm:") {
 			n.Text = lines(d.Question, 3500)
+		}
+		if d.Session != "" { // it is asked where that session talks
+			n.Session = d.Session
+		}
+		if strings.HasPrefix(d.ID, events.SecretPrefix) {
+			n.Title, n.Text = "Approve a call with a stored key", lines(d.Question, 3500)
+		}
+		_, _, isMode := modeOf(d.ID)
+		_, _, isMerge := pullOf(d.ID)
+		if _, isModel := modelOf(d.ID); isMode || isModel || isMerge || d.Starts != nil || d.Makes != nil {
+			n.Title, n.Text, _ = strings.Cut(lines(d.Question, 1000), "\n")
+		}
+		if d.Makes != nil && strings.HasSuffix(n.Text, "…") { // all of it can be read before the yes
+			n.File = &connect.Attachment{Name: d.Makes.Name + ".md", Text: d.Makes.Text}
+		}
+		// What a chat's line would cut is in a file, so nobody says yes to what they could not read.
+		if n.File == nil && strings.HasPrefix(d.ID, "perm:") && len([]rune(d.Question)) > noteLine {
+			n.File = &connect.Attachment{Name: "question.md", Text: d.Question}
 		}
 		if strings.HasPrefix(d.ID, "merge:") {
 			n.Kind, n.Title = "pr_ready", "PR ready for review"
@@ -81,7 +105,7 @@ func NoteOf(e store.Event) (connect.Note, bool) {
 		if !ok {
 			return connect.Note{}, false
 		}
-		n := connect.Note{Key: a.Dedupe, Kind: a.Kind, Title: a.Label, Text: line1(a.Reason, 300), URL: a.PR}
+		n := connect.Note{Key: a.Dedupe, Kind: a.Kind, Title: a.Label, Text: line1(a.Reason, 300), URL: a.Link}
 		n.Session = sess
 		if a.Key != "" {
 			n.Title += " · " + line1(a.Key, 80)
@@ -107,6 +131,9 @@ func (sv *Server) Input(session, text, by string) error {
 	sv.mu.Unlock()
 	if ok {
 		return sv.SendSession(session, text, by)
+	}
+	if strings.HasPrefix(session, sessionIDPrefix) {
+		return errNoSession
 	}
 	_, err := sv.Append(KindInput, session, map[string]string{"text": text, "by": by, "via": "chat"})
 	return err
@@ -135,6 +162,12 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 		sv.chatBuf = map[string]string{}
 	}
 	for _, e := range evs {
+		if sv.routineNote(ctx, h, sv.chatBuf, e) {
+			if _, err := sv.st.AppendCursor(nil, notesSource, strconv.FormatInt(e.Seq, 10)); err != nil {
+				return err
+			}
+			continue
+		}
 		noteEvent(ctx, h, "", sv.chatBuf, e)
 		if n, ok := sessionNote(e, sv.sessionTitle(e.Session)); e.Kind == KindSessionStatus && ok {
 			h.Notify(ctx, n)
@@ -150,8 +183,9 @@ func (sv *Server) NotesOnce(ctx context.Context, h *connect.Hub) error {
 // an answered decision (editing its messages) or a note. A saved server's sessions, decisions and
 // keys are qualified with its name, so they never meet this daemon's.
 func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[string]string, e store.Event) {
+	chatStatus(ctx, h, server, buf, e)
 	switch {
-	case e.Kind == KindSessionText || e.Kind == KindSessionStatus:
+	case e.Kind == KindSessionText || e.Kind == KindSessionMessage || e.Kind == KindSessionStatus || e.Kind == KindSessionCache || e.Kind == KindSessionTool:
 		chatNote(ctx, h, server, buf, e)
 	case e.Kind == KindAnswered:
 		var o Outcome
@@ -164,6 +198,9 @@ func noteEvent(ctx context.Context, h *connect.Hub, server string, buf map[strin
 			return
 		}
 		if server != "" && server != connect.Local {
+			if strings.HasPrefix(n.Decision, events.SecretPrefix) { // that server takes only a denial over its API
+				n.Options, n.Text = []string{"deny"}, n.Text+"\n"+secretByAPI(n.Decision)
+			}
 			n.Server, n.Key = server, server+"|"+n.Key
 			n.Session, n.Decision = connect.Qualify(server, n.Session), connect.Qualify(server, n.Decision)
 		}
@@ -181,8 +218,46 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 	if e.Session == "" || !h.IsChat(s) {
 		return
 	}
+	seq := strconv.FormatInt(e.Seq, 10)
+	if e.Kind == KindSessionTool { // what it says after using a tool is another paragraph
+		if b := strings.TrimRight(buf[s], "\n "); b != "" {
+			buf[s] = b + "\n\n"
+		}
+		return
+	}
+	if e.Kind == KindSessionCache { // a turn ended: each message gets its own answer, also when more wait
+		mine, rest, _ := strings.Cut(buf["asked|"+s], ",")
+		if mine != "itself" || !quiet(buf[s]) {
+			h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
+		}
+		delete(buf, s)
+		if buf["asked|"+s] = rest; mine != "other" && mine != "itself" {
+			h.Answered(s)
+		}
+		return
+	}
 	var d map[string]string
 	if json.Unmarshal(e.Data, &d) != nil {
+		return
+	}
+	if working := e.Kind == KindSessionText || d["status"] == StatusWorking; working && time.Since(e.Time) < 30*time.Second {
+		h.Typing(ctx, s)
+	}
+	if e.Kind == KindSessionMessage {
+		if d["role"] == "agent" && buf[s] == "" { // a CLI that gives its answer only at the end
+			buf[s] = d["text"]
+		}
+		if d["role"] == "user" { // turns take the messages in this order, some written outside the chat
+			app, _, _ := strings.Cut(d["by"], ":")
+			switch {
+			case connect.AppName(app) != "":
+				buf["asked|"+s] += "chat,"
+			case byPerson(d["by"]):
+				buf["asked|"+s] += "other,"
+			default:
+				buf["asked|"+s] += "itself,"
+			}
+		}
 		return
 	}
 	if e.Kind == KindSessionText {
@@ -193,18 +268,49 @@ func chatNote(ctx context.Context, h *connect.Hub, server string, buf map[string
 		buf[s] = b
 		return
 	}
-	if d["status"] == StatusWorking || buf[s] == "" {
+	if d["status"] == StatusWorking {
 		return
 	}
-	h.Reply(ctx, s, strconv.FormatInt(e.Seq, 10), strings.ToValidUTF8(buf[s], ""))
+	h.Reply(ctx, s, seq, strings.ToValidUTF8(buf[s], ""))
 	delete(buf, s)
+	if d["status"] == StatusDone && d["detail"] == "stopped" {
+		h.Unanswered(s, connect.MarkNone, true)
+		delete(buf, "asked|"+s)
+	}
+	if d["status"] == StatusFailed {
+		h.Unanswered(s, connect.MarkFailed, false)
+		h.Reply(ctx, s, "failed-"+seq, "That failed: "+cmp.Or(line1(d["detail"], 300), "the agent gave no reason")+"\nWrite again to go on.")
+	}
+	if key, said, ok := strings.Cut(buf["after|"+s], "|"); ok {
+		h.Reply(ctx, s, key, said)
+		delete(buf, "after|"+s)
+	}
 }
 
-// ChatStart starts a session for a message in a chat channel, in the default project with the
-// default agent, and returns its id.
-func (sv *Server) ChatStart(text, by string) (string, error) {
-	s, err := sv.StartSession("", "", text, by)
+// ChatStart starts a session for a message in a chat channel, in the channel's project (else the
+// default one), as the channel's bot and with the channel's prompt, and returns its id.
+func (sv *Server) ChatStart(q connect.Request) (string, error) {
+	if err := hasFolder(q.Project); err != nil {
+		return "", err
+	}
+	b, err := bots.Load(q.As)
+	if err != nil {
+		return "", err
+	}
+	agent, model, effort, err := botModel(b)
+	if err != nil {
+		return "", err
+	}
+	s, err := sv.newSessionIn(seat{bot: b.Name, channel: q.Channel}, "", agent, model, effort, q.Project, q.Text, q.By, chatInstructions(b, q.Prompt))
 	return s.ID, err
+}
+
+// hasFolder says what to set when neither the channel nor smithy has a project folder.
+func hasFolder(project string) error {
+	if project == "" && Projects().Default == "" {
+		return errors.New("this channel has no project folder; set it as project in the channel's settings")
+	}
+	return nil
 }
 
 // RunNotes runs NotesOnce on every new event (or every interval) until ctx ends.

@@ -1,32 +1,32 @@
-import { Button } from "@zovaris/sephiro/button";
-import { CopyButton } from "@zovaris/sephiro/copy-button";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/copy-button.css";
+// The prompt the refine skill ends with: copy it, or start a new session with it.
 import { useState } from "preact/hooks";
+import { Btn, I } from "../../kit/kit";
+import { copyText } from "../../lib/copy";
 import { startSession } from "../../lib/live";
-import { go } from "../../lib/router";
+import { notifyError } from "../../lib/notify";
 import { refined } from "../../lib/refine";
+import { go } from "../../lib/router";
 import type { Item, Sess } from "../../lib/store";
 
-// Refined offers the prompt the refine skill ended with: copy it, or open a new session with it.
 export default function Refined({ s, items = [] }: { s: Sess; items?: Item[] }) {
   const text = s.status === "working" ? "" : refined(items);
-  const [note, setNote] = useState("");
-  const open = () =>
+  const [busy, setBusy] = useState(false);
+  if (!text) return null;
+  const open = () => {
+    setBusy(true);
     startSession({ agent: s.agent, model: s.model ?? "", effort: s.effort, dir: s.dir, message: text }).then(
       (n) => go({ name: "session", id: n.id }),
-      (e) => setNote(String(e?.message ?? e)),
+      (e) => (setBusy(false), void notifyError("Could not start the session", e)),
     );
-  if (!text) return null;
+  };
   return (
-    <div class="row1 refined" role="group" aria-label="Refined prompt">
-      <b>Refined prompt ready</b>
-      <span class="sp" />
-      {note && <span class="t3">{note}</span>}
-      <CopyButton variant="outline" size="sm" text={text} label="Copy the refined prompt" />
-      <Button variant="primary" size="sm" onClick={open}>
-        New session
-      </Button>
+    <div class="did" role="group" aria-label="Refined prompt">
+      <I n="spark" z={15} />
+      The refined prompt is ready
+      <Btn s i="plus" load={busy} on={open}>
+        New session with it
+      </Btn>
+      <Btn s k="g" i="copy" label="Copy the refined prompt" on={() => copyText(text)} />
     </div>
   );
 }

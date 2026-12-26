@@ -10,7 +10,6 @@ import {
   HOME_VIS_EVENT,
   isDesktop,
   keepVis,
-  pickArt,
   VIS_DEFAULT,
   VIS_LOCAL,
 } from "./homeart";
@@ -39,24 +38,6 @@ describe("homeArtOf", () => {
   it("round-trips the stored value", () => {
     expect(homeArtValue({ mode: "fixed", n: 3 })).toBe("3");
     expect(homeArtValue({ mode: "off", n: 3 })).toBe("off");
-  });
-});
-
-describe("pickArt", () => {
-  it("never repeats the last painting and reaches every other one", () => {
-    for (let last = 0; last < ART_COUNT; last++) {
-      const seen = new Set<number>();
-      for (let i = 0; i < 200; i++) seen.add(pickArt(last, i / 200));
-      expect(seen.has(last)).toBe(false);
-      expect(seen.size).toBe(ART_COUNT - 1);
-      expect(Math.max(...seen)).toBeLessThan(ART_COUNT);
-    }
-  });
-  it("draws from all paintings when there is no last one", () => {
-    const seen = new Set<number>();
-    for (let i = 0; i < 200; i++) seen.add(pickArt(-1, i / 200));
-    expect(seen.size).toBe(ART_COUNT);
-    expect(pickArt(-1, 0.99999)).toBe(ART_COUNT - 1);
   });
 });
 

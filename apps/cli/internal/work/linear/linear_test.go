@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -213,6 +214,37 @@ func TestReportMutations(t *testing.T) {
 	}
 }
 
+func TestReportWhenThePRIsLinkedAlready(t *testing.T) {
+	const pr = "https://github.com/o/r/pull/5"
+	for name, c := range map[string]struct {
+		attached string
+		ok       bool
+	}{
+		"linked by Linear's GitHub integration": {`{"data":{"issue":{"attachments":{"nodes":[{"url":"https://x"},{"url":"` + pr + `"}]}}}}`, true},
+		"refused for another reason":            {`{"data":{"issue":{"attachments":{"nodes":[{"url":"https://x"}]}}}}`, false},
+		"the links can't be read":               {`{"errors":[{"message":"boom"}]}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setup(t, map[string]string{"linear.team": "ENG"})
+			calls := fake(t,
+				`{"data":{"issue":{"id":"uuid-1","team":{"key":"ENG"}}}}`,
+				`{"data":{"workflowStates":{"nodes":[{"id":"s-done","name":"Done","type":"completed","position":2}]}}}`,
+				`{"data":{"issueUpdate":{"success":true}}}`,
+				`{"errors":[{"message":"Unable to create issue attachment"}]}`,
+				c.attached,
+				`{"data":{"commentCreate":{"success":true}}}`,
+			)
+			err := open(t).Report("ENG-1", "completed", pr)
+			if (err == nil) != c.ok || c.ok != (len(*calls) == 6) {
+				t.Fatalf("err %v, %d calls", err, len(*calls))
+			}
+			if !c.ok && !strings.Contains(err.Error(), "Unable to create") {
+				t.Fatalf("the first error is lost: %v", err)
+			}
+		})
+	}
+}
+
 func TestReportNoCommentWhenStateMoveFails(t *testing.T) {
 	setup(t, map[string]string{"linear.team": "ENG"})
 	calls := fake(t,
@@ -288,5 +320,108 @@ func TestRegistered(t *testing.T) {
 	RegisterSource()
 	if _, ok := auto.Sources["linear"]; !ok {
 		t.Error("linear not in auto.Sources")
+	}
+}
+
+func issuesPage(nodes ...string) string {
+	return `{"data":{"issues":{"nodes":[` + strings.Join(nodes, ",") + `],"pageInfo":{"hasNextPage":false}}}}`
+}
+
+func stateNode(name, stateType string) string {
+	return `{"id":"uuid-1","identifier":"ENG-1","title":"One","url":"u","team":{"key":"ENG"},"labels":{"nodes":[]},"state":{"name":"` + name + `","type":"` + stateType + `"}}`
+}
+
+// openApproved is the source with auto.statuses Approved.
+func openApproved(t *testing.T) (*Source, auto.Settings) {
+	t.Helper()
+	st := auto.Settings{Mode: "labeled", Label: "auto", Statuses: []string{"Approved"}}
+	s, err := Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, st
+}
+
+func TestFilterLetsNamedStatusesThrough(t *testing.T) {
+	setup(t, map[string]string{"linear.team": "ENG"})
+	s, _ := openApproved(t)
+	f, _ := json.Marshal(s.Filter(time.Time{})["state"])
+	if want := `{"or":[{"type":{"in":["unstarted","backlog"]}},{"name":{"eqIgnoreCase":"Approved"}}]}`; string(f) != want {
+		t.Errorf("state filter = %s, want %s", f, want)
+	}
+}
+
+// An unlabeled issue moved to Approved, a started-type status here, is queued on the next poll,
+// and again once after smithy finished it and a person moved it back.
+func TestStatusMoveQueuesOnTheNextPoll(t *testing.T) {
+	setup(t, map[string]string{"linear.team": "ENG"})
+	todo, approved, done := stateNode("Todo", "unstarted"), stateNode("Approved", "started"), stateNode("Done", "completed")
+	calls := fake(t, issuesPage(todo), issuesPage(approved), issuesPage(approved), issuesPage(done), issuesPage(approved), issuesPage(approved))
+	s, st := openApproved(t)
+	for i, want := range []int{0, 1, 0, 0, 1, 0} {
+		if i == 3 { // the first run is over
+			if _, err := auto.Take(st, 0, func(string) (string, error) { return t.TempDir(), nil }); err != nil {
+				t.Fatal(err)
+			}
+			raw, _ := os.ReadFile(auto.StateFile())
+			raw = bytes.Replace(raw, []byte(`"item": "01",`), []byte(`"item": "01", "ended": "2026-01-01T00:00:00Z",`), 1)
+			if err := os.WriteFile(auto.StateFile(), raw, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := auto.Poll(st, []auto.Source{s}, io.Discard)
+		if err != nil || len(got) != want {
+			t.Fatalf("poll %d queued %+v (%v), want %d", i+1, got, err, want)
+		}
+	}
+	first, _ := json.Marshal((*calls)[0].Variables["filter"])
+	next, _ := json.Marshal((*calls)[1].Variables["filter"])
+	if !strings.Contains(string(first), `"state"`) || strings.Contains(string(next), `"state"`) {
+		t.Errorf("the first poll filters by state, later ones read every move:\n%s\n%s", first, next)
+	}
+}
+
+func TestPollMarksIssuesOutsideTheStatesWatch(t *testing.T) {
+	setup(t, map[string]string{"linear.team": "ENG"})
+	fake(t, issuesPage(stateNode("Todo", "unstarted"), stateNode("In Progress", "started"), stateNode("approved", "started")))
+	s, _ := openApproved(t)
+	got, err := s.Poll(time.Now())
+	if err != nil || len(got) != 3 || got[0].Watch || !got[1].Watch || got[1].Status != "In Progress" || got[2].Watch {
+		t.Fatalf("issues = %+v %v", got, err)
+	}
+}
+
+func TestReportLeavesTheApprovedStatus(t *testing.T) {
+	setup(t, map[string]string{"linear.team": "ENG"})
+	issue := `{"data":{"issue":{"id":"uuid-1","team":{"key":"ENG"}}}}`
+	ok := `{"data":{}}`
+	calls := fake(t, issue, `{"data":{"workflowStates":{"nodes":[{"id":"a","name":"Approved","type":"started","position":1},{"id":"r","name":"Review","type":"started","position":3},{"id":"p","name":"In Progress","type":"started","position":2}]}}}`, ok, ok,
+		issue, `{"data":{"workflowStates":{"nodes":[{"id":"a","name":"Approved","type":"started","position":1}]}}}`, ok, ok, issue, ok)
+	s, _ := openApproved(t)
+	for i, c := range []struct{ state, id, moved string }{{"started", "p", "In Progress"}, {"started", "a", ""}} {
+		if err := s.Report("ENG-1", c.state, ""); err != nil {
+			t.Fatal(err)
+		}
+		if got := (*calls)[i*4+2].Variables["input"].(map[string]any)["stateId"]; got != c.id || s.Moved() != c.moved {
+			t.Errorf("report %d moved to %v (%q), want %s (%q)", i, got, s.Moved(), c.id, c.moved)
+		}
+	}
+	s.moved = "x"
+	if err := s.Report("ENG-1", "blocked", ""); err != nil || s.Moved() != "" {
+		t.Errorf("blocked moved to %q (%v)", s.Moved(), err)
+	}
+}
+
+func TestMissingStatuses(t *testing.T) {
+	setup(t, map[string]string{"linear.team": "ENG,OPS"})
+	fake(t, `{"data":{"workflowStates":{"nodes":[{"name":"approved","team":{"key":"ENG"}},{"name":"Approved","team":{"key":"OPS"}},{"name":"Ready","team":{"key":"ENG"}}]}}}`)
+	s, err := Open(auto.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.MissingStatuses([]string{"Approved", "Ready", "Aproved"})
+	b, _ := json.Marshal(got)
+	if err != nil || string(b) != `{"Aproved":["ENG","OPS"],"Ready":["OPS"]}` {
+		t.Errorf("missing = %s %v", b, err)
 	}
 }

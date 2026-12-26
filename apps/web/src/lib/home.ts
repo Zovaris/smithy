@@ -1,61 +1,28 @@
-// What the Home panel lists under its composer: the decisions waiting on you and the sessions last
-// touched, a few of each (the pages hold the rest).
-import { short } from "./shellbar";
-import { origin, originLabel } from "./origin";
-import { ago, type Dec, type Sess } from "./store";
+// What the home lists under its composer: the sessions last touched. What waits on you is the kit's DecisionRow.
+import { resultLine } from "./agenttree";
+import { background, type Sess, type Store } from "./store";
+import { failure } from "./turnmeta";
 
 export const HOME_ROWS = 3;
+export const RECENT_ROWS = 5;
+const moved = (s: Sess) => s.active || s.updated;
 
-const project = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;
-
-export type NeedRow = { id: string; question: string; where: string; age: string; href: string };
-
-// needsYou is the open decisions, newest first: each with its session's title, project and short id, and where it is
-// answered (its session, else the Decisions page).
-export function needsYou(
-  decisions: Dec[],
-  sessions: Record<string, Sess>,
-  now = Date.now(),
-  limit = HOME_ROWS,
-): NeedRow[] {
-  return decisions
-    .filter((d) => d.answer == null)
-    .sort((a, b) => b.asked.localeCompare(a.asked))
-    .slice(0, limit)
-    .map((d) => {
-      const s = sessions[d.session];
-      const o = origin(d, sessions);
-      return {
-        id: d.id,
-        question: d.question,
-        where: o ? originLabel(o) : "",
-        age: short(ago(d.asked, now)),
-        href: s ? "#/s/" + encodeURIComponent(s.id) : "#/decisions",
-      };
-    });
+/** recentSessions is the sessions last touched, newest first: one for each bot, and no archived ones or background runs. */
+export function recentSessions(ss: Sess[], limit = RECENT_ROWS): Sess[] {
+  const bots = new Set<string>();
+  return ss
+    .filter((s) => !s.archived && !background(s))
+    .sort((a, b) => moved(b).localeCompare(moved(a)))
+    .filter((s) => !s.bot || (!bots.has(s.bot) && bots.add(s.bot)))
+    .slice(0, limit);
 }
 
-export type RecentRow = {
-  id: string;
-  title: string;
-  status: Sess["status"];
-  project: string;
-  age: string;
-  href: string;
-};
-
-// recentSessions is the sessions last touched, newest first, without the archived ones.
-export function recentSessions(ss: Sess[], now = Date.now(), limit = HOME_ROWS): RecentRow[] {
-  return ss
-    .filter((s) => !s.archived)
-    .sort((a, b) => (b.active || b.updated).localeCompare(a.active || a.updated))
-    .slice(0, limit)
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      status: s.status,
-      project: project(s.dir),
-      age: short(ago(s.active || s.updated, now)),
-      href: "#/s/" + encodeURIComponent(s.id),
-    }));
+/** lastSaid is the last thing said in a session, or its result, as one plain line. */
+export function lastSaid(st: Store, s: Sess): string {
+  if (s.status === "failed" && s.detail) return failure(s.detail).text;
+  const l = resultLine(st, s.id)
+    .replace(/^(?:(?:#+|[>*-])\s+)+/, "")
+    .replace(/\*\*|`/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  return /^NO_REPLY\b/.test(l) ? "Nothing to tell." : l;
 }

@@ -1,6 +1,7 @@
 package auto
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -104,11 +106,37 @@ func (hb *Heartbeat) SessionRunning() bool {
 	return hb != nil && hb.SessionPID > 0 && AliveAs(hb.SessionPID, hb.SessionPS)
 }
 
-// procStart is the start time ps reports for pid ("" when unknown, as on Windows).
+// ticksPrefix marks a start that is counted from the boot, not told as a time.
+const ticksPrefix = "boot:"
+
+// procStart tells when pid started ("" when unknown, as on Windows). On Linux that is counted from
+// the boot: the time ps gives moves whenever the clock is corrected, as in Docker on a Mac.
 var procStart = func(pid int) string {
 	if runtime.GOOS == "windows" || pid <= 0 {
 		return ""
 	}
+	if s := bootStart("/proc", pid); s != "" {
+		return s
+	}
+	return psStart(pid)
+}
+
+// bootStart is "boot:<boot id>:<ticks>" for pid from the Linux process files in dir, "" elsewhere.
+func bootStart(dir string, pid int) string {
+	stat, err := os.ReadFile(filepath.Join(dir, strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return ""
+	}
+	// The name in parentheses may hold anything, so the fields are counted after its end.
+	f := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+	if len(f) < 20 {
+		return ""
+	}
+	boot, _ := os.ReadFile(filepath.Join(dir, "sys/kernel/random/boot_id"))
+	return ticksPrefix + strings.TrimSpace(string(boot)) + ":" + f[19]
+}
+
+func psStart(pid int) string {
 	out, err := exec.Command("ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return ""
@@ -116,7 +144,7 @@ var procStart = func(pid int) string {
 	return strings.Join(strings.Fields(string(out)), " ")
 }
 
-// ProcStart is the start time ps reports for pid ("" when unknown).
+// ProcStart tells when pid started, to know it again ("" when unknown).
 func ProcStart(pid int) string { return procStart(pid) }
 
 // AliveAs reports whether pid is alive and, when start is known, is still the process that
@@ -129,6 +157,9 @@ func AliveAs(pid int, start string) bool {
 		return true
 	}
 	now := procStart(pid)
+	if strings.HasPrefix(now, ticksPrefix) && !strings.HasPrefix(start, ticksPrefix) {
+		now = psStart(pid) // written before v0.33
+	}
 	return now == "" || now == start
 }
 
@@ -199,6 +230,7 @@ type Server struct {
 	note   *notify.Notifier
 	// flushes counts notification flushes a cycle started; Run waits for them before it returns.
 	flushes sync.WaitGroup
+	capMu   sync.Mutex
 	capDay  string // local day a cap_reached event was last recorded (issue cap or spend cap)
 	// limitedAt is the reset time a "limited" event was last recorded for (smithy pool).
 	limitedAt time.Time
@@ -212,6 +244,14 @@ type Server struct {
 	// grace is how long Run waits for a cycle still in flight when it stops; capWait is how much
 	// longer it waits after grace for a cycle that is still running.
 	grace, capWait time.Duration
+	// ctx ends with Run and stops the spec agent; specs counts its goroutine, specBusy says one runs.
+	ctx      context.Context
+	specs    sync.WaitGroup
+	specBusy atomic.Bool
+	// runSpecAgent runs the spec agent on a prompt and returns its output.
+	runSpecAgent func(ctx context.Context, agent, prompt string) (string, error)
+	// prOutcome reads a pull request's state and review.
+	prOutcome func(pr string) (state, review string, err error)
 }
 
 // NewServer checks no other serve is running and writes the first heartbeat.
@@ -246,6 +286,7 @@ func NewServer(o ServeOptions, log func(string)) (*Server, error) {
 	sv := &Server{Opt: o, Log: log, mkdr: taskDir, note: notify.New(log),
 		exe: os.Executable, sandboxReady: sandboxReadyFor, grace: 30 * time.Second, capWait: 2 * time.Minute,
 		hb: Heartbeat{PID: os.Getpid(), PIDStart: procStart(os.Getpid()), Started: now(), Agent: o.Agent, Every: s.Every, State: "idle"}}
+	sv.runSpecAgent, sv.prOutcome = sv.specAgent, prOutcome
 	sv.adopt()
 	return sv, sv.beat()
 }
@@ -344,6 +385,9 @@ func (sv *Server) logf(format string, a ...any) {
 // heartbeat. A running orchestrator is left alone.
 func (sv *Server) Run(ctx context.Context) error {
 	defer sv.flushes.Wait()
+	ctx, cancel := context.WithCancel(ctx)
+	sv.ctx = ctx
+	defer func() { cancel(); sv.specs.Wait() }()
 	defer func() {
 		sv.beatMu.Lock()
 		sv.ended = true
@@ -375,6 +419,7 @@ func (sv *Server) Run(ctx context.Context) error {
 			return nil
 		}
 		if sv.Opt.Once {
+			sv.waitSpec(ctx, deadline)
 			sv.logf("serve: --once done")
 			return nil
 		}
@@ -388,6 +433,17 @@ func (sv *Server) Run(ctx context.Context) error {
 			return nil
 		case <-time.After(every):
 		}
+	}
+}
+
+// waitSpec waits for a spec the --once cycle started.
+func (sv *Server) waitSpec(ctx context.Context, deadline <-chan time.Time) {
+	done := make(chan struct{})
+	go func() { sv.specs.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	case <-deadline:
 	}
 }
 
@@ -458,6 +514,7 @@ func (sv *Server) Cycle() time.Duration {
 		sv.logf("serve: %v", openErr)
 	}
 	if len(srcs) > 0 {
+		sv.sendReports(srcs)
 		got, err := Poll(s, srcs, logWriter{sv})
 		for _, q := range got {
 			sv.logf("%s", q.Line())
@@ -469,6 +526,10 @@ func (sv *Server) Cycle() time.Duration {
 	sv.recordOutcomes()
 	sv.hb.LastCycle = now()
 	sv.adopt()
+	held := sync.OnceValue(func() bool { return sv.overCap(s) || sv.poolHeld() })
+	if open, _ := InHours(s.Hours, now()); open && !s.Paused {
+		sv.startSpec(s, srcs, held)
+	}
 	switch {
 	case sv.hb.SessionRunning():
 		sv.hb.State = "orchestrating"
@@ -492,7 +553,7 @@ func (sv *Server) Cycle() time.Duration {
 			}
 			sv.hb.SessionPID, sv.hb.SessionDir = 0, ""
 		}
-		if sv.overCap(s) || sv.poolHeld() {
+		if held() {
 			break
 		}
 		if err := acquire(LockFile(), func(b []byte) bool {
@@ -513,15 +574,16 @@ func (sv *Server) Cycle() time.Duration {
 			if r.Why != "empty queue" {
 				sv.logf("auto none: %s", r.Why)
 			}
-			if day := now().Format("2006-01-02"); strings.HasPrefix(r.Why, "daily cap") && sv.capDay != day {
-				sv.capDay = day
-				_ = events.Append(events.Event{Kind: "cap_reached", Detail: r.Why})
+			if strings.HasPrefix(r.Why, "daily cap") {
+				sv.capReached(r.Why)
 			}
 		default:
 			if err := sv.launch(r.Dir); err != nil {
 				os.Remove(LockFile())
 				if before != nil {
-					_ = fsx.WriteAtomic(StateFile(), before, 0o600)
+					if err := untake(before); err != nil {
+						sv.logf("serve: queue not put back: %v", err)
+					}
 				}
 				os.RemoveAll(r.Dir)
 				sv.logf("serve: orchestrator did not start, %d issue(s) back in the queue: %v", r.Count, err)
@@ -544,15 +606,22 @@ func (sv *Server) Cycle() time.Duration {
 }
 
 // recordOutcomes appends an "outcome" event for each auto PR merged, closed or sent back with
-// changes requested since the last cycle, over the last 30 days of events.
+// changes requested since the last cycle, over the last 30 days of events. An issue whose pull request
+// is merged is reported completed.
 func (sv *Server) recordOutcomes() {
 	es, err := events.Read(now().AddDate(0, 0, -30), 0)
 	if err != nil {
 		sv.logf("serve: outcomes: %v", err)
 		return
 	}
-	for _, e := range Outcomes(es, prOutcome) {
+	for _, e := range Outcomes(es, sv.prOutcome) {
 		sv.logf("outcome %s/%s %s %s", e.Batch, e.Item, e.Detail, e.PR)
+		if e.Detail == "merged" {
+			if err := update(func(st *State) error { st.merged(e); return nil }); err != nil {
+				sv.logf("serve: outcomes: %v", err)
+				continue // seen again next cycle
+			}
+		}
 		_ = events.Append(e)
 	}
 }
@@ -574,11 +643,32 @@ func (sv *Server) overCap(s Settings) bool {
 	}
 	msg := fmt.Sprintf("daily spend cap %s reached (%s today)", usage.Cost(s.MaxCostPerDay), usage.Cost(&spent))
 	sv.logf("serve: %s; nothing launches until tomorrow", msg)
-	if d := t.Format("2006-01-02"); sv.capDay != d {
-		sv.capDay = d
-		_ = events.Append(events.Event{Kind: "cap_reached", Detail: msg})
-	}
+	sv.capReached(msg)
 	return true
+}
+
+// capReached records one cap_reached event per local day.
+func (sv *Server) capReached(why string) {
+	sv.capMu.Lock()
+	defer sv.capMu.Unlock()
+	if d := day(now()); sv.capDay != d {
+		sv.capDay = d
+		_ = events.Append(events.Event{Kind: "cap_reached", Detail: why})
+	}
+}
+
+// untake puts back the state before a take whose orchestrator did not start, keeping what a spec run
+// recorded meanwhile.
+func untake(before []byte) error {
+	return update(func(st *State) error {
+		var old State
+		if err := json.Unmarshal(before, &old); err != nil {
+			return err
+		}
+		old.Specs, old.SpecRuns, old.Reports = st.Specs, st.SpecRuns, st.Reports
+		*st = old
+		return nil
+	})
 }
 
 // poolHeld reports whether every pool account serve's agent could use is limited; it logs the

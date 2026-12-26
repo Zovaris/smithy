@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -112,23 +111,12 @@ func TestRemoteChatStartsAndRepliesOnItsServer(t *testing.T) {
 		return []RemoteServer{{Name: "box", URL: boxHS.URL, Token: testToken}}, nil
 	}
 	b := hubSv.HubRemotes()["box"]
-	if err := b.Input("s-9", "hello", "chat"); err != nil {
+	if err := b.Input("b/v1", "hello", "chat"); err != nil {
 		t.Fatal(err)
 	}
 	evs, _ := box.st.Since(0)
-	if last := evs[len(evs)-1]; last.Kind != KindInput || last.Session != "s-9" || !strings.Contains(string(last.Data), "hello") {
+	if last := evs[len(evs)-1]; last.Kind != KindInput || last.Session != "b/v1" || !strings.Contains(string(last.Data), "hello") {
 		t.Fatalf("input on box %+v", last)
-	}
-	planned := make(chan string, 1)
-	box.Plan = func(_ context.Context, idea string) ([]PlanTask, error) {
-		planned <- idea
-		return nil, errors.New("stub")
-	}
-	if err := b.Intake("dark mode", "chat"); err != nil {
-		t.Fatal(err)
-	}
-	if got := <-planned; got != "dark mode" {
-		t.Fatalf("planned %q", got)
 	}
 	gone, _ := newTest(t, filepath.Join(t.TempDir(), "gone.db"))
 	gone.Servers = func() ([]RemoteServer, error) {

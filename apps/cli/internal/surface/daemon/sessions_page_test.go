@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -123,5 +124,29 @@ func TestListSessionsPaged(t *testing.T) {
 	json.NewDecoder(res.Body).Decode(&l2)
 	if len(l2.Sessions) != 1 || l2.Next != "" || l2.Sessions[0].ID == l.Sessions[1].ID {
 		t.Fatalf("page 2: %+v", l2)
+	}
+}
+
+func TestPageSessionsKeepsBackgroundRunsApart(t *testing.T) {
+	t.Parallel()
+	all := []*Session{{ID: "s-1"}, {ID: "h-1"}, {ID: "h-2"}}
+	for q, want := range map[string]int{"": 3, "0": 1, "1": 2} {
+		if _, _, total := pageSessions(all, url.Values{"background": {q}}); total != want {
+			t.Errorf("background=%q: %d, want %d", q, total, want)
+		}
+	}
+}
+
+func TestTitleOfSaysWhenItIsCut(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"":                         "New session",
+		"# Fix it\nmore":           "Fix it",
+		strings.Repeat("a", 80):    strings.Repeat("a", 80),
+		strings.Repeat("abc ", 30): strings.TrimSpace(strings.Repeat("abc ", 20)) + "…",
+	} {
+		if got := titleOf(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }

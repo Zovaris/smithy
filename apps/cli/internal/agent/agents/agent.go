@@ -4,6 +4,7 @@
 package agents
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -36,11 +37,13 @@ import (
 
 const agentUsage = `Harness-agnostic agent runner: runs one headless coding agent on a prompt file.
   smithy agent [--bg] [--cwd <dir>] [--log <file>] [--model <m>] [--effort low|medium] [--timeout <min>]
-               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] <prompt-file>
+               [--readonly] [--profile auto] [--backend cli|api] [--role <role>] [--resume <session>] <prompt-file>
 --role <role> runs on the roster (smithy roster): its first model with the role at the minimum tier
 (--model cheap|mid|strong, default cheap) or above, then that model's fallbacks on a usage limit,
 quota or auth error; the pick and each try are logged. With a roster, --model <tier> alone means
-role build. Without one, --role main|cheap|strong|decisions|btw runs roles.<role> (docs/roster.md).
+role build, and --model takes a roster id too (as smithy route prints it). Without one, only --role main|btw runs: roles.<role> (docs/roster.md).
+--resume <session> continues a session of the harness itself (its id is in <log>.session after a
+run with --log): the prompt is only the new message. Exit 76: it could not, and nothing ran.
 Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list below.
   AGENT_CMD   any shell command; gets the prompt on stdin and in $AGENT_PROMPT_FILE, the model
               in $AGENT_MODEL, and $AGENT_READONLY=1 for read-only runs
@@ -53,7 +56,7 @@ Agent CLI: $AGENT_CLI picks one by name; else the first installed of the list be
   agy         agy --mode auto --dangerously-skip-permissions -p (Antigravity; --mode plan when read-only)
   copilot     copilot --allow-all-tools --no-ask-user -p (GitHub Copilot CLI; --plan when read-only)
   grok        grok --always-approve -p (xAI Grok Build; no auto-approve when read-only)
-  cursor      agent -p --force (Cursor CLI)
+  cursor      cursor-agent -p --force (Cursor CLI)
   pi          pi -p (--tools read when read-only)
   dsh         dsh headless --approval-policy never (DeepSeek Harness; model via a profile patch)
   qwen        qwen -p with auto-approve (Qwen Code; no auto-approve when read-only)
@@ -71,7 +74,11 @@ AGENT_PROTOCOL=acp drives the CLI over the Agent Client Protocol instead: agy ac
   AGENT_CLI or auto.agent api:<provider>/<model> picks it too. The key comes from smithy auth set
   <provider> only (never an env var or argv; ollama needs none). Text goes to the log; tool calls,
   permission answers and usage with cost become the same events as above; 429 and 5xx are retried.
---profile auto (smithy auto serve's orchestrator; never a full bypass): claude runs with
+Setting agent.permissions bypass (the Docker image's default): every CLI runs without its permission
+  checks, claude with --permission-mode bypassPermissions and codex with
+  --dangerously-bypass-approvals-and-sandbox, and the --profile auto rules below do not apply.
+  Read-only runs and auto.sandbox native keep theirs.
+--profile auto (smithy auto serve's orchestrator): claude runs with
   permission mode dontAsk and an allowed-tools list limited to Read, Edit, Write, Glob, Grep and Bash for
   git, gh, go/npm test and smithy; codex keeps --sandbox workspace-write with approval_policy never;
   opencode gets the same allow-list as OPENCODE_PERMISSION rules (also with --readonly: no edits,
@@ -128,8 +135,11 @@ type Options struct {
 	Account                  string     // the pool account this run uses
 	poolSkip                 []string   // accounts already tried (limited) in this run
 	poolStart                string     // the worktree's HEAD before the first attempt ("" when not a git repo)
+	Bypass                   bool       // agent.permissions bypass: no permission checks by the harness (bypass())
+	Resume                   string     // the harness session to continue; the prompt is then only the new message
 	Inject                   *Injection // the run's injection kit (Inject), added before $AGENT_ARGS
 	Role                     string     // the model role (roles.Names) whose chain the run follows (RunRole)
+	asked                    string     // --model as given, a tier or roster id: a --bg run's supervisor resolves it again
 	Title                    string
 	Provider                 string
 	fail                     *string
@@ -139,15 +149,41 @@ type Options struct {
 // unattended orchestrator get the same allow-list.
 const ProfileEnv = "SMITHY_AGENT_PROFILE"
 
+// ChatEnv marks the agent that answers in a chat thread: only its own MCP server gets the tool model, not
+// one of an agent it starts.
+const ChatEnv = "SMITHY_CHAT"
+
+// BotSkillsEnv is the skills of the bot that answers, comma-separated: linked in besides kit.skills.
+const BotSkillsEnv = "SMITHY_BOT_SKILLS"
+
+// AppsEnv marks a session that may use one of the user's connected apps: it gets their MCP server.
+const AppsEnv = "SMITHY_APPS"
+
 // WorkerEnv names a warden worker's item (<batch>/<item>); commands only the orchestrator or the
 // user may run (smithy auto report) refuse when it is set.
 const WorkerEnv = "SMITHY_WARDEN_ITEM"
 
+// checkTools run a repo's tests, linters and builds. All of them run code of the repo, which the
+// worker writes, so one more test runner gives it nothing go test did not.
+var checkTools = []string{"go test", "go vet", "go build", "gofmt -l", "go fmt",
+	"node --test", "npm test", "npm run", "pnpm test", "pnpm run", "yarn test", "yarn run", "bun test", "bun run",
+	"cargo test", "cargo check", "cargo clippy", "cargo build", "cargo fmt",
+	"pytest", "python -m pytest", "python3 -m pytest", "uv run pytest", "poetry run pytest", "ruff check", "mypy",
+	"make test", "make lint", "make check", "make build"}
+
+// installTools install what a lockfile names, which a new worktree lacks. No arguments: a flag could
+// name another registry or package.
+var installTools = []string{"npm ci", "pnpm install --frozen-lockfile", "yarn install --frozen-lockfile", "yarn install --immutable",
+	"bun install --frozen-lockfile", "go mod download", "cargo fetch --locked", "uv sync --locked", "uv sync", "poetry install"}
+
+// ShowEnv names the folder in which the agent that shows a pull request writes its scripts and files.
+const ShowEnv = "SMITHY_SHOW_DIR"
+
 // AutoTools are the only tools a claude session under --profile auto may use; everything else
-// is denied (permission mode dontAsk), so an unattended run never asks and never bypasses.
+// is denied (permission mode dontAsk), so an unattended run never asks. agent.permissions bypass runs without them.
 // smithy itself is allowed only by the absolute paths in Options.SmithyBins.
 func AutoTools(smithy []string) []string {
-	t := []string{"Read", "Edit", "Write", "Glob", "Grep"}
+	t := []string{"Read", "Edit", "Write", "Glob", "Grep", "Skill"}
 	for _, g := range []string{"status", "diff", "add", "commit", "checkout", "switch", "branch", "log", "merge", "rev-parse", "show"} {
 		t = append(t, "Bash(git "+g+" *)", "Bash(git "+g+")")
 	}
@@ -160,11 +196,26 @@ func AutoTools(smithy []string) []string {
 		t = append(t, "Bash("+c+")", "Bash("+c+" *)")
 	}
 	t = append(t, "mcp__smithy")
-	t = append(t, "Bash(go test *)", "Bash(go vet *)", "Bash(go build *)", "Bash(gofmt -l *)", "Bash(go fmt *)", "Bash(npm test *)", "Bash(npm run test *)")
+	for _, c := range checkTools {
+		t = append(t, "Bash("+c+")", "Bash("+c+" *)")
+	}
+	for _, c := range installTools {
+		t = append(t, "Bash("+c+")")
+	}
 	for _, b := range smithy {
 		if filepath.IsAbs(b) {
 			t = append(t, "Bash("+b+" *)", "Bash('"+b+"' *)", "Bash(\""+b+"\" *)")
 		}
+	}
+	// a check the worker wrote in its scratch folder, a browser one for example: node --test runs its code too
+	t = append(t, "Bash(node .smelt/*)", "Bash(node /*/.smelt/*)")
+	// the scripts an agent writes to show what was built (work/auto/show.go)
+	if d := os.Getenv(ShowEnv); filepath.IsAbs(d) {
+		t = append(t, "Bash(node "+d+"/work/*)")
+	}
+	// the scripts of the skills installed next to smithy's own
+	for _, r := range skillRoots(smithy) {
+		t = append(t, "Bash(node "+r+"/*/scripts/*)")
 	}
 	return t
 }
@@ -190,7 +241,7 @@ func SecretDenied() []string {
 // credential commands, network fetchers, secrets on disk and files that run code later.
 func AutoDenied(smithy []string) []string {
 	d := []string{"Bash(git -c *)", "Bash(git config *)", "Bash(gh api *)", "Bash(gh auth *)", "Bash(gh gist *)", "Bash(gh alias *)",
-		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(smithy config set-model *)", "Bash(curl *)", "Bash(wget *)",
+		"Bash(gh extension *)", "Bash(smithy auth *)", "Bash(smithy config set *)", "Bash(curl *)", "Bash(wget *)",
 		// remote-exec and URL options of fetch/push, and file output of any git command
 		"Bash(git * --upload-pack*)", "Bash(git * --receive-pack*)", "Bash(git * --exec*)", "Bash(git * --repo*)", "Bash(git * --output*)",
 		"Bash(git remote add *)", "Bash(git remote set-url *)", "Bash(git remote rename *)",
@@ -200,7 +251,7 @@ func AutoDenied(smithy []string) []string {
 		"Bash(find * -exec*)", "Bash(find * -delete*)", "Bash(sed -n *w *)", "Bash(smithy pool *)"}
 	for _, b := range smithy {
 		if filepath.IsAbs(b) {
-			d = append(d, "Bash("+b+" auth *)", "Bash("+b+" config set *)", "Bash("+b+" config set-model *)", "Bash("+b+" pool *)")
+			d = append(d, "Bash("+b+" auth *)", "Bash("+b+" config set *)", "Bash("+b+" pool *)")
 		}
 	}
 	// approvals and answers come only from the user's channels, never from a worker
@@ -208,7 +259,7 @@ func AutoDenied(smithy []string) []string {
 		if b != "smithy" && !filepath.IsAbs(b) {
 			continue
 		}
-		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)")
+		d = append(d, "Bash("+b+" proxy approve *)", "Bash("+b+" proxy deny *)", "Bash("+b+" rules *--yes*)")
 		// memory writes from the shell would skip the user's approval of user memories (MCP only)
 		for _, c := range []string{"add", "edit", "forget", "approve", "reject", "pin", "unpin", "import", "import-claude"} {
 			d = append(d, "Bash("+b+" memory "+c+" *)", "Bash("+b+" memory "+c+")")
@@ -218,7 +269,7 @@ func AutoDenied(smithy []string) []string {
 		}
 	}
 	d = append(d, SecretDenied()...)
-	for _, f := range []string{"~/.smithy/auth.json", "~/.smithy/auth.key", "~/.smithy/config.json", "~/.smithy/accounts/**", "~/.smithy/pool.json", "~/.smithy/pool-state.json", "~/.ssh/**", "~/.config/**", "~/.aws/**", "~/.gitconfig", "~/.netrc",
+	for _, f := range []string{"~/.smithy/auth.json", "~/.smithy/auth.key", "~/.smithy/config.json", "~/.smithy/accounts/**", "~/.smithy/auto/*.json", "~/.smithy/pool.json", "~/.smithy/pool-state.json", "~/.ssh/**", "~/.config/**", "~/.aws/**", "~/.gitconfig", "~/.netrc",
 		"~/.bashrc", "~/.bash_profile", "~/.profile", "~/.zshrc", "~/.zprofile", "~/.zshenv", "~/.claude/**",
 		"**/.git/hooks/**", "**/.git/config", "**/.claude/settings*.json", "**/.smithy/config.json", "~/.smithy/warden/**/*.json"} {
 		d = append(d, "Edit("+f+")") // Edit rules cover every file-editing tool, Write included
@@ -258,8 +309,8 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	a := []string{"agent", "--timeout", minutes(o.Timeout), "--cwd", o.Cwd, "--log", log, "--effort", o.Effort}
-	if o.Model != "" {
-		a = append(a, "--model", o.Model)
+	if m := cmp.Or(o.asked, o.Model); m != "" {
+		a = append(a, "--model", m)
 	}
 	if o.ReadOnly {
 		a = append(a, "--readonly")
@@ -273,15 +324,23 @@ func supervisor(o Options, log string) (*exec.Cmd, error) {
 	if o.Backend != "" {
 		a = append(a, "--backend", o.Backend)
 	}
+	if o.Resume != "" {
+		a = append(a, "--resume", o.Resume)
+	}
 	cmd := exec.Command(exe, append(a, o.PromptFile)...)
 	cmd.Dir, cmd.Env = o.Cwd, Scrub(os.Environ())
 	return cmd, nil
 }
 
-// Scrub drops the source API key env vars (LINEAR_API_KEY and the one named by linear.key_env)
-// so a child process, which may read injected issue text, cannot read them.
+// Scrub drops the env vars that hold the Linear and Composio keys and the chat bots' tokens (LINEAR_API_KEY,
+// TELEGRAM_API_KEY…, and the ones <service>.key_env names) so a child process, which may read
+// injected issue text, cannot read them. Named bots' tokens are only in the key store.
 func Scrub(base []string) []string {
-	drop := map[string]bool{"LINEAR_API_KEY": true, config.Get("linear.key_env", "LINEAR_API_KEY"): true}
+	drop := map[string]bool{}
+	for _, svc := range []string{"linear", "telegram", "slack", "slack_app", "discord", "composio"} {
+		env := strings.ToUpper(svc) + "_API_KEY"
+		drop[env], drop[config.Get(svc+".key_env", env)] = true, true
+	}
 	var env []string
 	for _, kv := range base {
 		if k, _, _ := strings.Cut(kv, "="); !drop[k] {
@@ -404,6 +463,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		kit = o.Inject.Args
 	}
 	cli = Kind(cli)
+	resume := resumeArgs(cli, o.Resume)
 	switch p := getenv("AGENT_PROTOCOL"); p {
 	case "", "cli":
 	case "acp":
@@ -428,6 +488,9 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if o.Profile == "auto" {
 			perm = "dontAsk"
 		}
+		if o.bypass() {
+			perm = "bypassPermissions"
+		}
 		if o.ReadOnly {
 			perm = "plan"
 		}
@@ -442,9 +505,12 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		}
 		kit, kitSettings := takeArg(kit, "--settings")
 		if o.Profile == "auto" && !o.ReadOnly {
-			tools, denied, note := AutoTools(o.SmithyBins), AutoDenied(o.SmithyBins), AutoNote
-			a = append(append(a, "--allowedTools"), tools...)
-			a = append(append(a, "--disallowedTools"), denied...)
+			note := BypassNote
+			if !o.bypass() {
+				note = AutoNote
+				a = append(append(a, "--allowedTools"), AutoTools(o.SmithyBins)...)
+				a = append(append(a, "--disallowedTools"), AutoDenied(o.SmithyBins)...)
+			}
 			if kitPrompt != "" {
 				note += "\n\n" + kitPrompt
 				kitPrompt = ""
@@ -473,12 +539,14 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if o.Effort != "" {
 			a = append(a, "--effort", o.Effort)
 		}
-		a = append(append(a, kit...), extra...)
+		a = append(append(append(a, resume...), kit...), extra...)
 		return Spec{Argv: withPath(a, path), PromptStdin: true, Harness: "claude-cli"}, nil
 	case "codex":
 		a = []string{"codex", "exec"}
 		if o.ReadOnly {
 			a = append(a, "--sandbox", "read-only")
+		} else if o.bypass() {
+			a = append(a, "--dangerously-bypass-approvals-and-sandbox")
 		} else {
 			a = append(a, "--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access="+strconv.FormatBool(o.Sandbox != "native"))
 			if gitDir != "" {
@@ -496,7 +564,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		if window, level := config.CapWindow(limits.Context("codex", o.Model), "codex", o.Model); level != "" {
 			a = append(a, "-c", "model_context_window="+strconv.FormatInt(window, 10))
 		}
-		a = append(append(append(a, kit...), extra...), "-")
+		a = append(append(append(append(a, kit...), extra...), resume...), "-")
 		stdin = true
 	case "opencode":
 		a = []string{"opencode", "run", "--standalone", "--archived"}
@@ -505,6 +573,7 @@ func Build(cli string, o Options, prompt string, extra []string, gitDir string, 
 		} else {
 			a = append(a, "--auto")
 		}
+		a = append(a, resume...)
 		opt("-m")
 		a = append(append(append(a, kit...), extra...), prompt)
 	case "agy":
@@ -712,7 +781,7 @@ func withPath(a []string, path string) []string {
 // Env is the worker's environment: base without the parent harness's variables, with
 // WARDEN_HARNESS and the AGENT_* run variables set.
 func Env(base []string, s Spec, o Options) []string {
-	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
+	drop := map[string]bool{roles.ProviderEnv: true, ProfileEnv: true, sandbox.SandboxRoleEnv: true, WorkerEnv: true, ChatEnv: true, BotSkillsEnv: true, AppsEnv: true, "WARDEN_HARNESS": true, "AGENT_PROMPT_FILE": true, "AGENT_MODEL": true, "AGENT_READONLY": true, "AGENT_EFFORT": true}
 	if len(o.PoolEnv) > 0 {
 		for _, k := range PoolDropEnv {
 			drop[k] = true
@@ -840,6 +909,7 @@ func run(o Options) int {
 	if o.Cwd == "" {
 		o.Cwd, _ = os.Getwd()
 	}
+	o.Bypass = BypassSet()
 	if o.Profile == "auto" {
 		o.SmithyBins = SmithyPaths()
 		o.AddDirs = AutoDirs(o.SmithyBins)
@@ -917,6 +987,9 @@ func run(o Options) int {
 			}
 		}
 	}
+	if o.Resume != "" && !CanResume(cli, os.Getenv("AGENT_PROTOCOL")) {
+		return ExitLost
+	}
 	s, err := Build(cli, o, prompt, SplitArgs(os.Getenv("AGENT_ARGS")), gitDir, os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -948,6 +1021,9 @@ func run(o Options) int {
 	if _, err := exec.LookPath(s.Argv[0]); err != nil {
 		fmt.Fprintf(os.Stderr, "smithy agent: %s: command not found\n", s.Argv[0])
 		return 127
+	}
+	if !s.ACP && sessionGone(cli, s.Argv[0], o.Resume, o.Cwd, env) {
+		return ExitLost
 	}
 	stdinPath := os.DevNull
 	if s.PromptStdin {
@@ -1025,6 +1101,12 @@ func run(o Options) int {
 		rc = wait(cmd, o.Timeout, out)
 	}
 	out.Close()
+	if o.Log != "" && !s.ACP && !s.PTY && noteSession(cli, out.Name(), rc) && o.Resume != "" {
+		return ExitLost
+	}
+	if rc == ExitLost && s.ACP {
+		return rc
+	}
 	if acct.Name != "" {
 		_ = events.Append(events.Event{Kind: "run", Account: acct.Name, Agent: Kind(cli), Model: o.Model})
 	}
@@ -1167,6 +1249,12 @@ loop:
 			o.Role = args[1]
 		case "--timeout":
 			o.Timeout = ParseTimeout(args[1])
+		case "--resume":
+			if !sessionID.MatchString(args[1]) {
+				fmt.Fprintf(os.Stderr, "smithy agent: --resume %q is not a session id\n", args[1])
+				return 2
+			}
+			o.Resume = args[1]
 		case "--backend":
 			if args[1] != "api" && args[1] != "cli" {
 				fmt.Fprintf(os.Stderr, "smithy agent: unknown backend %q (known: cli, api)\n", args[1])
@@ -1206,7 +1294,17 @@ loop:
 }
 
 func runChosen(o Options) (rc int, plain bool) {
+	if p, ok := picked(o); ok {
+		return runPick(o, p), false
+	}
 	if r, present := rosterRoleNames(); present {
+		if rosterHas(o.Model) {
+			o.asked = o.Model
+			return RunModelChain(o, o.Model, nil), false
+		}
+		if roster.Tier(o.Model).Rank() >= 0 {
+			o.asked = o.Model
+		}
 		if o.Role != "" {
 			role, min := rosterRole(o.Role, o.Model)
 			if slices.Contains(r, role) {
@@ -1218,7 +1316,7 @@ func runChosen(o Options) (rc int, plain bool) {
 	}
 	if o.Role != "" {
 		if !roles.Valid(o.Role) {
-			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy roster)\n", o.Role)
+			fmt.Fprintf(os.Stderr, "smithy agent: role %s needs a roster (smithy onboard, or smithy roster model add)\n", o.Role)
 			return 2, false
 		}
 		return RunRole(o), false
@@ -1272,6 +1370,17 @@ func SmithyPaths() []string {
 	return out
 }
 
+// skillRoots are the folders of installed skills that hold one of bins, a <root>/<skill>/scripts/smithy.
+func skillRoots(bins []string) []string {
+	var out []string
+	for _, b := range bins {
+		if r := filepath.Dir(filepath.Dir(filepath.Dir(b))); filepath.IsAbs(b) && filepath.Base(filepath.Dir(b)) == "scripts" && !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // AutoDirs lists what an unattended agent needs outside its working dir: smithy's home (plans,
 // batches, cards; secrets there stay behind the Read/Edit deny rules), each skills root, and the
 // parent of the repo, where sibling worktrees are created. Claude Code otherwise refuses any
@@ -1288,10 +1397,8 @@ func AutoDirs(bins []string) []string {
 		}
 	}
 	add(layout.Home())
-	for _, b := range bins {
-		if filepath.Base(filepath.Dir(b)) == "scripts" {
-			add(filepath.Dir(filepath.Dir(filepath.Dir(b))))
-		}
+	for _, r := range skillRoots(bins) {
+		add(r)
 	}
 	if wd, err := os.Getwd(); err == nil {
 		if top, err := ghx.Git(ghx.Exec{}, wd, "rev-parse", "--show-toplevel"); err == nil {
@@ -1306,33 +1413,37 @@ const AutoNote = "Unattended run: shell access is limited by policy. If a comman
 	"use the Read, Grep and Glob tools for files, split chained commands into single ones, and " +
 	"use smithy commands (smithy worktree add, smithy commit, smithy pr) instead of raw git or gh " +
 	"where they exist. Report blocked only when a git, gh, test or smithy step your task needs " +
-	"is denied in its simplest form."
+	"is denied in its simplest form. Run a skill's script by its full path: node <skill folder>/scripts/<file>. " +
+	"To check something in a browser, write a script to .smelt/<name>.mjs and run node .smelt/<name>.mjs: it starts " +
+	"the browser in the CHROME_PATH variable when that is set. A check that can't run here is no reason to stop: " +
+	"finish, open the pull request and say in it what was not checked."
 
 func rosterRoleNames() ([]string, bool) {
-	r, _, err := roster.Current()
+	r, err := roster.Current()
 	if err != nil {
 		return roster.BuiltIns, false
 	}
 	return r.RoleNames(), r.Present
 }
 
-// ResolveTier turns a tier name (cheap, mid, strong) into the user's model for that CLI's
-// harness; an unset tier gives "" (the CLI's default model) with one warning. Any other value is a
-// model name and passes through.
+// rosterHas says id is a model of the user's roster, as smithy route prints it.
+func rosterHas(id string) bool {
+	r, err := roster.Current()
+	if err != nil {
+		return false
+	}
+	_, ok := r.Find(id)
+	return ok
+}
+
+// ResolveTier drops a tier name (cheap, mid, strong) that reached a CLI with no roster to resolve
+// it: the CLI's default model runs, and stderr says so. Any other value is a model name and passes
+// through.
 func ResolveTier(cli, model string) string {
 	switch model {
 	case "cheap", "mid", "strong":
-	default:
-		return model
-	}
-	h := filepath.Base(cli)
-	if a, ok := catalog.Lookup(h); ok {
-		h = a.Tier
-	}
-	m, err := config.ModelFor(h, model)
-	if err != nil || m == "" {
-		fmt.Fprintf(os.Stderr, "smithy agent: no %s model set for %s (smithy config set-model %s <name>); using the CLI's default\n", model, h, model)
+		fmt.Fprintf(os.Stderr, "smithy agent: no roster to pick a %s model from (smithy onboard, or smithy roster model add); using %s's default model\n", model, filepath.Base(cli))
 		return ""
 	}
-	return m
+	return model
 }

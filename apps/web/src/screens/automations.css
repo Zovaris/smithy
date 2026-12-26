@@ -1,12 +1,291 @@
-/* The page header loads with the page, not with the Cron tab: its New automation button never moves. */
-.auto-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 12px;
+.auto-part {
+  scroll-margin-top: 16px;
 }
-.auto-foot {
+.auto-nil {
+  font-size: 13px;
+  color: var(--t-text-3);
+  padding: 10px;
+}
+.auto-bad {
+  color: var(--t-fail-text);
+  font-size: 13px;
+}
+.auto-next {
+  width: 118px;
+  text-align: end;
+  white-space: nowrap;
+}
+.auto-state {
+  display: none;
+}
+/* How many runs share one place on the line of the day. */
+.auto-n {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--t-text);
+  color: var(--t-card);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--t-card);
+}
+.auto-failed > i {
+  background: var(--t-fail) !important;
+}
+.auto-chips {
+  max-width: 300px;
+  overflow: hidden;
+}
+.auto-more svg {
+  transition: rotate 0.2s var(--out);
+}
+.auto-more[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.box > div > .fold + .row {
+  border-top: 1px solid var(--t-line);
+}
+.auto-open {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  padding: 4px 10px 14px;
+  font-size: 14px;
+}
+.auto-open h3 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t-text-3);
+  margin-top: 4px;
+}
+.auto-open .acts2 {
+  margin-top: 4px;
+  align-items: center;
+}
+.auto-path {
+  font:
+    12px "Geist Mono",
+    monospace;
+  min-width: 0;
+}
+.auto-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+}
+.auto-runs,
+.auto-res,
+.auto-steps,
+.auto-tmpl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.auto-runs > li > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: start;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .auto-runs > li > button:hover {
+    background: var(--hover);
+  }
+}
+.auto-runs > li > button > .cut {
+  flex: 1;
+  min-width: 0;
+}
+.auto-runs > li > button > svg {
+  color: var(--t-text-3);
+  transition: rotate 0.2s var(--out);
+}
+.auto-runs > li > button[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+.auto-runs .fold {
+  padding: 0 8px 6px 26px;
+}
+.auto-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--t-line-strong);
+}
+.auto-dot.ok {
+  background: var(--t-ok);
+}
+.auto-dot.bad {
+  background: var(--t-fail);
+}
+.auto-dot.run {
+  background: var(--t-ember);
+}
+.auto-res {
+  font-size: 13px;
+}
+.auto-res p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-height: 28px;
+}
+.auto-res-w {
+  color: var(--t-text-2);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.auto-res .auto-res {
+  padding-left: 18px;
+}
+.auto-res summary {
+  cursor: pointer;
+  color: var(--t-text-3);
+  padding: 4px 0 4px 17px;
+}
+.auto-res pre {
+  font:
+    12px/1.5 "Geist Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--sel);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 2px 0 6px;
+  max-height: 240px;
+  overflow: auto;
+}
+.auto-steps {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.auto-steps .auto-steps {
+  padding-left: 18px;
+}
+.auto-src {
+  font:
+    12.5px/1.6 "Geist Mono",
+    monospace;
+  white-space: pre;
+}
+.auto-tmpl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.auto-tmpl li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 10px;
+  border-top: 1px solid var(--t-line);
+  font-size: 13px;
+}
+.auto-tmpl li:nth-child(-n + 2) {
+  border-top: 0;
+}
+.auto-tmpl b {
+  font-size: 15px;
+  font-weight: 500;
+}
+.auto-tmpl p {
+  color: var(--t-text-2);
+  flex: 1;
+}
+.auto-acts {
+  display: flex;
   gap: 6px;
+  margin-top: 4px;
+}
+.auto-all {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}
+@media (hover: hover) {
+  .auto-all:hover {
+    background: var(--hover);
+    color: var(--t-text);
+  }
+}
+.auto-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.auto-fields > .lab {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.auto-why {
+  margin-right: auto;
+  font-size: 13px;
+}
+/* The last fields open upwards: under them the dialog ends. */
+.auto-up .pop {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom;
+}
+.auto-fields .inp,
+.auto-fields .sel {
+  height: 40px;
+}
+.day button {
+  border-radius: 30%;
+}
+@media (max-width: 720px) {
+  .auto-next {
+    display: none;
+  }
+  .auto-rt .tx .cut {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .auto-state {
+    display: block;
+    color: var(--t-text);
+  }
+  .auto-tmpl {
+    grid-template-columns: 1fr;
+  }
+  .auto-tmpl li:nth-child(2) {
+    border-top: 1px solid var(--t-line);
+  }
+  .auto-chips {
+    display: none;
+  }
+}
+/* .row .ok is the green dot of a row in pages.css: the squares of the runs keep their shape and grey. */
+.row .runs i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  margin: 0;
+}
+.row .runs .ok {
+  background: color-mix(in srgb, var(--t-text) 55%, transparent);
+}
+@media (max-width: 720px) {
+  .auto-all {
+    min-height: 44px;
+  }
 }

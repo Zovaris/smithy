@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,8 @@ func TestTooBigClosed(t *testing.T) {
 	_ = c.WriteText(make([]byte, Max+1))
 	if _, err := c.Read(time.Now().Add(5 * time.Second)); !errors.Is(err, ErrClosed) {
 		t.Fatalf("want close, got %v", err)
+	} else if code := Closed(0); errors.As(err, &code) && !strings.Contains(err.Error(), strconv.Itoa(int(code))) {
+		t.Fatalf("the close code is lost: %v", err)
 	}
 }
 
@@ -123,6 +126,51 @@ func TestFragments(t *testing.T) {
 	}
 }
 
+// A browser offers permessage-deflate: large messages then travel compressed both ways, small ones
+// as they are, and one that opens to more than Max is refused.
+func TestDeflate(t *testing.T) {
+	t.Parallel()
+	srv := echo(t)
+	u, _ := url.Parse(strings.Replace(srv.URL, "http", "ws", 1))
+	c, err := Dial(context.Background(), u, http.Header{"X-Test": {"yes"}, "Sec-WebSocket-Extensions": {"permessage-deflate; client_max_window_bits"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.pack = true
+	for _, n := range []int{2, packFrom, 200 << 10} {
+		p := bytes.Repeat([]byte("ab"), n/2)
+		if err := c.WriteText(p); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := c.Read(time.Now().Add(5 * time.Second)); err != nil || !bytes.Equal(got, p) {
+			t.Fatalf("%d bytes: got %d, %v", n, len(got), err)
+		}
+	}
+	if err := c.WriteText(bytes.Repeat([]byte("a"), Max+1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(time.Now().Add(5 * time.Second)); !errors.Is(err, ErrClosed) {
+		t.Fatalf("a message that opens to more than Max: %v", err)
+	}
+	if small := deflated(bytes.Repeat([]byte("ab"), 100<<10)); len(small) > 10<<10 {
+		t.Fatalf("compressed to %d", len(small))
+	}
+}
+
+func TestDeflateOffers(t *testing.T) {
+	t.Parallel()
+	for offer, want := range map[string]bool{"": false, "permessage-deflate": true, "x, permessage-deflate; client_max_window_bits": true,
+		"permessage-deflate; server_max_window_bits=10": false, "permessage-deflate; server_max_window_bits=10, permessage-deflate": true} {
+		if got := offersDeflate(http.Header{"Sec-Websocket-Extensions": {offer}}); got != want {
+			t.Errorf("%q: %v", offer, got)
+		}
+	}
+	if _, err := ReadMessage(bytes.NewReader(AppendFrame(nil, OpText|packed, deflated([]byte("x")), nil)), false, nil); err == nil {
+		t.Error("a compressed message nobody agreed on was read")
+	}
+}
+
 func FuzzReadMessage(f *testing.F) {
 	m := []byte{1, 2, 3, 4}
 	f.Add(AppendFrame(nil, OpText, []byte("hello"), m), true)
@@ -134,6 +182,9 @@ func FuzzReadMessage(f *testing.F) {
 		got, err := ReadMessage(bytes.NewReader(b), masked, func(byte, []byte) error { return nil })
 		if err == nil && len(got) > Max {
 			t.Fatalf("message over Max: %d", len(got))
+		}
+		if got, err := readMessage(bytes.NewReader(b), masked, true, func(byte, []byte) error { return nil }); err == nil && len(got) > Max {
+			t.Fatalf("compressed message over Max: %d", len(got))
 		}
 		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) && err.Error() == "" {
 			t.Fatal("empty error")

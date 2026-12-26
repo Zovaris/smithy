@@ -71,6 +71,9 @@ export const approveMemory = (id: number) => call<Memory>(at(id) + "/approve", j
 export const pinMemory = (id: number, pin: boolean) =>
   call<Memory>(at(id) + (pin ? "/pin" : "/unpin"), json("POST", {}));
 export const rejectMemory = (id: number) => call<unknown>(at(id) + "/reject", json("POST", {}));
+// restoreMemory takes back a forget (the memory is kept again) or a reject (it waits again).
+export const restoreMemory = (id: number, proposed: boolean) =>
+  call<unknown>(at(id) + (proposed ? "/unreject" : "/restore"), json("POST", {}));
 export const importMemory = (markdown: string, project: string) =>
   call<{ added: number; updated: number; skipped: number }>(
     "/v1/memory/import",
@@ -105,16 +108,12 @@ export function ago(t: string | undefined, now = Date.now()): string {
   return Math.floor(s / 86400) + "d ago";
 }
 
+// used is a kept memory's use, in words.
+export const used = (m: Pick<Memory, "use_count" | "last_used_at">, now = Date.now()) =>
+  m.use_count
+    ? `Used ${m.use_count === 1 ? "once" : m.use_count + " times"}, ${ago(m.last_used_at, now)}`
+    : "Not used yet";
+
 // bare is a page with nothing to filter yet: the empty state's action is then the only add.
 export const bare = (n: number, proposals: number, f: Filter) =>
   !n && !proposals && !f.project && !f.scope && !f.q.trim();
-
-// summary is the header line: how many memories the filter shows and how many await review.
-export function summary(n: number, proposals: number, q: string): string {
-  const head = q.trim()
-    ? `${n} match${n === 1 ? "" : "es"} for "${q.trim()}".`
-    : n
-      ? `${n} memor${n === 1 ? "y" : "ies"}.`
-      : "No memories yet.";
-  return proposals ? `${head} ${proposals} proposed by agents, waiting for you.` : head;
-}

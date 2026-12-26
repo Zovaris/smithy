@@ -12,6 +12,7 @@ import (
 )
 
 type fakeFlows struct {
+	bots  api.BotList
 	l     api.WorkflowList
 	sl    api.ScheduleList
 	runs  []string

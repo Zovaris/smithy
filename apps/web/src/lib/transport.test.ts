@@ -5,6 +5,7 @@ import {
   appAuth,
   checkBase,
   daemonUI,
+  buttons,
   readTarget,
   saveTarget,
   shellTitlebar,
@@ -176,6 +177,16 @@ describe("readTarget", () => {
       readTarget({ injected: { base: "http://h/x", token: "k" }, shell: true, hash: "", store: mem(), page }).target,
     ).toBeNull();
   });
+  it("uses the server set by hand when the shell found no daemon", () => {
+    const s = mem();
+    const injected = { base: "", token: "" };
+    expect(readTarget({ injected, shell: true, hash: "", store: s, page })).toEqual({ target: null, hash: "" });
+    saveTarget(s, { base: "http://100.64.0.1:7478", token: "t" });
+    expect(readTarget({ injected, shell: true, hash: "", store: s, page }).target).toEqual({
+      base: "http://100.64.0.1:7478",
+      token: "t",
+    });
+  });
   it("saveTarget trims a trailing slash", () => {
     const s = mem();
     saveTarget(s, { base: "https://box.example/", token: "t" });
@@ -236,6 +247,23 @@ describe("shellTitlebar", () => {
     expect(shellTitlebar({})).toBe("");
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "overlay" } })).toBe("overlay");
     expect(shellTitlebar({ __SMITHY_SHELL__: { titlebar: "<x>" } })).toBe("");
+  });
+  it("asks the window about its buttons, and goes by its size without an answer", async () => {
+    // A screen with a notch: the page is shorter than the screen.
+    const notch = { innerWidth: 1512, innerHeight: 945, screen: { width: 1512, height: 982 } };
+    const says = (on: boolean) => ({
+      window: {
+        getCurrentWindow: () => ({
+          isFullscreen: async () => on,
+          innerSize: async () => ({ width: 3024 }),
+          scaleFactor: async () => 2,
+        }),
+      },
+    });
+    expect(await buttons({ ...notch, __TAURI__: says(true) })).toEqual({ hidden: true, zoom: 1 });
+    expect(await buttons({ ...notch, innerWidth: 1890, __TAURI__: says(false) })).toEqual({ hidden: false, zoom: 0.8 });
+    expect(await buttons(notch)).toEqual({ hidden: false, zoom: 1 });
+    expect((await buttons({ ...notch, innerHeight: 982 })).hidden).toBe(true);
   });
 });
 

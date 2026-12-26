@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentOf, groupAgents, nestKnown, projectOf, startDir, type Known } from "./projects";
+import { currentOf, groupAgents, nestKnown, projectOf, startDir, type Known, scratch } from "./projects";
 import type { Ready } from "./setup";
 import type { Sess } from "./store";
 
@@ -96,5 +96,13 @@ describe("known projects", () => {
   it("finds the current project of a folder inside it", () => {
     expect(currentOf(l.known, "/c/a/sub")).toBe("/c/a");
     expect(currentOf(l.known, "/elsewhere")).toBe("");
+  });
+});
+
+describe("scratch", () => {
+  it("tells a project from a folder made for a while", () => {
+    const made = ["/tmp/bp/x", "/private/tmp/x", "/home/a/.smithy/auto/show/1/tree", "/work/worktrees/app-feat"];
+    expect(made.map(scratch)).toEqual([true, true, true, true]);
+    expect(["/work/app", "/Users/a/tmp/app", "/Users/a/worktrees-app"].map(scratch)).toEqual([false, false, false]);
   });
 });

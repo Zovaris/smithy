@@ -28,16 +28,17 @@ In the TUI, `/workflows` lists workflows (r runs one, with its inputs prefilled 
 when it has any; enter shows the live run, the steps and past runs; e opens the file; with none,
 x adds the examples) and tab switches to `/cron`; both boxes are titled Automations. `/run <workflow|template> [input=value]…` runs one now, and `/run
 "<prompt>" [--save <name>]` runs a prompt (a new session, or a saved workflow with `--save`). On
-the web, the Automations page has two tabs, Workflows (`#/automations/workflows`) and Cron
-(`#/automations/cron`); the old `#/workflows` and `#/cron` links open them. The Workflows tab
-has a Run button (with a form for the inputs, and a line saying why it is off), the live run,
-history and an editor that validates as you type; the Cron tab is the same as `/cron`. One New
-automation form makes everything: a prompt that runs now (named: kept as a workflow) or on a
-schedule.
+the web, the Automations page has one list of what runs by itself and one of the workflows; the
+old `#/workflows`, `#/cron` and `#/automations/…` links open their part of it. A workflow has a Run
+button (with a form for the inputs, and a line saying why it is off), the live run, history, an
+editor that validates as you type, and Delete (its runs stay; one that a cron entry runs is kept
+until that entry goes). One New automation form makes everything: a prompt that runs now (named:
+kept as a workflow) or on a schedule, by a new session or by any bot, which answers in one of its
+channels or in smithy itself. `#/automations?bot=<name>` opens it for that bot.
 
 ## Cron
 
-`/cron` in the TUI and the Cron tab of the web Automations page list every entry, a workflow or a prompt, with
+`/cron` in the TUI and the web Automations page list every entry, a workflow or a prompt, with
 its trigger in plain words, next and last run, and the last run's cost. `r` (Run now) runs it at
 once, on or off; `p` (Pause, Resume) turns it off and on; enter (History) shows its runs; `e`
 edits a prompt entry (a workflow entry is edited from `/workflows`); `D` deletes it (its runs
@@ -69,7 +70,7 @@ A run missed while the daemon was down starts once when it comes back if it is w
 
 The API: `GET /v1/cron` (entries, templates, running), `PUT /v1/cron/<name>` (an entry with
 `task`), `POST /v1/cron/<name>/run`, `POST /v1/run` (`{"workflow"}` for a workflow or template,
-`{"prompt", "save"}` for a prompt); pause, resume, history and delete are the
+`{"prompt", "save"}` for a prompt), `DELETE /v1/workflows/<name>`; pause, resume, history and delete are the
 `/v1/schedules/<name>` routes.
 
 ## Cron entries
@@ -88,11 +89,12 @@ Exactly one trigger:
   header `X-Smithy-Hook: <token>` (`smithy cron hook <name>`). The JSON body's fields that the
   workflow declares under `inputs` become its inputs; the response holds the run's `status`,
   `outputs` and `error` (202 when it runs past two minutes).
-- `github`: `{"event": "dependabot_alert"}`, `{"event": "pr_red"}` (a PR's checks failed) or
+- `github`: `{"event": "dependabot_alert"}`, `{"event": "pr_opened"}`, `{"event": "pr_red"}` (a PR's checks failed) or
   `{"event": "issue_labeled", "label": "bug"}`, read with `gh` in `dir` (the workflow's when
   empty) every 5 minutes; or `{"event": "pr_merged", "repo": "owner/name"}`, started by the
   daemon's GitHub webhooks as a PR merges, never polled. The first look only notes what is there; each new item after that
-  starts a run with input `event`, a JSON array of `{id, title, url}`.
+  starts a run with input `event`, a JSON array of `{id, title, url}`. For a task that posts in a chat it looks
+  every 15 minutes, and the prompt gets the addresses.
 - `watch`: a file or folder (no `.git` or `node_modules`, at most 5000 files), looked at every
   minute. The first look only notes it; a change starts a run with input `changed`, the paths one
   per line.

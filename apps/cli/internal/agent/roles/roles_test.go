@@ -54,32 +54,18 @@ func TestChainReadsTheRoleKeyFirst(t *testing.T) {
 	}
 }
 
-func TestChainAliasesTheOldKeys(t *testing.T) {
-	get := src(map[string]string{
-		"session.agent": "claude", "session.model": "sonnet",
-		"models.claude-cli.cheap": "haiku", "models.claude-cli.strong": "opus", "models.claude-cli.judge": "fable",
-		"btw.model": "codex:gpt-5-mini",
-	})
-	h := func() string { return "claude-cli" }
-	for role, want := range map[string]string{
-		"main":      "claude:sonnet",
-		"cheap":     "claude:haiku",
-		"strong":    "claude:opus",
-		"decisions": "claude:fable",
-		"btw":       "codex:gpt-5-mini",
-	} {
-		if got := Format(ChainIn(role, get, h)); got != want {
+func TestChainFallsBackToTheSessionAndBtwKeys(t *testing.T) {
+	get := src(map[string]string{"session.agent": "claude", "session.model": "sonnet", "btw.model": "codex:gpt-5-mini"})
+	for role, want := range map[string]string{"main": "claude:sonnet", "btw": "codex:gpt-5-mini"} {
+		if got := Format(Chain(role, get)); got != want {
 			t.Errorf("%s = %q, want %q", role, got, want)
 		}
 	}
-	if got := Format(ChainIn("btw", src(nil), h)); got != "session" {
+	if got := Format(Chain("btw", src(nil))); got != "session" {
 		t.Errorf("btw default = %q, want session", got)
 	}
-	if got := Format(ChainIn("decisions", src(map[string]string{"models.codex.strong": "gpt-5"}), func() string { return "codex" })); got != "codex:gpt-5" {
-		t.Errorf("decisions falls back to strong: %q", got)
-	}
-	if got := ChainIn("cheap", src(nil), h); len(got) != 0 {
-		t.Errorf("unset cheap = %v, want empty (the CLI default)", got)
+	if got := Chain("main", src(nil)); len(got) != 0 {
+		t.Errorf("unset main = %v, want empty (the CLI default)", got)
 	}
 }
 
@@ -191,8 +177,8 @@ func TestFailover(t *testing.T) {
 }
 
 func TestExhaustedNamesEveryEntry(t *testing.T) {
-	err := Exhausted("decisions", []Tried{{Entry{Agent: "claude", Model: "opus"}, "usage limit"}, {Entry{Agent: "codex", Model: "gpt-5"}, "auth"}})
-	want := "role decisions: every entry failed: claude:opus (usage limit), codex:gpt-5 (auth)"
+	err := Exhausted("decide", []Tried{{Entry{Agent: "claude", Model: "opus"}, "usage limit"}, {Entry{Agent: "codex", Model: "gpt-5"}, "auth"}})
+	want := "role decide: every entry failed: claude:opus (usage limit), codex:gpt-5 (auth)"
 	if err.Error() != want {
 		t.Errorf("Exhausted = %q", err)
 	}

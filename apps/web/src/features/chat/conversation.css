@@ -1,0 +1,256 @@
+/* What a conversation has over the design's own (.me, .say, .tools, .did in kit/pages.css). */
+.cv {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.cv-r {
+  display: flex;
+  flex-direction: column;
+  scroll-margin: 60px;
+  border-radius: 14px;
+}
+.cv-r.hit {
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--t-ember) 11%, transparent);
+  background: color-mix(in srgb, var(--t-ember) 11%, transparent);
+}
+.talk .col > .cv-r:first-child > :first-child {
+  margin-top: 0;
+}
+.cv-turn {
+  position: relative;
+}
+/* What a turn can do shows under it, so what comes next keeps clear of it. */
+.cv-r.clear,
+.cv-r:has(> .cv-turn) + :is(.did, .busyline, .me) {
+  padding-top: 16px;
+}
+.cv-turn > .acts.on,
+.cv-turn:is(:hover, :focus-within) > .acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cv-turn > .acts > :not(.t3) {
+  flex: none;
+}
+.cv-turn > .acts .t3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 7px;
+  white-space: nowrap;
+}
+.acts [aria-pressed="true"] {
+  color: var(--t-ember);
+}
+.me.wait {
+  color: var(--t-text-2);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--t-line-strong);
+}
+.cv-wait {
+  align-self: flex-end;
+  margin: 6px 4px 0;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+.busyline > .t3 {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.cv-t summary .spin {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.cv-q {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.did:not(.bad):has(> .cv-q) {
+  align-items: flex-start;
+}
+.did:not(.bad):has(> .cv-q) > svg {
+  margin-top: calc((1lh - 15px) / 2);
+}
+.did:not(.bad):has(> .cv-q) + .did:not(.bad):has(> .cv-q) {
+  margin-top: 6px;
+}
+.cv-q b {
+  margin-left: 6px;
+}
+.did > :is(svg, .btn) {
+  flex: none;
+}
+.did {
+  overflow-wrap: anywhere;
+}
+.talk code[data-jump] {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.tools summary {
+  max-width: 100%;
+}
+.tools summary > .cut {
+  min-width: 0;
+}
+.cv-bad,
+.cv-t .bad {
+  color: var(--t-fail-text);
+  flex: none;
+}
+.cv-t {
+  margin-left: 22px;
+}
+.cv-t summary {
+  display: flex;
+  gap: 12px;
+  height: 32px;
+  padding: 0 8px;
+  margin: 0 -8px;
+}
+@media (hover: hover) {
+  .cv-t summary:hover {
+    background: var(--hover);
+  }
+}
+.cv-t summary b {
+  width: auto;
+  flex: none;
+}
+.cv-t summary > :is(.t3, svg) {
+  flex: none;
+}
+.cv-t pre {
+  margin: 2px 0 8px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--t-card);
+  max-height: 380px;
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.when.cv-w {
+  display: block;
+  text-align: center;
+}
+.cv-w summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  list-style: none;
+}
+.cv-why summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+.cv-why[open] summary > svg {
+  rotate: 180deg;
+}
+:is(.cv-w, .cv-why) summary::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) {
+  .cv-w summary:hover {
+    color: var(--t-text);
+  }
+}
+.cv-w[open] summary > svg:last-child {
+  rotate: 180deg;
+}
+.cv-w pre {
+  text-align: start;
+  margin-top: 6px;
+  padding: 12px 15px;
+  border-radius: 13px;
+  background: var(--t-card);
+  color: var(--t-text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cv-down {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 14px;
+  margin-left: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--t-card);
+  box-shadow:
+    inset 0 0 0 1px var(--t-line-strong),
+    var(--shadow);
+  transition: translate 0.14s var(--out);
+}
+@media (hover: hover) {
+  .cv-down:hover {
+    translate: 0 2px;
+  }
+}
+.cv-load {
+  margin: auto 0 26px;
+  display: grid;
+  gap: 11px;
+}
+.cv-load i {
+  height: 13px;
+  border-radius: 7px;
+  background: var(--sel);
+  width: 78%;
+}
+.cv-load i:nth-child(2) {
+  width: 91%;
+}
+.cv-load i:nth-child(3) {
+  width: 46%;
+}
+.cv-gone {
+  margin: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) .cv-load i {
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  :root:not([data-still]) .cv-down {
+    animation: cv-in 0.2s var(--out);
+  }
+}
+@keyframes cv-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@media (pointer: coarse) {
+  .cv-turn > .acts {
+    right: 0;
+    margin-left: -7px;
+  }
+  .cv-down {
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+  }
+}
+@media (max-width: 720px) {
+  .tools summary {
+    height: 44px;
+    margin-block: -7px;
+  }
+}

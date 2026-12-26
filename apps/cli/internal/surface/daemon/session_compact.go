@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -60,22 +59,17 @@ func (sv *Server) CompactSession(id string) error {
 		}
 	}
 	if l.runner == nil || l.stopped {
-		rf := sv.Runners
-		if rf == nil {
-			rf = DefaultRunner
-		}
-		agent, model, dir := l.s.Agent, l.s.Model, l.s.Dir
+		s := l.s
 		sv.mu.Unlock()
-		fresh, err := rf(agent, model, dir, filepath.Join(SessionsDir(), id))
+		fresh, err := sv.newRunner(s) // the next turns run on it too
 		if err != nil {
-			sv.finishCompaction(id, compactionRecord{State: "failed", Detail: text.Clean(err.Error())})
+			sv.finishCompaction(id, compactionRecord{State: "failed", Detail: strings.TrimPrefix(err.Error(), errBadRequest.Error()+": ")})
 			return nil
 		}
-		sv.setBus(fresh, id)
 		sv.mu.Lock()
 		if l.runner == nil || l.stopped {
 			ctx, cancel := context.WithCancel(sv.ctx())
-			l.runner, l.inbox, l.cancel, l.stopped, l.done = fresh, make(chan string, MaxQueued), cancel, false, make(chan struct{})
+			l.runner, l.inbox, l.cancel, l.stopped, l.done = fresh, make(chan heard, MaxQueued), cancel, false, make(chan struct{})
 			if l.compactWake == nil {
 				l.compactWake = make(chan struct{}, 1)
 			}
@@ -98,6 +92,9 @@ func (sv *Server) writeCompactionLocked(id string, c compactionRecord) error {
 	if l := sv.sessions[id]; l != nil {
 		l.compaction = c
 		l.compactRequested = c.State == "queued"
+	}
+	if c.State == "done" || c.State == "failed" { // it held a slot
+		sv.promoteLocked()
 	}
 	return nil
 }
@@ -126,9 +123,9 @@ func (sv *Server) maybeAutoCompact(l *live) {
 	snapshot, session := l.context, l.s
 	sv.mu.Unlock()
 	var report ContextReport
-	if snapshot != nil && snapshot.Model == contextModel(session) {
+	if reportFor(snapshot, session) {
 		report = *snapshot
-		capContext(session, &report)
+		capContext(session, contextModel(session), &report)
 	} else {
 		sv.mu.Lock()
 		history := sv.effectiveHistoryLocked(l)
@@ -344,7 +341,8 @@ func (sv *Server) doCompact(ctx context.Context, l *live, r Runner) {
 	}
 	effective := sv.effectiveHistoryLocked(l)
 	report := sessionContext(l.s, effective)
-	if previous := l.context; previous != nil && previous.Model == report.Model {
+	if previous := l.context; reportFor(previous, l.s) {
+		report.Model = previous.Model
 		report.Used += max(0, previous.Used-previous.System-previous.History-previous.Tools-previous.Skills)
 	}
 	sv.mu.Unlock()

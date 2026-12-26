@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // registers the sqlite driver for database/sql
@@ -156,6 +157,8 @@ var migrations = []string{
 	`CREATE INDEX IF NOT EXISTS agent_tasks_parent ON agent_tasks (parent)`,
 	`ALTER TABLE agent_tasks ADD COLUMN token TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE agent_tasks ADD COLUMN runner_start TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE tasks ADD COLUMN linear_status TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE tasks ADD COLUMN linear_left TEXT NOT NULL DEFAULT ''`,
 }
 
 // DefaultPath is <smithy home>/smithy.db.
@@ -256,6 +259,21 @@ func (s *Store) Since(after int64) ([]Event, error) {
 // an error from fn stops it.
 func (s *Store) Each(after int64, fn func(Event) error) error {
 	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? ORDER BY seq`, after)
+}
+
+// EachBut is Each without the kinds named, which the database passes over without handing them out.
+func (s *Store) EachBut(after int64, kinds []string, fn func(Event) error) error {
+	args := []any{after}
+	for _, k := range kinds {
+		args = append(args, k)
+	}
+	return s.scan(fn, `SELECT seq, time, kind, session, data FROM events WHERE seq > ? AND kind NOT IN (`+strings.TrimPrefix(strings.Repeat(",?", len(kinds)), ",")+`) ORDER BY seq`, args...) //nolint:gosec // G202: only ? placeholders are joined; kinds are bound
+}
+
+// LastSeq is the newest event's seq, 0 when there is none.
+func (s *Store) LastSeq() (seq int64, err error) {
+	err = s.db.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM events`).Scan(&seq)
+	return seq, err
 }
 
 // SessionEvents returns session's events with seq <= through, oldest first.

@@ -47,3 +47,38 @@ func TestCronInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestOften(t *testing.T) {
+	for spec, want := range map[string]bool{"*/15 * * * *": false, "*/10 * * * *": true, "0 9 * * 1-5": false, "55 23 * * *": false, "0,55 0,23 * * *": true, "0,5 9 1 6 *": true} {
+		c, err := ParseCron(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.often(MinGap) != want {
+			t.Errorf("%s: %v", spec, !want)
+		}
+	}
+}
+
+// Where the clock goes forward at midnight, that day has no 00:00: the schedule goes on past it.
+func TestNextRunWhereADayHasNoMidnight(t *testing.T) {
+	for _, c := range []struct{ tz, cron, from, want string }{
+		{"America/Santiago", "0 9 * * *", "2026-09-05T09:00:00-04:00", "2026-09-06T09:00:00-03:00"},
+		{"America/Santiago", "0 9 * * 1", "2026-08-31T09:00:00-04:00", "2026-09-07T09:00:00-03:00"},
+		{"America/Santiago", "30 0 * * 0", "2026-09-05T12:00:00-04:00", "2026-09-06T01:30:00-03:00"},
+		{"America/Santiago", "30 0 * * 0", "2026-09-06T01:30:00-03:00", "2026-09-13T00:30:00-03:00"},
+		{"America/Havana", "@daily", "2026-03-07T00:00:00-05:00", "2026-03-08T01:00:00-04:00"},
+	} {
+		from, _ := time.Parse(time.RFC3339, c.from)
+		if n := (Schedule{Cron: c.cron, TZ: c.tz}).NextRun(from).Format(time.RFC3339); n != c.want {
+			t.Errorf("%s %q after %s: %s, want %s", c.tz, c.cron, c.from, n, c.want)
+		}
+	}
+}
+
+func TestNextRunInItsZone(t *testing.T) {
+	s := Schedule{Cron: "0 9 * * *", TZ: "America/Bogota"}
+	if n := s.NextRun(time.Date(2026, 7, 1, 13, 0, 0, 0, time.UTC)); !n.Equal(time.Date(2026, 7, 1, 14, 0, 0, 0, time.UTC)) {
+		t.Fatal(n)
+	}
+}

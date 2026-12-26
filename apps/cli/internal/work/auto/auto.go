@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,16 +41,25 @@ type Issue struct {
 	URL    string   `json:"url"`
 	Body   string   `json:"body"`
 	Labels []string `json:"labels"`
+	Status string   `json:"status,omitempty"` // the source's own status name; empty for a source without statuses
+	// Watch marks an issue outside the source's filters, returned only so its Status is seen: it is
+	// never queued.
+	Watch bool `json:"watch,omitempty"`
 }
 
 // Source is where issues come from. Poll returns the open issues that pass the source's own
-// filters (since is the last poll, zero on the first); the label rule is applied by the caller.
-// Report writes state (started, completed or blocked) and the PR url, if any, back to issue id.
+// filters (since is the last poll, zero on the first); the caller applies Settings.Qualified. A
+// source with statuses also returns, with auto.statuses set, the issues that left them (Watch).
+// Report writes state (one of ReportStates) and the PR url, if any, back to issue id.
 type Source interface {
 	Name() string
 	Poll(since time.Time) ([]Issue, error)
 	Report(id, state, pr string) error
 }
+
+// MergeMain is the value of auto.merge with which a bot also merges its own pull requests into the
+// default branch, once their checks pass.
+const MergeMain = "main"
 
 // ErrNoAccess marks a source that cannot be reached: missing key, settings or access (exit 3).
 var ErrNoAccess = errors.New("no access to the source")
@@ -59,8 +69,9 @@ var Sources = map[string]func(Settings) (Source, error){
 	"github": func(s Settings) (Source, error) { return GitHub{Settings: s}, nil },
 }
 
-// ReportStates are the states `smithy auto report` accepts.
-var ReportStates = []string{"started", "completed", "blocked"}
+// ReportStates are the states `smithy auto report` accepts. ready is a pull request that waits to be
+// merged; completed is merged, or done with no pull request.
+var ReportStates = []string{"started", "ready", "completed", "blocked"}
 
 // State is ~/.smithy/auto/state.json ($SMITHY_HOME/auto/state.json). The TUI and tend read it;
 // keep it stable and bump Version on a breaking change. Shape (version 1):
@@ -81,14 +92,19 @@ var ReportStates = []string{"started", "completed", "blocked"}
 // local calendar day, so an auto.hours window spanning midnight (22:00-07:00) can launch up to
 // twice the cap within one window: the cap before midnight and again after it.
 type State struct {
-	Version  int                  `json:"version"`
-	Seen     map[string][]string  `json:"seen"`
-	Queue    []Queued             `json:"queue"`
-	Launched map[string][]Launch  `json:"launched"`
-	LastPoll map[string]time.Time `json:"last_poll"`
-	Rate     map[string]int       `json:"rate,omitempty"`     // API requests left in the window, per source that reports it
-	Retried  map[string]string    `json:"retried,omitempty"`  // "<source>:<key>": model tier of its one stronger retry
-	Requeued map[string]int       `json:"requeued,omitempty"` // "<source>:<key>": times put back after an orchestrator started nothing
+	Version  int                   `json:"version"`
+	Seen     map[string][]string   `json:"seen"`
+	Queue    []Queued              `json:"queue"`
+	Launched map[string][]Launch   `json:"launched"`
+	LastPoll map[string]time.Time  `json:"last_poll"`
+	Rate     map[string]int        `json:"rate,omitempty"`      // API requests left in the window, per source that reports it
+	Retried  map[string]string     `json:"retried,omitempty"`   // "<source>:<key>": model tier of its one stronger retry
+	Requeued map[string]int        `json:"requeued,omitempty"`  // "<source>:<key>": times put back after an orchestrator started nothing
+	Left     map[string]string     `json:"left,omitempty"`      // "<source>:<key>": status outside auto.statuses the issue was in since it was last queued
+	Pending  map[string]Queued     `json:"pending,omitempty"`   // "<source>:<key>": approved again during its run; queued when the run ends
+	Specs    map[string]*SpecIssue `json:"specs,omitempty"`     // "<source>:<key>": issues that were in auto.spec_statuses
+	SpecRuns map[string]int        `json:"spec_runs,omitempty"` // spec agent runs per local day; they count toward auto.max_per_day
+	Reports  []WaitingReport       `json:"reports,omitempty"`   // reports of agents that have no key; the loop sends them
 }
 
 // MaxRequeues is how often one issue goes back to the queue after an orchestrator started nothing.
@@ -124,7 +140,7 @@ func Requeue(dir string) (requeued int, gaveUp []string, err error) {
 			keep := ls[:0:0]
 			for _, l := range ls {
 				k := l.Source + ":" + l.Key
-				if l.Dir != dir {
+				if l.Dir != dir || !l.Ended.IsZero() { // a report ended it: it was looked at, not lost
 					keep = append(keep, l)
 					continue
 				}
@@ -207,7 +223,8 @@ func nextTier(model string) string {
 
 // Retry puts a failed launched issue (ref as Report takes it) back at the head of the queue on
 // the next model tier, once per issue, and records a retry_stronger event. ok is false when the
-// issue was already retried, is on the strongest tier or is not a launched issue.
+// issue was already retried, is on the strongest tier, runs on a model a person chose or is not a
+// launched issue.
 func Retry(ref string) (model string, ok bool, err error) {
 	name, id, hasSource := strings.Cut(ref, ":")
 	if !hasSource {
@@ -226,6 +243,9 @@ func Retry(ref string) (model string, ok bool, err error) {
 		}
 		if hit == nil {
 			return nil
+		}
+		if _, chosen := DefaultPick(); chosen {
+			return nil // a person named the model: no tier replaces it
 		}
 		k := hit.Source + ":" + hit.Key
 		if _, done := st.Retried[k]; done {
@@ -285,6 +305,8 @@ type Launch struct {
 	Dir    string    `json:"dir"`
 	Item   string    `json:"item"`
 	At     time.Time `json:"at"`
+	Ended  time.Time `json:"ended,omitzero"` // when completed or blocked was reported
+	PR     string    `json:"pr,omitempty"`   // the pull request that report named
 }
 
 // Line is the poll output line: auto <source> <id> queued <model|-> <speed|-> <url>.
@@ -363,6 +385,9 @@ func update(f func(*State) error) error {
 type Settings struct {
 	Sources                               []string
 	Mode, Label, ModelPrefix, SpeedPrefix string
+	Statuses                              []string // auto.statuses; empty: no status rule
+	SpecStatuses                          []string // auto.spec_statuses; empty: no spec step
+	SpecReview                            string   // auto.spec_review_status
 	Hours                                 string
 	MaxPerDay, Every                      int
 	Paused                                bool
@@ -394,12 +419,14 @@ func LoadSettings() (Settings, error) {
 		Paused:        config.Get("auto.paused", "false") == "true",
 		RetryStronger: config.Get("auto.retry_stronger", "true") != "false",
 	}
-	for _, x := range strings.Split(config.Get("auto.sources", "github"), ",") {
-		if x = strings.TrimSpace(x); x != "" {
-			s.Sources = append(s.Sources, x)
-		}
+	s.Sources = config.CommaList(config.Get("auto.sources", "github"))
+	s.Statuses = config.CommaList(config.Get("auto.statuses", ""))
+	s.SpecStatuses = config.CommaList(config.Get("auto.spec_statuses", ""))
+	s.SpecReview = strings.TrimSpace(config.Get("auto.spec_review_status", ""))
+	err := config.StatusClash(s.Statuses, s.SpecStatuses, s.SpecReview)
+	if err != nil {
+		return s, err
 	}
-	var err error
 	if s.MaxPerDay, err = strconv.Atoi(config.Get("auto.max_per_day", "50")); err != nil || s.MaxPerDay < 0 {
 		return s, fmt.Errorf("auto.max_per_day must be a whole number >= 0")
 	}
@@ -456,9 +483,19 @@ func known() []string {
 	return k
 }
 
-// Qualified applies the label rule.
+// Approved reports whether status is one of auto.statuses, ignoring case.
+func (s Settings) Approved(status string) bool {
+	return status != "" && slices.ContainsFunc(s.Statuses, func(x string) bool { return strings.EqualFold(x, status) })
+}
+
+// Qualified says whether i opts in: auto.mode all, a status in auto.statuses, or the auto.label
+// label. Any one is enough, except in a status of the spec step, which never starts a build, and for
+// an issue a bot filed from a chat, which waits for a person (Held).
 func (s Settings) Qualified(i Issue) bool {
-	if s.Mode == "all" {
+	if s.InSpecStep(i.Status) || s.Held(i.Labels, i.Status) {
+		return false
+	}
+	if s.Mode == "all" || s.Approved(i.Status) {
 		return true
 	}
 	for _, l := range i.Labels {
@@ -537,9 +574,9 @@ func day(t time.Time) string { return t.Format("2006-01-02") }
 
 // Poll polls each source once and queues the new qualified issues, returning them. The last
 // poll recorded is the time the fetch started, so an issue updated during a slow fetch is seen
-// next time. An issue
-// is queued at most once per source, whatever its labels do later. A failing source is
-// returned as an error after the others are recorded.
+// next time. An issue is queued once per source, whatever its labels do later; only leaving
+// auto.statuses and coming back queues it again (State.again). A failing source is returned as an
+// error after the others are recorded.
 func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 	st, err := Load()
 	if err != nil {
@@ -569,7 +606,7 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 		}
 	}
 	var queued []Queued
-	var skipped []events.Event
+	var asked, skipped []events.Event
 	err = update(func(st *State) error {
 		for _, f := range got {
 			if f.at.After(st.LastPoll[f.name]) {
@@ -586,29 +623,55 @@ func Poll(s Settings, srcs []Source, warn io.Writer) ([]Queued, error) {
 				if i.Key == "" {
 					i.Key = i.ID
 				}
-				if contains(st.Seen[f.name], i.Key) {
+				seen := contains(st.Seen[f.name], i.Key)
+				again := seen && st.again(s, i)
+				held, ask := st.specStep(s, i, f.at)
+				if ask {
+					asked = append(asked, events.Event{T: f.at, Kind: "spec_queued", Source: f.name, ID: i.ID, PR: i.URL, Detail: i.Title})
+				}
+				if held || seen && !again || !seen && i.Watch {
 					continue
 				}
-				if !s.Qualified(i) {
-					skipped = append(skipped, events.Event{T: f.at, Kind: "skipped", Source: f.name, ID: i.ID, Detail: "no " + s.Label + " label: " + i.Title})
+				if !seen && !s.Qualified(i) {
+					why := "no " + s.Label + " label"
+					if s.Held(i.Labels, i.Status) {
+						why = "waits for approval (" + IntakeLabel + " label)"
+					}
+					if len(s.Statuses) > 0 && i.Status != "" {
+						why += ", status " + i.Status
+					}
+					skipped = append(skipped, events.Event{T: f.at, Kind: "skipped", Source: f.name, ID: i.ID, Detail: why + ": " + i.Title})
 					continue
 				}
 				m, sp := s.Tier(i, warn)
 				q := Queued{Source: f.name, Key: i.Key, ID: i.ID, Title: i.Title, URL: i.URL, Body: i.Body, Model: m, Speed: sp, QueuedAt: f.at}
-				st.Queue = append(st.Queue, q)
-				st.Seen[f.name] = append(st.Seen[f.name], i.Key)
+				switch {
+				case seen && st.running(q.Source, q.Key):
+					setKey(&st.Pending, q.ref(), q)
+					continue
+				case seen:
+					st.requeue(q)
+				default:
+					st.Seen[f.name] = append(st.Seen[f.name], i.Key)
+					if len(s.Statuses) > 0 && i.Status != "" && !s.Approved(i.Status) {
+						setKey(&st.Left, q.ref(), i.Status)
+					}
+					st.Queue = append(st.Queue, q)
+				}
 				queued = append(queued, q)
 			}
 		}
+		st.unqueueSpecs(s)
+		queued = append(queued, st.flushPending(s)...)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range got {
-		_ = events.Append(events.Event{T: f.at, Kind: "poll", Source: f.name, Detail: fmt.Sprintf("%d issues", len(f.issues))})
+		_ = events.Append(events.Event{T: f.at, Kind: "poll", Source: f.name, Detail: fmt.Sprintf("%d issues", offered(f.issues))})
 	}
-	for _, e := range skipped {
+	for _, e := range append(skipped, asked...) {
 		_ = events.Append(e)
 	}
 	for _, q := range queued {
@@ -637,8 +700,9 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		if err != nil {
 			return err
 		}
+		st.unqueueSpecs(s)
 		today := st.Launched[day(t)]
-		n := s.MaxPerDay - len(today)
+		n := s.MaxPerDay - st.Started(t)
 		if s.MaxPerDay == 0 {
 			n = len(st.Queue)
 		}
@@ -659,9 +723,8 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		if max > 0 && max < n {
 			n = max
 		}
-		if n > len(st.Queue) {
-			n = len(st.Queue)
-		}
+		n = min(n, len(st.Queue))
+		take, rest := st.Queue[:n], st.Queue[n:]
 		batches := map[string]bool{}
 		for _, l := range today {
 			batches[l.Batch] = true
@@ -678,7 +741,7 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		}
 		var written []string
 		var launched []Launch
-		for k, q := range st.Queue[:n] {
+		for k, q := range take {
 			nn := fmt.Sprintf("%02d", k+1)
 			f, err := writeTask(dir, nn, q)
 			if err != nil {
@@ -694,14 +757,15 @@ func Take(s Settings, max int, mkdir func(slug string) (string, error)) (TakeRes
 		for _, l := range launched {
 			_ = events.Append(events.Event{T: t, Kind: "launched", Batch: l.Batch, Item: l.Item, Source: l.Source, ID: l.ID, PR: l.URL, Detail: l.Title})
 		}
-		st.Queue = append([]Queued{}, st.Queue[n:]...)
+		st.Queue = append([]Queued{}, rest...)
 		tasks.Load(dir)
-		r = TakeResult{Dir: dir, Count: n}
+		r = TakeResult{Dir: dir, Count: len(take)}
 		return nil
 	})
 	return r, err
 }
 
+// writeTask writes q as a task file. Nothing in a dir blocks another task.
 func writeTask(dir, nn string, q Queued) (string, error) {
 	title := Clean(q.Title)
 	q.URL, q.ID, q.Key, q.Source = Clean(q.URL), Clean(q.ID), Clean(q.Key), Clean(q.Source)
@@ -736,12 +800,47 @@ func orRoute(s string) string {
 	return s
 }
 
-// Report writes state back to the issue ref: "<source>:<id>" with the display id (TES-1) or
+// Report is an agent's report. A pull request is completed once it is merged, which the loop sees by
+// itself, long after the agent ended: an agent's completed with one counts as ready.
+func Report(srcs []Source, ref, state, pr string) error {
+	if state == "completed" && pr != "" {
+		state = "ready"
+	}
+	return report(srcs, ref, state, pr)
+}
+
+// report writes state back to the issue ref: "<source>:<id>" with the display id (TES-1) or
 // the stable key (a Linear UUID), or a bare id, whose source is the only configured one or the
 // one `auto take` launched it from.
-func Report(srcs []Source, ref, state, pr string) error {
+func report(srcs []Source, ref, state, pr string) error {
+	name, id, err := reportTo(srcs, ref, state)
+	if err != nil {
+		return err
+	}
+	for _, s := range srcs {
+		if s.Name() == name {
+			err := s.Report(id, state, pr)
+			moved := ""
+			if m, ok := s.(Mover); ok {
+				moved = m.Moved()
+			}
+			if rerr := recordReport(name, id, state, pr, moved); rerr != nil {
+				// the source already has the report: failing here would make the caller send it twice
+				fmt.Fprintln(os.Stderr, "smithy auto: report not kept in the state:", Clean(rerr.Error()))
+			}
+			if err == nil {
+				_ = events.Append(events.Event{Kind: "report", Source: name, ID: id, PR: pr, Detail: state})
+			}
+			return err
+		}
+	}
+	return fmt.Errorf("source %q is not configured (auto.sources)", name)
+}
+
+// reportTo checks state and finds the source and issue id ref names.
+func reportTo(srcs []Source, ref, state string) (name, id string, err error) {
 	if !contains(ReportStates, state) {
-		return fmt.Errorf("unknown state %q (%s)", state, strings.Join(ReportStates, ", "))
+		return "", "", fmt.Errorf("unknown state %q (%s)", state, strings.Join(ReportStates, ", "))
 	}
 	name, id, ok := strings.Cut(ref, ":")
 	if !ok {
@@ -755,25 +854,16 @@ func Report(srcs []Source, ref, state, pr string) error {
 			for i, f := range from {
 				refs[i] = f + ":" + ref
 			}
-			return fmt.Errorf("%w: %s matches %s; say which", ErrAmbiguous, ref, strings.Join(refs, " and "))
+			return "", "", fmt.Errorf("%w: %s matches %s; say which", ErrAmbiguous, ref, strings.Join(refs, " and "))
 		}
 		if name == "" && len(srcs) == 1 {
 			name = srcs[0].Name()
 		}
 		if name == "" {
-			return fmt.Errorf("say which source: <source>:%s", ref)
+			return "", "", fmt.Errorf("say which source: <source>:%s", ref)
 		}
 	}
-	for _, s := range srcs {
-		if s.Name() == name {
-			err := s.Report(id, state, pr)
-			if err == nil {
-				_ = events.Append(events.Event{Kind: "report", Source: name, ID: id, PR: pr, Detail: state})
-			}
-			return err
-		}
-	}
-	return fmt.Errorf("source %q is not configured (auto.sources)", name)
+	return name, id, nil
 }
 
 // ErrAmbiguous marks a bare id that launched issues from more than one source share (exit 2).
@@ -799,17 +889,19 @@ func launchedSources(id string) []string {
 
 // Status is `smithy auto status --json`.
 type Status struct {
-	Alive    bool                 `json:"alive"`
-	LastPoll map[string]time.Time `json:"last_poll"`
-	Sources  []string             `json:"sources"`
-	Today    int                  `json:"today"`
-	Cap      int                  `json:"cap"`
-	Hours    string               `json:"hours"`
-	OpenNow  bool                 `json:"open_now"`
-	Every    int                  `json:"every"`
-	Queued   int                  `json:"queued"`
-	Queue    []Queued             `json:"queue"`
-	Serve    ServeStatus          `json:"serve"`
+	Alive      bool                 `json:"alive"`
+	LastPoll   map[string]time.Time `json:"last_poll"`
+	Sources    []string             `json:"sources"`
+	Today      int                  `json:"today"`
+	Cap        int                  `json:"cap"`
+	Hours      string               `json:"hours"`
+	OpenNow    bool                 `json:"open_now"`
+	Every      int                  `json:"every"`
+	Queued     int                  `json:"queued"`
+	Queue      []Queued             `json:"queue"`
+	Specs      []SpecIssue          `json:"specs,omitempty"`       // issues waiting for a spec or getting one: not builds, not in Queue
+	SpecsToday int                  `json:"specs_today,omitempty"` // spec runs in Today
+	Serve      ServeStatus          `json:"serve"`
 }
 
 // ServeStatus is smithy auto serve's health in Status.
@@ -856,8 +948,9 @@ func StatusOf(s Settings) (Status, error) {
 	}
 	t := now()
 	open, _ := InHours(s.Hours, t)
-	out := Status{LastPoll: st.LastPoll, Sources: s.Sources, Today: len(st.Launched[day(t)]), Cap: s.MaxPerDay,
-		Hours: s.Hours, OpenNow: open, Every: s.Every, Queued: len(st.Queue), Queue: st.Queue, Serve: ServeOf(t)}
+	out := Status{LastPoll: st.LastPoll, Sources: s.Sources, Today: st.Started(t), Cap: s.MaxPerDay,
+		Hours: s.Hours, OpenNow: open, Every: s.Every, Queued: len(st.Queue), Queue: st.Queue, Serve: ServeOf(t),
+		Specs: st.ActiveSpecs(), SpecsToday: st.SpecRuns[day(t)]}
 	for _, p := range st.LastPoll {
 		if t.Sub(p) <= time.Duration(3*s.Every)*time.Second {
 			out.Alive = true
@@ -887,6 +980,19 @@ func bodyLines(s string) []string {
 // batchStarted reports whether a warden batch over dir has a card past queued: its workers
 // started even if nobody moved the task files off todo.
 func batchStarted(dir string) bool {
+	for _, c := range cardStates(dir) {
+		if c.state != "queued" {
+			return true
+		}
+	}
+	return false
+}
+
+type cardState struct{ batch, id, state, pr string }
+
+// cardStates are the cards with a state of every warden batch over dir.
+func cardStates(dir string) []cardState {
+	var out []cardState
 	home := layout.Home()
 	want, _ := filepath.EvalSymlinks(dir)
 	batches, _ := os.ReadDir(filepath.Join(home, "warden"))
@@ -912,11 +1018,12 @@ func batchStarted(dir string) bool {
 			}
 			var card struct {
 				State string `json:"state"`
+				PR    string `json:"pr"`
 			}
-			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" && card.State != "queued" {
-				return true
+			if raw, err := os.ReadFile(filepath.Join(bd, c.Name())); err == nil && json.Unmarshal(raw, &card) == nil && card.State != "" {
+				out = append(out, cardState{b.Name(), strings.TrimSuffix(c.Name(), ".json"), card.State, card.PR})
 			}
 		}
 	}
-	return false
+	return out
 }

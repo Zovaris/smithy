@@ -31,6 +31,23 @@ describe("md blocks", () => {
     expect(b).toHaveLength(1);
     expect(b[0].lines).toEqual(["[ ] todo", "[x] done", "plain"]);
   });
+  it("keeps what is indented under its item, and a list goes on at its own number", () => {
+    const b = blocks(
+      "1. a\n   - x\n   - y\n     - z\n\n   more\n\n   ```sh\n   ls\n\n   ```\n2. b\n```\nc\n```\n3. d\n4. e",
+    );
+    expect(b.map((x) => [x.t, x.lines, x.start])).toEqual([
+      ["ol", ["a", "b"], undefined],
+      ["pre", ["c"], undefined],
+      ["ol", ["d", "e"], 3],
+    ]);
+    const under = blocks(b[0].under![0].join("\n"));
+    expect(under.map((x) => [x.t, x.lines])).toEqual([
+      ["ul", ["x", "y"]],
+      ["p", ["more"]],
+      ["pre", ["ls", ""]],
+    ]);
+    expect(blocks(under[0].under![1].join("\n"))[0].lines).toEqual(["z"]);
+  });
   it("still splits paragraphs, lists and fences", () => {
     expect(
       blocks("Done.\n\n- one\n- two\n1. a\n```\n# not a heading\n```\nend").map((b) => [b.t, b.lines.length]),

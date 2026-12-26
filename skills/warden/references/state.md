@@ -6,14 +6,12 @@ never reused: add `-2`, `-3` to the name. `smithy batch init <tasks_dir> --repo 
 writes it from a task dir as `<repo>-<task dir name>` (merge stays empty without `--merge`: set the user's plan-line answer); `smithy batch add <batch> --id --title --intent [--base] [--speed]` appends an item.
 Change `merge`, `production`, `cleanup`, `mode` and `base_sha` only with
 `smithy batch set <batch> key=value…` (validated; `base_sha=<base>:<sha>`), never by hand or jq.
-An `auto-*` task dir (from `smithy auto on`/`smithy auto serve`, the user's yes) comes pre-answered: merge from `auto.merge`, each item's
-`model` and `speed` from its headers (`route` left to `smithy route`), `production` set.
 
 ## batch.json (yours)
 
 `{"batch","repo","max","stack","production","mode","base_sha","merge","cleanup","tasks_dir","items":[{"id","title","kind",
 "intent","source","speed","model","base","prereqs","merge","branch","worktree","session","pid","log","hold",
-"launches","route","risky"}]}`
+"launches","route","risky","pick"}]}`
 
 - `intent`: the user's own words for the task, verbatim, never rewritten or enriched (for a task
   file or board item: its path or key, which the worker reads). Later asks are appended verbatim.
@@ -27,6 +25,7 @@ An `auto-*` task dir (from `smithy auto on`/`smithy auto serve`, the user's yes)
   blocks a merge exactly like a production base; only an explicit `false` allows it.
 - `route`: `debug` for a bug report (`references/intake.md`), else absent; `risky`: true when the
   item is risky (smelt's SKILL.md), so its brief requires the security agent.
+- `pick`: the model a person chose for the item, else absent; smithy writes it (`references/models.md`).
 - `launches`: starts so far, first included; at most 3 (see `acting.md`).
 - `hold`: set when the user says wait/stop for an item, cleared only by the user. A held item is
   never launched, relaunched or nudged.
@@ -58,7 +57,6 @@ a running worker.
 ## Other files
 
 - `<id>.brief.md` (rendered by `smithy brief`), `<id>.inbox.md`, `<id>.log`: the worker's brief,
-  messages for respawns, its log. `smithy wait batch:<batch>` watches the cards and their `pr`s;
-  `.wait-seen` (its own, one key per line) keeps the PR events it reported, so a relaunched wait skips them.
+  messages for respawns, its log.
 - `<id>/report.md`: scout reports. `followups/`: task files workers write after a merge when there
   is no task dir.

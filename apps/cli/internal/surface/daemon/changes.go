@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 )
 
 // KindSessionChanges carries a session's SessionChanges whenever they change.
@@ -112,8 +114,8 @@ func (c *Changes) Run(ctx context.Context, sv *Server, interval time.Duration) {
 	}
 	c.mu.Unlock()
 	for _, s := range sv.Sessions() {
-		if !s.Archived && ctx.Err() == nil {
-			sv.refreshChanges(s.ID, false)
+		if !s.Archived {
+			readUntil(ctx, func() { sv.refreshChanges(s.ID, false) })
 		}
 	}
 	t := time.NewTicker(interval)
@@ -128,11 +130,11 @@ func (c *Changes) Run(ctx context.Context, sv *Server, interval time.Duration) {
 			c.pending = nil
 			c.mu.Unlock()
 			for id := range ids {
-				sv.refreshChanges(id, false)
+				readUntil(ctx, func() { sv.refreshChanges(id, false) })
 			}
 		case <-t.C:
 			for _, id := range sv.workingSessions() {
-				sv.refreshChanges(id, false)
+				readUntil(ctx, func() { sv.refreshChanges(id, false) })
 			}
 		}
 	}
@@ -254,7 +256,7 @@ type ghListPR struct {
 	} `json:"statusCheckRollup"`
 }
 
-const ghListFields = "number,title,url,headRefName,isDraft,statusCheckRollup"
+const ghListFields = "number,title,url,headRefName,isDraft"
 
 func (p ghListPR) change() ChangePR {
 	out := ChangePR{Number: p.Number, Title: p.Title, URL: p.URL, Branch: p.HeadRefName, Draft: p.IsDraft}
@@ -278,7 +280,13 @@ func ghChanges(dir, branch string) (*ChangePR, []ChangePR, error) {
 		return nil, nil, err
 	}
 	list := func(args ...string) ([]ghListPR, error) {
-		out, err := runIn(dir, "gh", append([]string{"pr", "list", "--state", "open", "--json", ghListFields}, args...)...)
+		read := func(fields string) (string, error) {
+			return runIn(dir, "gh", append([]string{"pr", "list", "--state", "open", "--json", fields}, args...)...)
+		}
+		out, err := read(ghListFields + ",statusCheckRollup")
+		if ghx.Refused(err) { // the token may not read checks: the list goes without them
+			out, err = read(ghListFields)
+		}
 		if err != nil {
 			return nil, err
 		}

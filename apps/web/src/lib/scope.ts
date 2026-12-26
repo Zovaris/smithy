@@ -39,3 +39,20 @@ export const decisionHere = (root: string, sessions: Record<string, { dir: strin
   !session || inside(sessions[session]?.dir ?? "", root);
 
 export const projectName = (dir: string) => dir.split(/[\\/]/).filter(Boolean).pop() ?? dir;
+
+/** byProject groups questions by the project of their session, the current one first and those of bots and tasks last. */
+export function byProject<D extends { session: string }>(
+  l: D[],
+  sessions: Record<string, { dir: string; bot?: string }>,
+  cur: string,
+): [string, D[]][] {
+  const out = new Map<string, D[]>();
+  for (const d of l) {
+    const s = sessions[d.session];
+    const k = s && !s.bot ? projectName(s.dir) : "";
+    out.set(k, [...(out.get(k) ?? []), d]);
+  }
+  const here = projectName(cur);
+  const rank = (k: string) => (!k ? 2 : k === here ? 0 : 1);
+  return [...out].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
+}

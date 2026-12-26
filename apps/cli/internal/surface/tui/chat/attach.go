@@ -10,10 +10,12 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/api"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/daemon"
 	"github.com/Zovaris/smithy/apps/cli/internal/surface/tui/kit"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // AttachUsage is the text for `smithy attach --help`.
@@ -69,6 +71,7 @@ func Attach(args []string) int {
 			url = a
 		}
 	}
+	local := url == ""
 	tok, terr := daemon.LoadToken(daemon.TokenFile(), false)
 	sock := ""
 	if url == "" {
@@ -102,7 +105,12 @@ func Attach(args []string) int {
 	}
 	m := newAttachView(ch, url, kit.NewTheme(true, p, kit.Utf8Locale()))
 	m.pending = st.Pending
-	m.decide = func(id, answer string) (api.Outcome, error) { return c.Decide(ctx, id, answer) }
+	m.decide = func(id, answer string) (api.Outcome, error) {
+		if isSecret(id) && answer == "approve" && local {
+			return api.Outcome{ID: id, Answer: answer, Won: true}, approveSecret(id, harness.UnderAgent())
+		}
+		return c.Decide(ctx, id, answer)
+	}
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "smithy attach:", err)
 		return 1
@@ -275,7 +283,16 @@ func (m attachView) lines() []string {
 			mark = t.Fg(t.Warn).Render(" ?")
 			q = t.Fg(t.Strong).Bold(!t.Plain)
 		}
-		out = append(out, mark+" "+q.Render(kit.Short(d.Question, w-4)))
+		if isSecret(d.ID) { // read whole before its yes
+			for j, l := range strings.Split(ansi.Wrap(d.Question, w-5, ""), "\n") {
+				if j > 0 {
+					mark = "  "
+				}
+				out = append(out, mark+" "+q.Render(l))
+			}
+		} else {
+			out = append(out, mark+" "+q.Render(kit.Short(d.Question, w-4)))
+		}
 		if i == m.sel {
 			var b []string
 			for n, o := range choices(d) {

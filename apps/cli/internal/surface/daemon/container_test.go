@@ -1,11 +1,17 @@
 package daemon
 
 import (
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 // containerOrigin is a page origin listed in daemon.origins for the container tests.
@@ -113,7 +119,7 @@ func TestContainerListenerNeedsToken(t *testing.T) {
 		{"pairing redeem without a token", "POST", "/v1/pair", "", "", 401},
 		{"webhook without a token", "POST", "/v1/hooks/github", "", "", 401},
 		{"devices list without a token", "GET", "/v1/devices", "", "", 401},
-		{"daemon token from a non-loopback Host", "GET", "/v1/servers", testToken, "203.0.113.7:7477", 401},
+		{"daemon token from a non-loopback Host", "GET", "/v1/servers", testToken, "203.0.113.7:7477", 403},
 		{"daemon token from a loopback Host", "GET", "/v1/servers", testToken, "localhost:7477", 200},
 		{"daemon token on loopback 127.0.0.1", "GET", "/v1/servers", testToken, "", 200},
 		{"update with the daemon token is refused", "POST", "/v1/update", testToken, "localhost:7477", 403},
@@ -193,5 +199,122 @@ func TestContainerPreflightAnswersWithoutToken(t *testing.T) {
 	}
 	if got := res.Header.Get("Access-Control-Allow-Origin"); got != containerOrigin {
 		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, containerOrigin)
+	}
+}
+
+// routeTable writes a /proc/net/route whose default gateway is gw (none when empty) and returns its path.
+func routeTable(t *testing.T, gw string) string {
+	t.Helper()
+	b := "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+	hex := func(ip string) string {
+		return fmt.Sprintf("%08X", binary.NativeEndian.Uint32(net.ParseIP(ip).To4()))
+	}
+	if gw != "" {
+		b += "eth0\t00000000\t" + hex(gw) + "\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+	}
+	b += "eth0\t" + hex("172.17.0.0") + "\t00000000\t0001\t0\t0\t0\t" + hex("255.255.0.0") + "\t0\t0\t0\n"
+	f := filepath.Join(t.TempDir(), "route")
+	if err := os.WriteFile(f, []byte(b), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// TestContainerPortServesTheDockerHostOnly: the port is plain HTTP, so a request that crossed a
+// network is refused on every route, the daemon token or not, and one from the Docker host is served.
+func TestContainerPortServesTheDockerHostOnly(t *testing.T) {
+	t.Parallel()
+	const gw, lan, sibling = "172.17.0.1", "192.168.1.20", "172.17.0.9"
+	cases := []struct {
+		name, peer, host, gateway, proxies string
+		want                               int
+	}{
+		{"inside the container", "127.0.0.1", "127.0.0.1:7477", gw, "", 200},
+		{"the host's 127.0.0.1, through the bridge", gw, "127.0.0.1:7477", gw, "", 200},
+		{"the host's localhost on another port", gw, "localhost:17477", gw, "", 200},
+		{"the host's LAN address, where Docker hides the peer", gw, "192.168.1.5:7477", gw, "", 403},
+		{"the host by name", gw, "nas.local:7477", gw, "", 403},
+		{"a LAN peer with a forged Host", lan, "127.0.0.1:7477", gw, "", 403},
+		{"a LAN peer", lan, "192.168.1.5:7477", gw, "", 403},
+		{"another container", sibling, "127.0.0.1:7477", gw, "", 403},
+		{"no gateway", gw, "127.0.0.1:7477", "", "", 403},
+		{"a listed proxy", sibling, "localhost", gw, sibling, 200},
+		{"a listed proxy that keeps the public Host", sibling, "smithy.example.com", gw, sibling, 403},
+		{"a peer that is not the listed proxy", lan, "localhost", gw, sibling, 403},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			sv, _ := newTest(t, filepath.Join(t.TempDir(), "s.db"))
+			sv.routeFile = routeTable(t, c.gateway)
+			var err error
+			if sv.TrustedProxies, err = TrustedProxyList(c.proxies); err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range []string{"/v1/hello", "/v1/servers", "/"} {
+				r := httptest.NewRequest("GET", path, nil)
+				r.RemoteAddr, r.Host = net.JoinHostPort(c.peer, "40000"), c.host
+				r.Header.Set("Authorization", "Bearer "+testToken)
+				w := httptest.NewRecorder()
+				sv.ContainerHandler().ServeHTTP(w, r)
+				if w.Code != c.want {
+					t.Errorf("%s: got %d, want %d", path, w.Code, c.want)
+				}
+				if c.want == 403 && !strings.Contains(w.Body.String(), "smithy remote on --tailnet") {
+					t.Errorf("%s: the refusal names no safe way in: %q", path, w.Body.String())
+				}
+			}
+		})
+	}
+}
+
+func TestDefaultGateways(t *testing.T) {
+	t.Parallel()
+	if got := defaultGateways(filepath.Join(t.TempDir(), "none")); got != nil {
+		t.Fatalf("no route table: %v", got)
+	}
+	if got := defaultGateways(routeTable(t, "")); got != nil {
+		t.Fatalf("no default route: %v", got)
+	}
+	if got := defaultGateways(routeTable(t, "172.19.0.1")); len(got) != 1 || got[0].String() != "172.19.0.1" {
+		t.Fatalf("got %v, want 172.19.0.1", got)
+	}
+}
+
+// A browser cannot send the token on a WebSocket, so the web app opens the live channel with a ticket.
+func TestContainerLiveChannelTakesATicketOfTheToken(t *testing.T) {
+	t.Parallel()
+	sv, base := newContainerTest(t)
+	open := func(ticket string) int {
+		return containerDo(t, base, "GET", "/v1/live?ticket="+ticket, map[string]string{"Connection": "Upgrade", "Upgrade": "websocket",
+			"Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Origin": base}).StatusCode
+	}
+	r, _ := http.NewRequest("POST", base+"/v1/live/ticket", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct{ Ticket string }
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil || got.Ticket == "" {
+		t.Fatalf("no ticket: %d %v", res.StatusCode, err)
+	}
+	if c := open(got.Ticket); c != 101 {
+		t.Errorf("a ticket of the token: %d", c)
+	}
+	if c := open(got.Ticket); c != 401 {
+		t.Errorf("the same ticket again: %d", c)
+	}
+	sv.auth.mu.Lock()
+	sv.auth.tickets["phone"] = ticket{who: "device:phone", scope: ScopeRW, host: strings.TrimPrefix(base, "http://"), exp: time.Now().Add(time.Minute)}
+	sv.auth.mu.Unlock()
+	for _, bad := range []string{"", "made-up", "phone"} {
+		if c := open(bad); c != 401 {
+			t.Errorf("ticket %q: %d", bad, c)
+		}
+	}
+	if c := containerDo(t, base, "GET", "/v1/sessions?ticket="+got.Ticket, nil).StatusCode; c != 401 {
+		t.Errorf("a ticket on another route: %d", c)
 	}
 }

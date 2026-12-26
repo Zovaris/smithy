@@ -297,7 +297,7 @@ func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
 	}
 	// Re-run the tokenizer migration (11-13) and the ones after it over a store that already
 	// holds a memory.
-	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version >= 11; ALTER TABLE memories DROP COLUMN pinned; ALTER TABLE agent_tasks DROP COLUMN token; ALTER TABLE agent_tasks DROP COLUMN runner_start`); err != nil {
+	if _, err := st.DB().Exec(`DELETE FROM migrations WHERE version >= 11; ALTER TABLE memories DROP COLUMN pinned; ALTER TABLE agent_tasks DROP COLUMN token; ALTER TABLE agent_tasks DROP COLUMN runner_start; ALTER TABLE tasks DROP COLUMN linear_status; ALTER TABLE tasks DROP COLUMN linear_left`); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
@@ -308,5 +308,25 @@ func TestFTSMigrationReindexesExistingMemories(t *testing.T) {
 	got, err := New(st).Search(Query{Text: "espanol", Limit: 5, NoUse: true}, me)
 	if err != nil || len(got) != 1 || got[0].ID != m.ID {
 		t.Fatalf("after the migration: %v %v, want memory %d", got, err, m.ID)
+	}
+}
+
+func TestRestoreUndoesAForget(t *testing.T) {
+	s, _ := open(t)
+	m, _, err := s.Add(Memory{Scope: User, Body: "Uses pnpm"}, Source{User: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restore(m.ID, Active); err == nil {
+		t.Fatal("restored a memory nobody forgot")
+	}
+	if err := s.Forget(m.ID, Source{User: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restore(m.ID, Active); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Get(m.ID); got.Status != Active {
+		t.Fatalf("status %q after restore", got.Status)
 	}
 }

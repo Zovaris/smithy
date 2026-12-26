@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -119,10 +120,12 @@ func (sv *Server) readFrom(t *Tail, file string, off int64, h string, rotated bo
 			}
 			continue
 		}
+		// First what the line asks, then that it was read: a daemon killed in between reads it again, and a
+		// question known already is not asked twice.
+		sv.Ingest(e, t.Source)
 		if err := sv.commit(e, t.Source, cur); err != nil {
 			return err
 		}
-		sv.Ingest(e, t.Source)
 	}
 }
 
@@ -228,16 +231,14 @@ func (sv *Server) Ingest(e events.Event, source string) {
 	switch e.Kind {
 	case "secret_ask":
 		if source == ProxySource {
-			if err := sv.Ask(events.DecisionID(e, ""), "Allow "+line1(e.Detail, 300)+"?", []string{"approve", "deny"}); err != nil {
-				_ = events.AppendProxy(events.Event{Kind: "secret_denied", ID: e.ID, Detail: "daemon could not record the ask: " + text.Clean(err.Error())})
-			}
+			sv.askSecret(e)
 		}
 	case "secret_approved", "secret_denied":
 		if source != ProxySource {
 			return
 		}
 		ans := map[string]string{"secret_approved": "approve", "secret_denied": "deny"}[e.Kind]
-		sv.closeAnswered(events.DecisionID(e, ""), ans, "proxy")
+		sv.closeAnswered(events.DecisionID(e, ""), ans, cmp.Or(line1(e.Source, 80), "proxy"))
 	case "stage":
 		card := readCard(e.Batch, e.Item)
 		switch e.Detail {
@@ -246,10 +247,10 @@ func (sv *Server) Ingest(e events.Event, source string) {
 			if pr == "" {
 				pr = str(card, "pr")
 			}
-			if pr == "" {
+			if e.PR = pr; pr == "" {
 				return
 			}
-			_ = sv.Ask(events.DecisionID(e, ""), fmt.Sprintf("Merge %s (%s/%s)?", line1(pr, 200), line1(e.Batch, 80), line1(e.Item, 80)), []string{"merge", "hold"})
+			_ = sv.Ask(events.DecisionID(e, ""), fmt.Sprintf("Merge %s?\n%s/%s", line1(pr, 200), line1(e.Batch, 80), line1(e.Item, 80)), []string{"merge", "hold"})
 		case "needs_decision":
 			id := events.DecisionID(e, str(card, "decision_key"))
 			if id == "" || str(card, "question") == "" {
@@ -296,31 +297,36 @@ func (sv *Server) closeAnswered(id, answer, by string) {
 	}
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
-	if d := sv.decisions[id]; d == nil || d.Outcome != nil {
+	d := sv.decisions[id]
+	if d == nil || d.Outcome != nil {
 		return
 	}
-	if o, err := sv.answerLocked(id, answer, by); err == nil && o.Won {
+	if _, err := sv.recordLocked(d, answer, by); err == nil {
 		sv.markRoutedLocked(id)
 	}
 }
 
 func routable(id string) bool {
-	return strings.HasPrefix(id, "secret:") || strings.HasPrefix(id, "merge:") || strings.HasPrefix(id, "decide:") || strings.HasPrefix(id, "intake:")
+	return strings.HasPrefix(id, "secret:") || strings.HasPrefix(id, "merge:") || strings.HasPrefix(id, "decide:") || strings.HasPrefix(id, "model:") || strings.HasPrefix(id, "pr:")
 }
 
-// RouteBack hands an answer to its asker: the proxy's approve/deny event for a secret (the path
-// smithy proxy approve|deny takes, same id), the item's card (answer, answer_id, answered_by) for
+// RouteBack hands an answer to its asker: the proxy's approve/deny event for a secret (one an older
+// daemon recorded but never handed over; answerSecret writes it first), the item's card (answer, answer_id, answered_by) for
 // warden items.
 func RouteBack(d Decision, o Outcome) error {
 	kind, rest, _ := strings.Cut(d.ID, ":")
 	by := text.Clean(o.By)
 	switch kind {
+	case "mode":
+		return answerMode(d, o)
 	case "secret":
-		k := map[string]string{"approve": "secret_approved", "deny": "secret_denied"}[o.Answer]
-		if k == "" {
+		if o.Answer != "approve" && o.Answer != "deny" {
 			return fmt.Errorf("secret answer must be approve or deny, got %q", o.Answer)
 		}
-		return events.AppendProxy(events.Event{Kind: k, ID: rest, Detail: "answered by " + by})
+		if _, _, err := events.AnswerSecret(rest, o.Answer == "approve", by); !errors.Is(err, events.ErrNoAsk) {
+			return err
+		}
+		return nil
 	case "merge", "decide":
 		parts := strings.Split(rest, "/")
 		if len(parts) < 2 {

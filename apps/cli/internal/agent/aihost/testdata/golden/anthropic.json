@@ -1,0 +1,4756 @@
+{
+ "error: HTTP 400": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: POST \"http://SERVER/v1/messages\": 400 Bad Request {\"error\":{\"code\":400,\"message\":\"why 400\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 401": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 401,
+   "message": "HTTP 401: POST \"http://SERVER/v1/messages\": 401 Unauthorized {\"error\":{\"code\":401,\"message\":\"why 401\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 403": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 403,
+   "message": "HTTP 403: POST \"http://SERVER/v1/messages\": 403 Forbidden {\"error\":{\"code\":403,\"message\":\"why 403\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 404": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 404,
+   "message": "HTTP 404: POST \"http://SERVER/v1/messages\": 404 Not Found {\"error\":{\"code\":404,\"message\":\"why 404\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 408": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 408,
+   "message": "HTTP 408: POST \"http://SERVER/v1/messages\": 408 Request Timeout {\"error\":{\"code\":408,\"message\":\"why 408\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 409": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 409,
+   "message": "HTTP 409: POST \"http://SERVER/v1/messages\": 409 Conflict {\"error\":{\"code\":409,\"message\":\"why 409\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 413": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 413,
+   "message": "HTTP 413: POST \"http://SERVER/v1/messages\": 413 Request Entity Too Large {\"error\":{\"code\":413,\"message\":\"why 413\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 422": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 422,
+   "message": "HTTP 422: POST \"http://SERVER/v1/messages\": 422 Unprocessable Entity {\"error\":{\"code\":422,\"message\":\"why 422\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}"
+  }
+ },
+ "error: HTTP 429": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"code\":429,\"message\":\"why 429\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 500": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: POST \"http://SERVER/v1/messages\": 500 Internal Server Error {\"error\":{\"code\":500,\"message\":\"why 500\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 502": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 502,
+   "message": "HTTP 502: POST \"http://SERVER/v1/messages\": 502 Bad Gateway {\"error\":{\"code\":502,\"message\":\"why 502\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 503": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: POST \"http://SERVER/v1/messages\": 503 Service Unavailable {\"error\":{\"code\":503,\"message\":\"why 503\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 504": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 504,
+   "message": "HTTP 504: POST \"http://SERVER/v1/messages\": 504 Gateway Timeout {\"error\":{\"code\":504,\"message\":\"why 504\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 529": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 529,
+   "message": "HTTP 529: POST \"http://SERVER/v1/messages\": 529  {\"error\":{\"code\":529,\"message\":\"why 529\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: HTTP 599": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 599,
+   "message": "HTTP 599: POST \"http://SERVER/v1/messages\": 599  {\"error\":{\"code\":599,\"message\":\"why 599\",\"status\":\"SOME_STATUS\",\"type\":\"t\",\"param\":null}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After  7 ": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "retry_after_ms": 7000,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After -3": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 0": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 1.5": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After 7": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "retry_after_ms": 7000,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After Wed, 21 Oct 2099 07:28:00 GMT": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: Retry-After soon": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: array body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: POST \"http://SERVER/v1/messages\": 400 Bad Request [{\"error\":{\"code\":400,\"message\":\"in a list\",\"status\":\"INVALID_ARGUMENT\"}}]"
+  }
+ },
+ "error: code differs from the status": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: POST \"http://SERVER/v1/messages\": 500 Internal Server Error {\"error\":{\"code\":400,\"message\":\"m\"}}",
+   "retryable": true
+  }
+ },
+ "error: context length": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: POST \"http://SERVER/v1/messages\": 400 Bad Request {\"error\":{\"message\":\"This model's maximum context length is 128000 tokens.\",\"type\":\"invalid_request_error\",\"param\":\"messages\",\"code\":\"context_length_exceeded\"}}"
+  }
+ },
+ "error: cut body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "message": "error reading response body: unexpected EOF"
+  }
+ },
+ "error: details": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"code\":429,\"message\":\"quota\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\":\"30s\"}]}}",
+   "retryable": true
+  }
+ },
+ "error: empty body": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: POST \"http://SERVER/v1/messages\": 500 Internal Server Error",
+   "retryable": true
+  }
+ },
+ "error: html": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: POST \"http://SERVER/v1/messages\": 503 Service Unavailable <html>busy</html>",
+   "retryable": true
+  }
+ },
+ "error: no code": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 503,
+   "message": "HTTP 503: POST \"http://SERVER/v1/messages\": 503 Service Unavailable {\"error\":{\"message\":\"busy\",\"status\":\"UNAVAILABLE\"}}",
+   "retryable": true
+  }
+ },
+ "error: no error field": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 500,
+   "message": "HTTP 500: POST \"http://SERVER/v1/messages\": 500 Internal Server Error {\"detail\":\"x\"}",
+   "retryable": true
+  }
+ },
+ "error: null error": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: POST \"http://SERVER/v1/messages\": 400 Bad Request {\"error\":null}"
+  }
+ },
+ "error: plain text": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 502,
+   "message": "HTTP 502: POST \"http://SERVER/v1/messages\": 502 Bad Gateway bad gateway\n",
+   "retryable": true
+  }
+ },
+ "error: retry-after-ms": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 429,
+   "message": "HTTP 429: POST \"http://SERVER/v1/messages\": 429 Too Many Requests {\"error\":{\"message\":\"m\",\"type\":\"t\",\"code\":\"c\"}}",
+   "retryable": true
+  }
+ },
+ "error: string error": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 400,
+   "message": "HTTP 400: POST \"http://SERVER/v1/messages\": 400 Bad Request {\"error\":\"model \\\"m-1\\\" not found\"}"
+  }
+ },
+ "request: conversation": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: empty parts": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "x",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "text": "other role",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "tail",
+         "type": "text"
+        }
+       ],
+       "role": "assistant"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: huge max tokens": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 1099511627776,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: minimal": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: model with a query": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m?x=1\u0026y",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: model with dots": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "../../m",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: model with odd characters": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "a b%20#é+",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: model with prefix": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "models/m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: model with slash": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "vendor/model-1:free",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: negative max tokens": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: no messages": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: no model": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: odd characters": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "a\u003cb\u003e\u0026c \u2028 � bad utf-8 \u0000 nul",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "i\u003cd",
+         "input": {
+          "k\u003c": "\u003c\u0026\u003e\u2028é"
+         },
+         "name": "n\u0026m",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "�\u003c\u0026\u003e\n",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "i\u003cd",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "\u003cb\u003e\u0026\u2028\u2029é 🙂 \"q\" \\ \t\u0001",
+       "type": "text"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: odd schemas": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "tools": [
+      {
+       "description": "",
+       "name": "none"
+      },
+      {
+       "description": "d",
+       "input_schema": {
+        "properties": {
+         "a": {
+          "description": "\u003cx\u003e \u0026 y",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "name": "no type"
+      },
+      {
+       "description": "d",
+       "name": "bad"
+      },
+      {
+       "description": "d",
+       "name": "array"
+      },
+      {
+       "description": "d",
+       "name": "null"
+      },
+      {
+       "description": "d",
+       "name": "null type"
+      },
+      {
+       "description": "d",
+       "input_schema": {
+        "properties": {
+         "n": {
+          "enum": [
+           1,
+           100
+          ],
+          "maximum": 9007199254740992,
+          "minimum": -1e+21,
+          "multipleOf": 0.1,
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       },
+       "name": "numbers"
+      },
+      {
+       "description": "d",
+       "input_schema": {
+        "properties": {
+         "o": {
+          "additionalProperties": false,
+          "default": null,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         }
+        },
+        "required": [
+         "o"
+        ],
+        "type": "object"
+       },
+       "name": "deep"
+      },
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "no name",
+       "name": ""
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: odd tool args": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "1",
+         "input": [
+          1,
+          2
+         ],
+         "name": "t",
+         "type": "tool_use"
+        },
+        {
+         "id": "2",
+         "name": "t",
+         "type": "tool_use"
+        },
+        {
+         "id": "3",
+         "input": {},
+         "name": "t",
+         "type": "tool_use"
+        },
+        {
+         "id": "4",
+         "input": "s",
+         "name": "t",
+         "type": "tool_use"
+        },
+        {
+         "id": "5",
+         "input": {
+          "a": {
+           "b": []
+          },
+          "n": null
+         },
+         "name": "t",
+         "type": "tool_use"
+        },
+        {
+         "id": "",
+         "input": {
+          "a": 1
+         },
+         "name": "",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "content": [
+          {
+           "text": "r",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "1",
+         "type": "tool_result"
+        },
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "r",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: parallel tools": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "one",
+         "type": "text"
+        },
+        {
+         "text": "two",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "text": "let me ",
+         "type": "text"
+        },
+        {
+         "text": "look",
+         "type": "text"
+        },
+        {
+         "id": "a",
+         "input": {
+          "f": 1.5,
+          "n": 9007199254740992,
+          "p": "x"
+         },
+         "name": "read",
+         "type": "tool_use"
+        },
+        {
+         "id": "b",
+         "input": {},
+         "name": "list",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "content": [
+          {
+           "text": "ok",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "a",
+         "type": "tool_result"
+        },
+        {
+         "content": [
+          {
+           "text": "no such file",
+           "type": "text"
+          }
+         ],
+         "is_error": true,
+         "tool_use_id": "b",
+         "type": "tool_result"
+        },
+        {
+         "text": "and then?",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c",
+         "input": {},
+         "name": "read",
+         "type": "tool_use"
+        },
+        {
+         "text": "after",
+         "type": "text"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "content": [
+          {
+           "text": "",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "text": "done",
+         "type": "text"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "text": "thanks",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "request: system only": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 16384,
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "parts": [
+   {
+    "text": "hello"
+   }
+  ],
+  "stop": "end_turn",
+  "usage": {
+   "input_tokens": 6,
+   "output_tokens": 5,
+   "cache_read_tokens": 4,
+   "cache_write_tokens": 0,
+   "cache_read_known": true
+  },
+  "expires": "5m0s"
+ },
+ "stream: ends early": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "text": [
+   "hello"
+  ],
+  "error": {
+   "message": "the stream ended before the reply was complete"
+  }
+ },
+ "stream: error event": {
+  "requests": [
+   {
+    "method": "POST",
+    "uri": "/v1/messages",
+    "headers": {
+     "Accept": "application/json",
+     "Anthropic-Version": "2023-06-01",
+     "Content-Type": "application/json",
+     "X-Api-Key": "test-placeholder"
+    },
+    "body": {
+     "max_tokens": 100,
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "hi",
+         "type": "text"
+        }
+       ],
+       "role": "user"
+      },
+      {
+       "content": [
+        {
+         "id": "c0",
+         "input": {
+          "s": 0
+         },
+         "name": "echo",
+         "type": "tool_use"
+        }
+       ],
+       "role": "assistant"
+      },
+      {
+       "content": [
+        {
+         "cache_control": {
+          "type": "ephemeral"
+         },
+         "content": [
+          {
+           "text": "0",
+           "type": "text"
+          }
+         ],
+         "is_error": false,
+         "tool_use_id": "c0",
+         "type": "tool_result"
+        }
+       ],
+       "role": "user"
+      }
+     ],
+     "model": "m-1",
+     "stream": true,
+     "system": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "text": "be brief",
+       "type": "text"
+      }
+     ],
+     "tools": [
+      {
+       "cache_control": {
+        "type": "ephemeral"
+       },
+       "description": "echo s",
+       "input_schema": {
+        "properties": {
+         "s": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "s"
+        ],
+        "type": "object"
+       },
+       "name": "echo"
+      }
+     ]
+    }
+   }
+  ],
+  "error": {
+   "code": 200,
+   "message": "HTTP 200: POST \"http://SERVER/v1/messages\": 200 OK {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n"
+  }
+ }
+}

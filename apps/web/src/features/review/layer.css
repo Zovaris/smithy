@@ -1,0 +1,217 @@
+.ly {
+  position: fixed;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+  outline: none;
+}
+.ly:not([open]) {
+  display: none;
+}
+.ly::backdrop {
+  background: color-mix(in srgb, var(--t-bg) 70%, transparent);
+}
+.ly-t {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.ly-t b {
+  font-weight: 600;
+}
+.ly-t .t3 {
+  font-size: 13px;
+}
+.ly-keys {
+  display: flex;
+  gap: 16px;
+  padding: 10px 4px 0;
+  font-size: 12px;
+  color: var(--t-text-3);
+}
+.ly-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-in {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 14px;
+}
+.ly-nav {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ly-unseen {
+  margin: 4px 10px 8px;
+  font-size: 12px;
+}
+.ly-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: start;
+  color: var(--t-text-2);
+}
+@media (hover: hover) {
+  .ly-row:hover {
+    background: var(--hover);
+  }
+}
+.ly-row.on {
+  background: var(--sel);
+  color: var(--t-text);
+}
+.ly-row > svg {
+  flex: none;
+}
+.ly-row .cut {
+  flex: 1;
+  min-width: 0;
+}
+.ly-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+  border-radius: 14px;
+  background: var(--t-bg);
+  overflow: hidden;
+}
+.ly > .ly-pane {
+  flex: 1;
+}
+.ly-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  scrollbar-width: thin;
+}
+.ly-code {
+  font:
+    13px/20px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+.ly-pad {
+  padding: 12px;
+  color: var(--t-text-3);
+}
+.ly-line {
+  white-space: pre;
+  padding: 0 12px;
+  line-height: 20px;
+}
+.ly-line.add {
+  background: var(--t-add);
+}
+.ly-line.del {
+  background: var(--t-del);
+}
+.ly-line.hunk,
+.ly-line.meta {
+  color: var(--t-text-3);
+}
+.ly-mk {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font:
+    600 12px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--t-text-3);
+}
+.ly-mk.m-M,
+.ly-mk.m-dot {
+  color: var(--t-wait-text);
+}
+.ly-mk.m-A,
+.ly-mk.m-U,
+.ly-ok {
+  color: var(--t-ok-text);
+}
+.ly-mk.m-D,
+.ly-no {
+  color: var(--t-fail-text);
+}
+.ly-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 0 2px 10px;
+  font-size: 13px;
+}
+.ly-find {
+  width: 200px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sel);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .ly {
+    padding: 10px;
+  }
+  .ly .ph {
+    position: relative;
+    gap: 8px;
+  }
+  .ly-t {
+    order: 1;
+    width: 100%;
+  }
+  .ly .ph > .sp {
+    display: none;
+  }
+  .ly .ph > :not(:first-child, .ly-t) {
+    order: 2;
+  }
+  .ly .ph > .ly-x {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .ly-bar > .sp,
+  .ly-keys {
+    display: none;
+  }
+  .ly-in {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ly-nav {
+    max-height: 30vh;
+  }
+  .ly-row {
+    height: 44px;
+  }
+  .ly-find {
+    flex: 1 1 180px;
+    height: 44px;
+    font-size: 16px;
+  }
+}

@@ -48,6 +48,8 @@ type Metrics struct {
 func (sv *Server) counted(mux *http.ServeMux, w http.ResponseWriter, r *http.Request) {
 	_, pattern := mux.Handler(r)
 	sv.routes.add(pattern)
+	w, done := packing(w, r)
+	defer done()
 	mux.ServeHTTP(w, r)
 }
 

@@ -11,6 +11,17 @@ import (
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 )
 
+// timeIn is now in the reader's time zone (?tz=America/Bogota), whose days the counts follow; the
+// daemon's own when it names none this machine knows.
+func timeIn(r *http.Request) time.Time {
+	if tz := r.URL.Query().Get("tz"); tz != "" {
+		if l, err := time.LoadLocation(tz); err == nil {
+			return time.Now().In(l)
+		}
+	}
+	return time.Now()
+}
+
 // tokenUsage is GET /v1/usage?session=<id>: the token use smithy stats reads from the events
 // log, for the session, today, the last 7 days and all time, per agent and model.
 func (sv *Server) tokenUsage(w http.ResponseWriter, r *http.Request) {
@@ -26,13 +37,13 @@ func (sv *Server) tokenUsage(w http.ResponseWriter, r *http.Request) {
 	if sc != nil {
 		es = sc.events(es)
 	}
-	writeJSON(w, 200, events.Tally(es, time.Now(), r.URL.Query().Get("session")))
+	writeJSON(w, 200, events.Tally(es, timeIn(r), r.URL.Query().Get("session")))
 }
 
 // lifeUsage is GET /v1/usage/life: lifetime totals, streaks, the last 53 weeks per local day and
 // the last 7 days, from the events log.
-func (sv *Server) lifeUsage(w http.ResponseWriter, _ *http.Request) {
-	r, err := sv.life.Report(time.Now(), estimate)
+func (sv *Server) lifeUsage(w http.ResponseWriter, req *http.Request) {
+	r, err := sv.life.Report(timeIn(req), estimate)
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return

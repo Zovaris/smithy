@@ -1,9 +1,11 @@
-// `smithy stats` for the web, drawn as dot charts and ledger rows.
-import "./charts.css";
-import { Dots, Meter } from "./ledger";
+// The charts of Stats: plain HTML in the kit's style, one axis, read by pointing, tapping or with
+// the arrow keys.
 import { useEffect, useState } from "preact/hooks";
 import { loadSettings } from "../lib/actions";
-import { capOf, count, type Stats, usd } from "../lib/stats";
+import { ceilTo } from "../lib/chart";
+import { capOf, usd } from "../lib/stats";
+import { Read } from "./read";
+import "./charts.css";
 
 // useCap is auto.max_cost_per_day, the daily spend cap `smithy auto serve` keeps; null when unset.
 export function useCap(): number | null {
@@ -21,88 +23,114 @@ export function useCap(): number | null {
 
 export const capText = (cap: number | null) => (cap == null ? "" : " · auto cap " + usd(cap) + "/day");
 
-// Share is a top-N list as ledger rows: the label, a dot meter against the largest, the value.
-function Share({
-  title,
-  items,
-  fmt,
-  empty,
+export type Series = { name: string; cls: string; values: number[] };
+
+/** Columns draws one column per label, its series stacked from the bottom. */
+export function Columns({
+  label,
+  labels,
+  ticks,
+  series,
+  fmt = String,
 }: {
-  title: string;
-  items: { id: string; label: string; value: number }[];
-  fmt: (n: number) => string;
-  empty: string;
+  label: string;
+  labels: string[];
+  // ticks is the words under the chart, one per column; "" leaves it bare.
+  ticks: string[];
+  series: Series[];
+  fmt?: (n: number) => string;
 }) {
-  const max = Math.max(0, ...items.map((i) => i.value));
+  const [at, setAt] = useState(-1);
+  const sum = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
+  const top = ceilTo(Math.max(0, ...sum), sum.every(Number.isInteger));
+  const say = (i: number) =>
+    i < 0
+      ? ""
+      : `${labels[i]}: ${series.length > 1 ? series.map((s) => `${fmt(s.values[i] ?? 0)} ${s.name}`).join(", ") : fmt(sum[i])}`;
   return (
-    <section class="lg-sec" aria-label={title}>
-      <h3 class="lg-h">{title}</h3>
-      {items.length ? (
-        items.map((i) => (
-          <div class="lg-kv" key={i.id}>
-            <span class="gc-l">{i.label}</span>
+    <>
+      {series.length > 1 && (
+        <p class="legend charts-legend">
+          {series.map((s) => (
             <span>
-              <Meter v={max ? i.value / max : 0} n={24} />
-              <span class="lg-mono">{fmt(i.value)}</span>
+              <i class={s.cls} />
+              {s.name}
             </span>
-          </div>
-        ))
-      ) : (
-        <p class="gc-empty">{empty}</p>
+          ))}
+        </p>
       )}
-    </section>
+      <Read n={labels.length} at={at} set={setAt} text={say(at)} label={label} cls="chart charts-cols">
+        <div class="y" aria-hidden="true">
+          {[top, (top / 3) * 2, top / 3, 0].map((v) => (
+            <span>{fmt(v)}</span>
+          ))}
+        </div>
+        <div class="plot" aria-hidden="true">
+          {labels.map((l, i) => (
+            <div
+              class={`cl ${at === i ? "on" : ""}`}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setAt(i)}
+              onClick={() => setAt(i)}
+            >
+              <div>
+                {[...series]
+                  .reverse()
+                  .map((s) =>
+                    s.values[i] > 0 ? <u class={s.cls} style={{ height: (s.values[i] / top) * 100 + "%" }} /> : null,
+                  )}
+              </div>
+              <small>{ticks[i]}</small>
+              {at === i && (
+                <div class={`tip ${i > labels.length / 2 ? "lft" : ""}`}>
+                  <b>
+                    {l}
+                    {series.length === 1 && ": " + fmt(sum[i])}
+                  </b>
+                  {series.length > 1 &&
+                    series.map((s) => (
+                      <span>
+                        <i class={s.cls} />
+                        {s.name}
+                        <em>{fmt(s.values[i] ?? 0)}</em>
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </Read>
+    </>
   );
 }
 
-// StatsCharts is runs per hour and tok/s by run as dot charts (failed runs in red), then cost and
-// tokens by session as ledger rows with dot meters.
-export function StatsCharts({ s }: { s: Stats }) {
-  const cap = useCap();
-  const runs = s.hourly.reduce((a, b) => a + b, 0);
+/** Shares is a short ranking: the name, its bar against the largest, its value. */
+export function Shares({
+  items,
+  fmt,
+  empty,
+  href,
+}: {
+  items: { id: string; label: string; value: number }[];
+  fmt: (n: number) => string;
+  empty: string;
+  href: (id: string) => string;
+}) {
+  const max = Math.max(0, ...items.map((i) => i.value));
+  if (!items.length) return <p class="charts-none">{empty}</p>;
   return (
-    <div class="lg-cols charts">
-      <section class="lg-sec" aria-label="Runs per hour">
-        <h3 class="lg-h">
-          Runs per hour
-          <span class="sp" />
-          <span class="n">
-            {runs} in 24 h{s.failed.some((f) => f > 0) ? ` · ${s.failed.reduce((a, b) => a + b, 0)} failed` : ""}
-          </span>
-        </h3>
-        {runs ? (
-          <div class="gc-dots">
-            <Dots values={s.hourly} bad={s.failed} rows={6} label={`Runs per hour: ${runs} in 24 hours`} />
-            <div class="lg-axis">
-              <span>24 h ago</span>
-              <span>12 h</span>
-              <span>now</span>
-            </div>
-          </div>
-        ) : (
-          <p class="gc-empty">No runs yet.</p>
-        )}
-      </section>
-      <section class="lg-sec" aria-label="tok/s by run">
-        <h3 class="lg-h">
-          tok/s by run
-          <span class="sp" />
-          <span class="n">{s.tps == null ? "" : s.tps.toFixed(0) + " avg"}</span>
-        </h3>
-        {s.tpsSeries.length ? (
-          <div class="gc-dots">
-            <Dots values={s.tpsSeries} rows={6} label={`tok/s of the last ${s.tpsSeries.length} runs`} />
-          </div>
-        ) : (
-          <p class="gc-empty">No finished runs yet.</p>
-        )}
-      </section>
-      <Share title={`Cost · ${usd(s.cost)}${capText(cap)}`} items={s.costBy} fmt={usd} empty="No cost reported yet." />
-      <Share
-        title={`Tokens · ${count(s.input)} in · ${count(s.output)} out`}
-        items={s.tokensBy}
-        fmt={count}
-        empty="No tokens yet."
-      />
-    </div>
+    <ul class="charts-shares">
+      {items.map((i) => (
+        <li key={i.id}>
+          <a href={href(i.id)} class="cut" title={i.label}>
+            {i.label}
+          </a>
+          <i aria-hidden="true">
+            <u style={{ width: (max ? (i.value / max) * 100 : 0) + "%" }} />
+          </i>
+          <b>{fmt(i.value)}</b>
+        </li>
+      ))}
+    </ul>
   );
 }

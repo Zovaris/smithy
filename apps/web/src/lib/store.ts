@@ -1,8 +1,8 @@
 // The daemon's session events (session_*, decision_*) folded into what the web shows: each
 // session with its status and usage, its conversation as turns, its latest diff, and every
 // decision with the session it belongs to.
+import type { Wake } from "./api.gen";
 import type { Question } from "./api.gen";
-import type { Ev } from "./model";
 import type { Links } from "./links";
 
 export type Status = "working" | "needs_you" | "done" | "failed" | "cancelled";
@@ -29,6 +29,12 @@ export type Sess = {
   fork_at?: number;
   cut_from?: string;
   cut_to?: string;
+  // A conversation with a bot: which one, the chat channel it is in ("web" for here) and the routine that started it.
+  bot?: string;
+  channel?: string;
+  routine?: string;
+  // When the bot comes back to it by itself.
+  wakes?: Wake[];
 };
 // Cache is a turn's token split (session_cache), for the cache hit rate.
 export type Cache = {
@@ -63,6 +69,8 @@ export type Tool = {
   is_error?: boolean;
   took?: string;
   at?: string;
+  // It began at `at` and has not said its end: it runs, or its turn was stopped.
+  running?: boolean;
 };
 export type Part = { kind: "text"; text: string } | { kind: "tools"; tools: Tool[] } | { kind: "decision"; id: string };
 // Shell is a `!cmd` run (session_shell): the first and last 250 lines, cut set when a "… N lines
@@ -78,9 +86,10 @@ export type Shell = {
   took_ms?: number;
   cut?: boolean;
 };
-// seq is the session_message event's: the message a fork starts from.
+// seq is the session_message event's: the message a fork starts from. wait is a message sent while a turn
+// ran: "next" until its own turn starts, "lost" when the session was stopped before that.
 export type Item =
-  | { kind: "you"; text: string; at: string; seq?: number }
+  | { kind: "you"; text: string; at: string; seq?: number; by?: string; wait?: "next" | "lost" }
   | {
       kind: "agent";
       parts: Part[];
@@ -95,7 +104,8 @@ export type Item =
   | { kind: "note"; text: string; at: string };
 
 export type Diff = { stat: string; patch: string; truncated: boolean; at: string };
-// multi: several options may be picked (the answer joins them with ", "); other: free text is taken.
+// multi: several options may be picked (the answer joins them with ", "); other: free text is taken;
+// free: it came without options, so yes and no are only a guess.
 export type Dec = {
   id: string;
   session: string;
@@ -104,6 +114,7 @@ export type Dec = {
   asked: string;
   multi?: boolean;
   other?: boolean;
+  free?: boolean;
   answer?: string;
   by?: string;
   previews?: string[];
@@ -125,8 +136,13 @@ export type Store = {
   ctx?: Record<string, { used: number; est?: boolean }>;
   cache?: Record<string, Cache>;
   limits?: Record<string, Limits>;
+  // compacting is the sessions whose start is being summed up now.
+  compacting?: Record<string, boolean>;
+  // busy is the sessions with a turn that has not ended: a message sent to one of them waits.
+  busy?: Record<string, boolean>;
 };
 
+export type Ev = { seq: number; time: string; kind: string; session?: string; data: unknown };
 export type Note = { at: string; workflow: string; title: string; text: string };
 
 export const blank = (): Store => ({
@@ -171,7 +187,16 @@ export function sessionOf(id: string, session = ""): string {
 }
 
 type Turn = Extract<Item, { kind: "agent" }>;
-type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits";
+type You = Extract<Item, { kind: "you" }>;
+type Keyed = "sessions" | "convo" | "diffs" | "changes" | "cache" | "ctx" | "links" | "limits" | "compacting" | "busy";
+
+// taken is how many of the items are the conversation so far: the messages that wait are after them.
+export function taken(l: Item[]): number {
+  let n = l.length;
+  for (let it = l[n - 1]; it?.kind === "you" && it.wait === "next"; it = l[n - 1]) n--;
+  return n;
+}
+const bare = (t: string) => t.replace(/\s+/g, "");
 
 // fold applies one event; a live event costs a copy of the maps it touches.
 export const fold = (s: Store, e: Ev): Store => foldAll(s, [e]);
@@ -212,21 +237,43 @@ export function foldAll(s: Store, evs: Ev[]): Store {
     }
     return l;
   };
+  // What happens now goes before the messages that wait for their turn.
+  const add = (id: string, it: Item) => {
+    const l = items(id);
+    l.splice(taken(l), 0, it);
+  };
   const agentTurn = (id: string): Turn => {
     const l = items(id);
-    let last = l[l.length - 1];
+    const k = taken(l) - 1;
+    let last = l[k];
     if (last?.kind === "agent") {
       if (!mine.has(last)) {
         copied.n += last.parts.length;
-        mine.add((last = l[l.length - 1] = { ...last, parts: [...last.parts] }));
+        mine.add((last = l[k] = { ...last, parts: [...last.parts] }));
       }
       last.end = at;
       return last;
     }
     const turn: Turn = { kind: "agent", parts: [], at, end: at };
     mine.add(turn);
-    l.push(turn);
+    add(id, turn);
     return turn;
+  };
+  // A session that ended has no next message: a stop drops those that waited, else they were answered.
+  const settle = (id: string, wait?: "lost") => {
+    const from = taken(n.convo[id] ?? []);
+    if (from >= (n.convo[id]?.length ?? 0)) return;
+    const l = items(id);
+    for (let i = from; i < l.length; i++) l[i] = { ...(l[i] as You), wait };
+  };
+  const toolsOf = (parts: Part[]): Tool[] => {
+    const p = parts[parts.length - 1];
+    if (p?.kind === "tools" && mine.has(p)) return p.tools;
+    const q = { kind: "tools" as const, tools: p?.kind === "tools" ? [...p.tools] : [] };
+    mine.add(q);
+    if (p?.kind === "tools") parts[parts.length - 1] = q;
+    else parts.push(q);
+    return q.tools;
   };
   const decs = () => {
     if (!idx) {
@@ -268,6 +315,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         own("sessions")[sid] = {
           ...(d as Sess),
           id: sid,
+          title: background({ id: sid }) && /\.md$/.test(str(d.title)) ? "Background run" : str(d.title),
           status: STATUSES.includes(d.status) ? d.status : "done",
           created: at,
           updated: at,
@@ -280,15 +328,17 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         if (!sess) return;
         const st: Status = STATUSES.includes(d.status) ? d.status : sess.status;
         own("sessions")[id] = { ...sess, status: st, detail: str(d.detail), updated: at };
-        const cv = n.convo[id];
+        const cv = n.convo[id] ?? [];
+        const end = cv[taken(cv) - 1];
         // A failed status ends the answer before it: that answer is an error, not a reply.
-        if (st === "failed" && cv?.[cv.length - 1]?.kind === "agent" && !(cv[cv.length - 1] as Turn).failed)
-          agentTurn(id).failed = true;
+        if (st === "failed" && end?.kind === "agent" && !end.failed) agentTurn(id).failed = true;
+        if (st === "done") settle(id, d.detail === "stopped" ? "lost" : undefined);
         touched.push(id);
         return;
       }
       case "session_archive":
-        if (sess) own("sessions")[id] = { ...sess, archived: d.archived === true };
+      case "session_wakes":
+        if (sess) own("sessions")[id] = { ...sess, ...d };
         return;
       case "session_cut":
         if (sess) own("sessions")[id] = { ...sess, cut_to: str(d.to) };
@@ -296,15 +346,35 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_changes":
         own("changes")[id] = d as Changes;
         return;
-      case "session_cache":
+      case "session_cache": {
         own("cache")[id] = d as Cache;
+        // It ends a turn: the message that waits longest is answered now.
+        const cv = n.convo[id] ?? [];
+        const next = taken(cv);
+        own("busy")[id] = next < cv.length;
+        if (next < cv.length) items(id)[next] = { ...(cv[next] as You), wait: undefined, at };
         return;
+      }
       case "session_limits":
         own("limits")[id] = d as Limits;
         return;
       case "session_context":
         if (d.used) own("ctx")[id] = d.estimated ? { used: d.used, est: true } : { used: d.used };
         return;
+      case "session_compaction": {
+        if (!sess) return;
+        const state = str(d.state);
+        own("compacting")[id] = state === "queued" || state === "running";
+        if (state === "done")
+          add(id, { kind: "note", text: "The start of this chat was summed up to free space.", at });
+        if (state === "failed")
+          add(id, {
+            kind: "note",
+            text: "The chat could not be summed up" + (d.detail ? ": " + str(d.detail) : "."),
+            at,
+          });
+        return;
+      }
       case "session_links":
         own("links")[id] = d as Links;
         return;
@@ -332,10 +402,10 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         const used =
           d.context_tokens || (d.input_tokens ?? 0) + (d.cache_read_tokens ?? 0) + (d.cache_write_tokens ?? 0);
         if (used) own("ctx")[id] = { used };
-        const cv = n.convo[id];
+        const cv = n.convo[id] ?? [];
         // A harness whose answer comes whole (codex) reports its usage before the answer: it opens
         // the turn the answer then lands in.
-        const lastKind = cv?.[cv.length - 1]?.kind;
+        const lastKind = cv[taken(cv) - 1]?.kind;
         if (d.output_tokens && (lastKind === "agent" || lastKind === "you")) {
           const t = agentTurn(id);
           t.out = (t.out ?? 0) + d.output_tokens;
@@ -354,14 +424,21 @@ export function foldAll(s: Store, evs: Ev[]): Store {
       case "session_message": {
         if (!sess) return;
         const text = str(d.text);
-        if (d.role === "user") items(id).push({ kind: "you", text, at, seq: e.seq });
-        else {
+        if (d.role === "user") {
+          const works = sess.status === "working" || sess.status === "needs_you";
+          const wait = works && !!n.busy?.[id];
+          const l = items(id);
+          if (!works) settle(id, "lost");
+          l.push({ kind: "you", text, at, seq: e.seq, by: d.by, ...(wait && { wait: "next" as const }) });
+          own("busy")[id] = true;
+        } else {
           const turn = agentTurn(id);
           turn.seq = e.seq;
-          // The reply streams as session_text first. When the final message says something else (a
-          // CLI's log can stream noise), it replaces the streamed text and keeps the tools.
+          // The reply streams as session_text first, with what it says between its steps; the final message
+          // may be only the end of that. When it says something else (a CLI's log can stream noise), it
+          // replaces the streamed text and keeps the tools.
           const streamed = turn.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("");
-          if (text.trim() && streamed.trim() !== text.trim()) {
+          if (text.trim() && !bare(streamed).endsWith(bare(text))) {
             turn.parts = turn.parts.filter((p) => p.kind !== "text");
             turn.parts.push({ kind: "text", text });
           }
@@ -379,22 +456,26 @@ export function foldAll(s: Store, evs: Ev[]): Store {
         else parts.push({ kind: "text", text: t });
         return;
       }
+      case "session_tool_start":
+        if (sess && str(d.name)) toolsOf(agentTurn(id).parts).push({ ...d, at, running: true } as Tool);
+        return;
       case "session_tool": {
         if (!sess || !str(d.name)) return;
         const parts = agentTurn(id).parts;
-        const p = parts[parts.length - 1];
         const t = { ...d, at } as Tool;
-        if (p?.kind === "tools" && mine.has(p)) p.tools.push(t);
-        else {
-          const q: Part = { kind: "tools", tools: p?.kind === "tools" ? [...p.tools, t] : [t] };
-          mine.add(q);
-          if (p?.kind === "tools") parts[parts.length - 1] = q;
-          else parts.push(q);
+        // Its end takes the place of its start, wherever the turn is by now.
+        for (let k = parts.length - 1; k >= 0; k--) {
+          const p = parts[k];
+          const i = p.kind === "tools" ? p.tools.findIndex((x) => x.running && x.id === t.id && x.name === t.name) : -1;
+          if (p.kind !== "tools" || i < 0) continue;
+          mine.add((parts[k] = { kind: "tools", tools: p.tools.map((x, j) => (j === i ? t : x)) }));
+          return;
         }
+        toolsOf(parts).push(t);
         return;
       }
       case "session_notice":
-        if (sess && str(d.text)) items(id).push({ kind: "note", text: str(d.text), at });
+        if (sess && str(d.text)) add(id, { kind: "note", text: str(d.text), at });
         return;
       case "session_shell": {
         if (!sess || !str(d.cmd) || (d.id && (n.convo[id] ?? []).some((i) => i.kind === "shell" && i.x.id === d.id)))
@@ -409,7 +490,7 @@ export function foldAll(s: Store, evs: Ev[]): Store {
           took_ms: Number(d.took_ms) || 0,
           cut: d.cut === true,
         };
-        items(id).push({ kind: "shell", x, at });
+        add(id, { kind: "shell", x, at });
         return;
       }
       case "session_diff":
@@ -430,7 +511,8 @@ export function foldAll(s: Store, evs: Ev[]): Store {
             id: did,
             session: sid,
             question: str(d.question),
-            options: Array.isArray(d.options) && d.options.length ? d.options : ["yes", "no"],
+            options: options(d.options),
+            free: !given(d.options),
             asked: str(d.asked) || at,
             multi: d.multi === true,
             other: d.other === true,
@@ -492,7 +574,8 @@ export function seed(
         id: p.id,
         session: sessionOf(p.id),
         question: p.question,
-        options: p.options?.length ? p.options : ["yes", "no"],
+        options: options(p.options),
+        free: !given(p.options),
         asked: p.asked ?? "",
         multi: p.multi === true,
         other: p.other === true,
@@ -501,6 +584,10 @@ export function seed(
     ],
   };
 }
+
+// options are a decision's choices, yes or no when it names none.
+const given = (o: unknown): o is string[] => Array.isArray(o) && o.length > 0;
+const options = (o: unknown): string[] => (given(o) ? o : ["yes", "no"]);
 
 export const open = (s: Store) => s.decisions.filter((d) => d.answer == null);
 export const tree = (l: Sess[], up?: string): Sess[] =>
@@ -544,10 +631,11 @@ export function setNames(agents: { name: string; display?: string }[]): void {
   names = Object.fromEntries(agents.filter((a) => a.display).map((a) => [a.name, a.display!]));
 }
 
-// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw name.
+// agentName is how a session's agent reads in the UI: the daemon's display name, else the raw
+// name; one that names no agent runs whichever smithy picks.
 export function agentName(agent: string): string {
   const a = agent.replace(/^acp:/, "");
-  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "agent");
+  return names[a] ?? (a.startsWith("api:") ? names[a.split("/")[0]] : undefined) ?? (a || "smithy");
 }
 
 // sessionModel is the model a session runs: its own, else the one in an api:<provider>/<model>
@@ -613,6 +701,15 @@ export function projectGroups(ss: Sess[]): { name: string; items: Sess[]; live: 
 
 // place is the session's project: its folder's last name.
 export const place = (s: Sess) => s.dir.replace(/\/+$/, "").split("/").pop() ?? "";
+
+/** alone says the folder is this session's only, so its uncommitted lines are too. The sessions it called and the one it continues count as itself. */
+export const alone = (st: Store, s: Sess): boolean =>
+  !Object.values(st.sessions).some(
+    (x) => x.id !== s.id && x.dir === s.dir && x.parent !== s.id && x.id !== s.cut_from && x.cut_to !== s.id,
+  );
+
+/** background is a run made outside a chat: it has a state, and no conversation. */
+export const background = (s: { id: string }) => s.id.startsWith("h-");
 
 // filterSessions keeps the sessions whose title, project or agent holds q.
 export function filterSessions(list: Sess[], q: string): Sess[] {

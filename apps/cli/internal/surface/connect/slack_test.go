@@ -43,6 +43,12 @@ func (a *slackAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ts = "100.2"
 		}
 		w.Write([]byte(`{"ok":true,"ts":"` + ts + `"}`))
+	case "chat.getPermalink":
+		if r.Method != "GET" || r.URL.Query().Get("channel") == "" {
+			w.Write([]byte(`{"ok":false,"error":"missing_argument"}`))
+			return
+		}
+		w.Write([]byte(`{"ok":true,"permalink":"https://acme.slack.com/archives/` + r.URL.Query().Get("channel") + `/p` + strings.ReplaceAll(r.URL.Query().Get("message_ts"), ".", "") + `"}`))
 	case "apps.connections.open":
 		w.Write([]byte(`{"ok":true,"url":"` + a.wsURL + `"}`))
 	default:
@@ -109,18 +115,18 @@ func slackTest(t *testing.T) (*Slack, *slackAPI, *socket) {
 	old := slackWSOK
 	slackWSOK = func(u *url.URL) bool { return u.Scheme == "ws" }
 	t.Cleanup(func() { slackWSOK = old })
-	return &Slack{Base: srv.URL, Token: "xoxb-1-SECRET", AppToken: "xapp-1-APPSECRET", Channel: "C123456",
-		Users: map[string]bool{"U1": true}, Poll: 2 * time.Second}, api, sock
+	return &Slack{Base: srv.URL, Token: "xoxb-1-SECRET", AppToken: "xapp-1-APPSECRET", Channels: []Channel{{Name: "alerts", App: "slack", ID: "C123456", Mode: ModeNotify, Users: []string{"U1"}, alerts: true}},
+		Poll: 2 * time.Second}, api, sock
 }
 
 func TestSlackThreadSendUpdate(t *testing.T) {
 	s, api, _ := slackTest(t)
 	ctx := context.Background()
-	th, err := s.Thread(ctx, "batch/v1", "batch/v1")
+	th, err := s.Thread(ctx, "C123456", "batch/v1")
 	if err != nil || th != "100.1" {
 		t.Fatalf("%q %v", th, err)
 	}
-	ref, err := s.Send(ctx, th, Note{Kind: "decision", Title: "Pick <one>", Text: "a & b", URL: "https://x.test/p"},
+	ref, err := s.Send(ctx, "C123456", th, Note{Kind: "decision", Title: "Pick <one>", Text: "a & b", URL: "https://x.test/p"},
 		[]Button{{Label: "yes", Data: "ab:0"}, {Label: "no", Data: "ab:1"}})
 	if err != nil || ref != "100.2" {
 		t.Fatalf("%q %v", ref, err)
@@ -134,7 +140,7 @@ func TestSlackThreadSendUpdate(t *testing.T) {
 	if api.auths[1] != "Bearer xoxb-1-SECRET" {
 		t.Fatalf("bot token not used: %q", api.auths[1])
 	}
-	if err := s.Update(ctx, ref, Note{Title: "Pick", Text: "Answered: yes"}); err != nil {
+	if err := s.Update(ctx, "C123456", ref, Note{Title: "Pick", Text: "Answered: yes"}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = json.Marshal(api.bodies[2])
@@ -142,7 +148,7 @@ func TestSlackThreadSendUpdate(t *testing.T) {
 		t.Fatalf("update: %s %s", api.calls[2], b)
 	}
 	api.fail = "chat.postMessage"
-	if _, err := s.Send(ctx, "", Note{Title: "x"}, nil); err == nil || strings.Contains(err.Error(), "SECRET") {
+	if _, err := s.Send(ctx, "C123456", "", Note{Title: "x"}, nil); err == nil || strings.Contains(err.Error(), "SECRET") {
 		t.Fatalf("error must not leak the token: %v", err)
 	}
 }
@@ -157,23 +163,22 @@ func TestSlackReceive(t *testing.T) {
 	sock.send <- `{"type":"hello"}`
 	sock.send <- reply("e1", "U2", "C123456", "100.1", "100.5")
 	sock.send <- reply("e2", "U1", "C999999", "100.1", "100.5")
-	sock.send <- reply("e3", "U1", "C123456", "100.1", "100.1")
 	sock.send <- reply("e4", "U1", "C123456", "100.1", "100.6")
 	ins, err := s.Receive(ctx)
-	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Thread: "100.1", Text: "go on", By: "U1"}) {
+	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Channel: "C123456", Thread: "100.1", Ref: "100.6", Text: "go on", By: "U1", At: "100.6"}) {
 		t.Fatalf("%+v %v", ins, err)
 	}
 	if api.auths[0] != "Bearer xapp-1-APPSECRET" {
 		t.Fatalf("socket must open with the app token: %q", api.auths[0])
 	}
-	for _, e := range []string{"e1", "e2", "e3", "e4"} {
+	for _, e := range []string{"e1", "e2", "e4"} {
 		if a := <-sock.acks; a != `{"envelope_id":"`+e+`"}` {
 			t.Fatalf("ack %s: %s", e, a)
 		}
 	}
 	sock.send <- `{"envelope_id":"i1","type":"interactive","payload":{"type":"block_actions","user":{"id":"U1"},"channel":{"id":"C123456"},"message":{"ts":"100.2"},"actions":[{"value":"ab:0"}]}}`
 	ins, err = s.Receive(ctx)
-	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Button: "ab:0", Ref: "100.2", By: "U1"}) {
+	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Channel: "C123456", Button: "ab:0", Ref: "100.2", By: "U1"}) {
 		t.Fatalf("%+v %v", ins, err)
 	}
 	sock.send <- `{"type":"disconnect"}`
@@ -185,7 +190,7 @@ func TestSlackReceive(t *testing.T) {
 func TestSlackMultiSelect(t *testing.T) {
 	s, api, sock := slackTest(t)
 	ctx := context.Background()
-	if _, err := s.Send(ctx, "", Note{Kind: "decision", Title: "Which?", Multi: true},
+	if _, err := s.Send(ctx, "C123456", "", Note{Kind: "decision", Title: "Which?", Multi: true},
 		[]Button{{Label: "a", Data: "ab:0"}, {Label: "b", Data: "ab:1"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +206,7 @@ func TestSlackMultiSelect(t *testing.T) {
 	sock.send <- `{"envelope_id":"i1","type":"interactive","payload":{"type":"block_actions","user":{"id":"U2"},"channel":{"id":"C123456"},"message":{"ts":"100.1"},"actions":[{"type":"multi_static_select","selected_options":[{"value":"ab:0"}]}]}}`
 	sock.send <- `{"envelope_id":"i2","type":"interactive","payload":{"type":"block_actions","user":{"id":"U1"},"channel":{"id":"C123456"},"message":{"ts":"100.1"},"actions":[{"type":"multi_static_select","selected_options":[{"value":"ab:0"},{"value":"ab:1"}]}]}}`
 	ins, err := s.Receive(ctx)
-	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Picks: "ab:0,ab:1", Ref: "100.1", By: "U1"}) {
+	if err != nil || len(ins) != 1 || ins[0] != (Inbound{Channel: "C123456", Picks: "ab:0,ab:1", Ref: "100.1", By: "U1"}) {
 		t.Fatalf("%+v %v", ins, err)
 	}
 }
@@ -210,7 +215,8 @@ func TestSlackReplyReachesSession(t *testing.T) {
 	s, _, sock := slackTest(t)
 	ctx := context.Background()
 	var got []string
-	h := &Hub{Conns: []Connector{s}, File: t.TempDir() + "/c.json",
+	room := &Room{Channel: s.Channels[0], Bot: s}
+	h := &Hub{Conns: []Connector{room}, File: t.TempDir() + "/c.json",
 		Input:  func(session, text, by string) error { got = append(got, session+"|"+text+"|"+by); return nil },
 		Answer: func(id, answer, by string) error { got = append(got, id+"="+answer+"|"+by); return nil }}
 	h.Notify(ctx, Note{Key: "k", Kind: "decision", Session: "batch/v1", Title: "Pick", Decision: "d1", Options: []string{"a", "b"}})
@@ -222,7 +228,7 @@ func TestSlackReplyReachesSession(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, in := range ins {
-			h.Handle(ctx, s, in)
+			h.Handle(ctx, room, in)
 		}
 	}
 	if got[0] != "batch/v1|a <b> &amp;|slack:U1" || got[1] != "d1=b|slack:U1" {

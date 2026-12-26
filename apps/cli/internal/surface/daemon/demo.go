@@ -76,14 +76,17 @@ func (r demoRunner) Turn(ctx context.Context, msg string, _ []Exchange, e Emit) 
 	}
 	args := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	e.Text("Looking at the server first.")
+	read := ToolEvent{ID: "t1", Name: "Read", Args: args(map[string]string{"path": "main.go"}), Output: "1 line", Took: "0.1s"}
+	toolStart(e, read)
 	if err := pause(); err != nil {
 		return "", err
 	}
-	e.Tool(ToolEvent{ID: "t1", Name: "Read", Args: args(map[string]string{"path": "main.go"}), Output: "1 line", Took: "0.1s"})
-	if err := pause(); err != nil {
-		return "", err
-	}
+	e.Tool(read)
 	edit := ToolEvent{ID: "t2", Name: "Write", Args: args(map[string]string{"path": demoFile}), Output: "+8", Took: "0.2s"}
+	toolStart(e, edit)
+	if err := pause(); err != nil {
+		return "", err
+	}
 	path := filepath.Join(r.dir, demoFile)
 	if b, err := os.ReadFile(path); err == nil && string(b) != demoStub {
 		edit.Output = demoFile + " exists, left as is"
@@ -91,10 +94,12 @@ func (r demoRunner) Turn(ctx context.Context, msg string, _ []Exchange, e Emit) 
 		edit.Output, edit.IsError = err.Error(), true
 	}
 	e.Tool(edit)
+	test := ToolEvent{ID: "t3", Name: "Bash", Args: args(map[string]string{"command": "go test ./..."}), Output: "ok  ./cmd/server  0.4s", Took: "1.2s"}
+	toolStart(e, test)
 	if err := pause(); err != nil {
 		return "", err
 	}
-	e.Tool(ToolEvent{ID: "t3", Name: "Bash", Args: args(map[string]string{"command": "go test ./..."}), Output: "ok  ./cmd/server  0.4s", Took: "1.2s"})
+	e.Tool(test)
 	e.Usage(usage.Usage{Input: 1800, Output: 240})
 	a, err := e.Ask(ctx, "Tests pass. Commit the change?", []string{"commit", "not yet"})
 	if err != nil {

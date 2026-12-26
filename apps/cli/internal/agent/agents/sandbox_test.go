@@ -111,8 +111,11 @@ func TestEnvOpenCodePermission(t *testing.T) {
 		t.Errorf("opencode auto run has no OPENCODE_PERMISSION: %v", env)
 	}
 	env = Env([]string{"OPENCODE_CONFIG_CONTENT={}", "OPENCODE_CONFIG=/x"}, Spec{Harness: "opencode"}, Options{ReadOnly: true})
-	if hasPrefix(env, "OPENCODE_CONFIG_CONTENT=") || hasPrefix(env, "OPENCODE_CONFIG=") {
+	if slices.Contains(env, "OPENCODE_CONFIG_CONTENT={}") || hasPrefix(env, "OPENCODE_CONFIG=") {
 		t.Errorf("parent opencode config env kept: %v", env)
+	}
+	if !hasPrefix(env, `OPENCODE_CONFIG_CONTENT={"permission":{"edit":"deny"`) {
+		t.Errorf("OpenCode 2 gets no rules: %v", env)
 	}
 	if hasPrefix(Env(nil, Spec{Harness: "codex"}, Options{Profile: "auto"}), "OPENCODE_PERMISSION=") {
 		t.Error("codex run got OPENCODE_PERMISSION")

@@ -1,6 +1,6 @@
 # Autonomous mode
 
-tend `auto` watches labeled GitHub and Linear issues and builds each one unattended through
+tend `auto` watches GitHub and Linear issues you opt in, by label or status, and builds each one unattended through
 warden, reporting progress back on the issue.
 
 ![How autonomous mode works](auto.svg)
@@ -25,6 +25,85 @@ either cap records a `cap_reached` event (and notification) once that day. `smit
 agents and the cost of each issue, a History tab of past days' work with PR, cost and outcome, and
 edits settings in place. Every setting is listed in
 [settings.md](settings.md).
+
+## What qualifies
+
+An issue is queued when it passes the source's filters and **any** of these is true:
+
+- `auto.mode` is `all`;
+- it has the `auto.label` label (`auto`);
+- its status is one of `auto.statuses` (off by default).
+
+```
+smithy config set auto.statuses "Approved,Ready for Dev"
+```
+
+One exception: an issue [a bot made](#a-bot-in-a-chat) carries the `intake` label and waits for a
+person, even with `auto.mode all`. Moving it to one of `auto.statuses` or adding the `auto.label` label
+approves it, and the `intake` label can stay.
+
+While its pull request waits, a Linear issue sits in the team's started status with "review" in its name
+(In Review), or stays in progress when there is none. It is completed when the pull request is merged. One
+closed without merging leaves the issue where it is. On GitHub smithy comments that the pull request is
+ready, and the merge closes the issue when the pull request says so.
+
+Moving a Linear card to Approved then starts it on the next poll, label or not. The names count
+whatever their type, so a status Linear files under "started" works without touching
+`linear.states`. GitHub issues have no status and keep using the label. `smithy doctor` warns when a
+team has no status of that name. A card already sitting in the status when you set this is read the
+next time it changes (the very first poll reads the last 7 days).
+
+The label queues an issue once, ever. A status queues it again when you approve it again: it left
+the status after it was queued and someone moved it back. While smithy works the card sits in the
+started status it was moved to, so moving a done or blocked card back to Approved is enough.
+
+- An issue queued or running is never queued twice. Approved again while it waits in the queue, that
+  run serves it; approved again while it runs, it is queued when the run ends, unless the report
+  that ends it moves the card on (`ready` moves it to In Review).
+- A card that stays in Approved, because the run ended without moving it, is not a new approval.
+- smithy has to see the card outside the status, in a poll or through its own report. A card you move
+  out and back between two polls (`auto.every`, 60 s) looks unmoved: leave it out for one poll.
+
+## A spec first
+
+An extra for issues people write by hand, off by default: approving an issue builds it directly. With
+`auto.spec_statuses` set there are two decisions, "worth doing" and "this is how".
+
+```
+smithy config set auto.statuses Approved
+smithy config set auto.spec_statuses Accepted
+smithy config set auto.spec_review_status "Spec in review"    # optional
+```
+
+1. Move a card to **Accepted**. A read-only agent studies the repo and writes a spec in the issue, below
+   your text: problem, scope, out of scope, acceptance criteria and technical approach. Nothing is
+   committed. The card then moves to **Spec in review**, or stays where it is without that setting.
+2. Read it and edit it in the issue. To have it written again, move the card back to Accepted: only the
+   part from the line `Spec drafted by smithy` to `End of the spec drafted by smithy` is replaced, and
+   the agent sees your edits to it. Your own text is never changed. If one of those lines is gone or
+   copied, a rerun keeps everything it can't place and adds or replaces one whole spec.
+3. Move it to **Approved**. The build gets the issue as it stands when smithy reads it there, your edits
+   included.
+
+Until a person approves it, an issue in the spec step is never built, whatever `auto.mode` and its
+labels say; one waiting in the queue leaves it. smithy never moves an issue to one of `auto.statuses`,
+and refuses settings where one status has two of these jobs.
+
+- The serve loop writes specs, one at a time, also while an orchestrator builds other issues. They
+  respect `auto.paused`, `auto.hours` and both daily caps: each agent run counts as one issue.
+- A run that fails or prints no usable spec is tried once more, then given up (`spec_failed` in
+  `smithy stats`, Activity). Move the card out and back to ask again.
+- The agent runs like every unattended worker (`auto.agent`, `auto.sandbox`) but read-only. The issue is
+  untrusted text and what it writes is text in the issue; a spec that looks like it holds a secret is
+  dropped. Anyone who can read the issue reads what the spec says about your code. Cursor and FreeHand
+  have no read-only mode, so they write no specs.
+- Linear has no conditional update. smithy reads the issue again right before it writes and starts over
+  if it changed; an edit saved in that same instant can still be lost (Linear's issue history has it).
+- On the built-in board without Linear a task has its own status, used only with `auto.spec_statuses`
+  set: `smithy board set 12 --status Accepted`, then `--status Approved`. A finished task also needs
+  `--state todo` to be built again.
+- `smithy auto status` and `smithy stats` (Incoming) list specs apart from the build queue. A written or
+  failed spec is also a notification with the issue's link (kinds `spec_written` and `spec_failed`).
 
 ## Daemon
 
@@ -76,8 +155,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `session_diff`, `session_usage`, `session_status`, `session_model`) stream on the live `events` topic with the session id.
   An `api:` session runs smithy's loop inside the daemon: a tool call the auto rules refuse becomes
   the decision `perm:<id>/<n>` (allow/deny) and the session shows `needs_you` until someone
-  answers; the secret rules are never asked. Other agents run `smithy agent` once per turn with
-  the conversation so far in the prompt. A reply in a session's chat thread is its next message.
+  answers; the secret rules are never asked. Other agents run `smithy agent` once per turn,
+  in the same session of the harness as the turn before, so only the new message is sent
+  ([which harnesses can](harnesses.md#continued-sessions)); the rest get the conversation so far in the prompt. A reply in a session's chat thread is its next message.
 - Session bus: a CLI session's turns get `SMITHY_SESSION` and a secret `SMITHY_SESSION_KEY` (in
   daemon memory only; a restart gives new keys). With the key in `X-Smithy-Session-Key` (and the
   daemon token): `POST /v1/bus/start` (`{"agent","model","dir","message"}`: a child session in the
@@ -102,7 +182,10 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - Settings (daemon token only): `GET /v1/settings` (every setting, API keys masked, serve on/off),
   `PUT|DELETE /v1/settings/{key}` (user file; secret keys refused), `PUT|DELETE /v1/keys/{service}`,
   `POST /v1/providers/{name}/test` (a custom API provider's `/models`, no tokens spent),
-  `PUT /v1/serve` and `GET /v1/doctor`.
+  `PUT /v1/serve` and `GET /v1/doctor`. Chat channels: `GET /v1/connect/channels` (channels, bots
+  and `rev`), `POST|DELETE /v1/connect/channels` (`{"rev","at","key","channel"}`; 409 when the
+  settings changed since `rev`), `PUT|DELETE /v1/connect/bots/{app}/{bot}` (`{"token","socket"}`,
+  never returned) and `POST /v1/connect/test`. A refused change names its `field`.
 - Tend: `GET /v1/tend` lists the warden batch PRs the daemon tends (cards in `pr_open` or
   `ready`) and the PRs chat sessions opened (a `gh pr create` or `smithy pr create` the session
   ran printed the PR, and it belongs to the session folder's `origin`; `session` names it) with
@@ -123,9 +206,9 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
 - This machine's daemon token only: `POST /v1/pair/code` (a one-time pairing code, with `join` and `qr` when the daemon knows a route others reach it on), `GET|POST /v1/servers` (list with `default`; pair and save from `{join}` or `{name,url,code}`, 409 `needs_code`),
   `PATCH|DELETE /v1/servers/{name}` (`{"name","default"}` renames and sets the default), `GET /v1/peers` (Tailscale peers running smithy, not saved yet), `POST /v1/sessions/{id}/shell` (`{"cmd","background"}`, run in the
   session folder as a background task: 200 with the run, or 202 `{id, running}` once it passes
-  `shell.background_after` or with `background`), `POST /v1/jobs/{id}/stop` and `POST /v1/images` (`{"data"}`, up to 32 MiB, saved for the next
-  message). Any client, a paired device too: `POST /v1/sessions/{id}/images` (`{"data"}`, png, jpeg,
-  gif or webp up to 32 MiB, saved under the session's smithy folder) and `GET /v1/sessions/{id}/image?path=`
+  `shell.background_after` or with `background`) and `POST /v1/jobs/{id}/stop`. Any client, a paired device too: `POST /v1/sessions/{id}/images` (`{"data"}`, png, jpeg,
+  gif or webp up to 32 MiB, saved under the session's smithy folder), `POST /v1/images` (the same before there is a session:
+  the message that names it takes it into its session) and `GET /v1/sessions/{id}/image?path=`
   (an image under the session's folder, its smithy folder or the paste folder, links resolved; anything else is 404).
 - Projects: `GET|POST|DELETE /v1/projects` keep the daemon's projects and default in
   `~/.smithy/projects.json`; a session started with no `dir` uses the default. `GET /v1/fs?dir=`
@@ -134,7 +217,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `ask` tool calls it.
 - It tails `~/.smithy/events.jsonl` and the proxy's log into its store (once per line, across
   rotation and restarts) and turns them into decisions: a proxy `secret_ask` is `secret:<id>`
-  (approve/deny, handed back as `smithy proxy approve|deny` would), a ready item is
+  (approve/deny, see [Calls with a stored key](#calls-with-a-stored-key)), a ready item is
   `merge:<batch>/<item>` (merge/hold) and a `needs_decision` item `decide:<batch>/<item>/<key>`;
   warden answers land on the card as `answer`, `answer_id` and `answered_by`. Telegram alerts
   show the same id.
@@ -188,7 +271,7 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   `/v1/setup/kit`, `/v1/setup/skills/install`) and `/v1/servers` need the daemon token, so a device
   cannot change them. `smithy servers` lists saved daemons with their status,
   `smithy servers discover` finds Tailscale peers running smithy, and `/connect` in the chat or
-  the web sidebar switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
+  the web app's menu at the top left switches between them; `--server` / `SMITHY_SERVER` pick one for a run. A pick in
   `/connect` no longer changes the saved default (`smithy servers use` does); a peer or a typed url
   that needs pairing asks for the code there, and "Enter host" takes a join string. When the server
   bare smithy opens does not answer, it shows why (offline, not paired, another error) and the
@@ -217,17 +300,18 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   (or the topic you wrote in). Replies there continue the session, and when its turn ends the
   answer comes back in the thread, split into chunks for long answers. Only users in
   `connect.<name>.users` start or steer anything; a message from anyone else is ignored.
-  `/channels` in the TUI shows both places, and `/channels test` (or Settings → Chat channels →
-  Send test on the web) sends a test message to each.
+- More channels: `connect.channels` lists as many as you want, on several Discord servers and with
+  several bots per app too, each with a mode (`notify` or `chat`), a trigger, a project, its
+  own users and a prompt. [Format and example](settings.md#chat-channels).
+- `/channels` in the TUI and Settings → Channels on the web add, edit, test and remove channels and
+  bots; `/channels test [name]` sends a test message to one or to all.
 - The ask tool's questions arrive with one button per option; reply to the message (in Slack, in
   its thread) to answer in your own words instead.
-- `idea:` intake: write `idea: <what you want>` in the main Telegram chat and smithy plans it and
-  posts the plan back. Nothing runs without your yes; on yes the tasks land on the board with the
-  `intake` label and wait there for your review.
+- What a bot does in a chat, its modes, models and issues: [below](#a-bot-in-a-chat).
 - One bot for many servers: the daemon with the bot also follows every saved server
   (`servers.json`, `smithy join`) and relays its decisions, notes and chat answers, each resuming
   from its own cursor. With more than one server, titles start with `[server]`. In the main chat
-  `/servers` lists them and `/server <name>` picks where your new chats and `idea:`s go (`/server
+  `/servers` lists them and `/server <name>` picks where your new chats go (`/server
   local` goes back); replies and buttons always reach the server they came from. A failed action on a server
   says so in chat (details in the daemon log). Run the bot on one daemon only: a token has one receiver.
 - Weekly report: `smithy report week` prints what shipped, what failed, time and cost per harness
@@ -235,7 +319,85 @@ curl -H "Authorization: Bearer $(cat ~/.smithy/daemon.token)" localhost:7477/v1/
   kind to a connector's kinds.
 - `smithy web [open]` prints (or opens) the link to the web UI the daemon serves: sessions,
   decisions, agents, the board and the Bench screen (`smithy bench` runs and comparisons) in the
-  browser.
+  browser. The browser stays signed in after it closes (for that address and port only) until
+  Settings > Devices > Sign out ([ADR 0022](adr/0022-one-device-credential-for-remote-access.md)).
+
+### A bot in a chat
+
+In a [`chat` channel](settings.md#chat-channels) every message opens a thread, and the thread is one
+conversation with a bot: it keeps what was said, also after a restart. The bot `smithy` talks, looks things
+up, builds what you ask for on a branch of its own, shows it and merges it. A bot is
+[a file](settings.md#bots), so what it does is yours to change. It works the same on Discord, Slack and
+Telegram (a Telegram group without topics uses the chat itself), and on every agent CLI smithy drives.
+
+A reaction on each message says where it is: ⚪ waiting, 🔵 being worked on, ✅ answered, 🔴 failed. On
+Telegram, which lets bots use few emoji: 👀, ✍, 👍 and 👎.
+
+**Auto and manual mode.** Say in the chat which one you want ("work in auto mode") and confirm it with the
+button. In auto mode (`auto.merge main`) the bot merges its own pull requests; in manual mode (`manual`, the
+default) each merge is a button in the thread. The button changes `auto.merge`, so it counts for every bot and for
+unattended batches. A bot file can fix its own mode with `autonomy`, which goes first. In both,
+smithy checks the pull request itself and refuses it while a check fails or still runs, when it comes from a
+fork, and when it changed after you were asked.
+
+**Which model does the work.** Say it in your own words: "go on with Opus 5.6", "use OpenCode with DeepSeek
+Flash 4.1 from now on". smithy looks for it among the models that the agents ready on this machine report.
+When none or several fit, it names the closest ones and asks; it never picks one for you. An effort above
+`medium`, smithy's cap, runs as `medium`, and the bot says so.
+
+| You mean | What happens |
+| --- | --- |
+| This conversation | From the next answer on it runs on that model, with everything said so far, also when another agent takes over. The thread gets a line about it. No button. |
+| Everything from now on | It takes a button. New conversations start with it (`roles.main`) and builds of issues use it ([`auto.model`](settings.md)). An effort you name becomes `agent.effort`. |
+
+**For later.** Ask the bot to write something down instead of building it now, and it creates an issue: in
+Linear when smithy has a Linear key and `linear.team` is set, else on the built-in board. The settings are
+read in the channel's project folder, so each project can have its own team; with several teams the first is
+used, and with several names in `linear.project` the first one that team has. When Linear fails, nothing is
+added to the board instead. The issue lands in the team's Triage, or in its first backlog status when triage
+is off, with the `intake` label. It waits there for a person: move it to a status of `auto.statuses`, or add
+the `auto.label` label (on the board, in place of `intake`). Text that looks like it carries a secret is
+refused.
+
+**Routines.** Ask for something to happen regularly ("every weekday at nine, tell me what merged") and the
+bot proposes a routine: a button shows when it runs, in which time zone, and what it will do. It runs only once
+somebody presses it. A bot in auto mode turns it on by itself and tells you, up to five in a channel; from the
+sixth on it asks. A routine can also start when something happens in the repository: a pull request is opened,
+the checks of one fail, an issue gets a label, or Dependabot reports a vulnerability. smithy looks every 15
+minutes, one run takes all that is new, and it is given the addresses and never the titles. Each run is a new session of that bot, with the channel's project and prompt, and what it
+says opens a thread in the channel; write there to go on with it. A run that finds nothing to tell posts
+nothing, by ending with `NO_REPLY`. A run that fails always says so, and three failures in a row turn the
+routine off. The closest two runs may be is 15 minutes, and a routine cannot create or change routines. Ask the
+bot which ones it has, or to stop one. They are [cron entries](workflows.md), so `smithy cron`, `/cron` and the
+Automations page list them too, and from a terminal:
+
+```
+smithy cron add digest --prompt "Tell what merged since yesterday" --when "weekdays at 9:00" \
+  --tz America/Bogota --channel talk --as ideas
+```
+
+**New bots.** Ask for a bot with a job of its own ("make me one that only reviews pull requests, in a channel
+called reviews") and the bot proposes it with a button; it exists only once somebody presses it. smithy can make
+its channel too, on Discord, Slack or Telegram, [with one more permission](settings.md#bots). Ask which bots there
+are to get each one with its channels and routines. A routine cannot propose bots.
+
+**Coming back.** When something ends later, the bot does not wait in its turn or leave it to you: it notes when to
+come back to the conversation, once. That is a time ("tomorrow at nine I look whether it held"), or a pull
+request whose checks end or that somebody reviews, comments on, merges or closes. It comes back with all that was
+said, and posts nothing when there is nothing you need to know. The soonest is 15 minutes, the latest 60 days,
+with five at a time in one conversation. After six in a row without a word from you it stops until you write. The
+Bots page shows them and cancels them; you can also tell the bot.
+
+**Bots that ask each other.** A bot can ask another one when that is the one for it ("have the reviewer look at
+this first"). The question opens a conversation of the other bot that you can read in the web app, and its answer
+goes back to the bot that asked. Name several with `@` and it asks each of them and tells you what all said; in the
+TUI each side reads the other by name. A question goes through three bots at most and never back to one that is
+waiting, each of the two sends the other five messages at most about it, and a conversation asks eight times an hour.
+A bot that was asked does no more by itself than the one that asked: when one in the line is in manual mode, a merge
+or a routine takes your button.
+
+**What the thread tells by itself.** The context when it passes 50% and 80%, when earlier messages were
+compacted into a summary, a usage limit with the time it ends, and why a turn failed.
 
 ## Built-in tracker
 
@@ -254,9 +416,13 @@ Every flag and subcommand: `smithy help board` (or `smithy help board <sub>`).
 
 With `board.linear_sync true`, `smithy board sync` (and every board poll) syncs with Linear by
 field ownership: Linear owns title, body, priority and labels; the board owns state, claims, PRs
-and branch. Issues in `linear.states` under the `linear.*` filters are imported as `todo`; later
+and branch. Issues in `linear.states` or `auto.statuses` under the `linear.*` filters are imported as `todo`; later
 edits are read with an `updatedAt` cursor (no webhooks), and state changes and new PR links are
-pushed back. A board task linked to Linear refuses local edits to the fields Linear owns.
+pushed back. A board task linked to Linear refuses local edits to the fields Linear owns. One case
+goes the other way: moving a blocked, in review, done or canceled task's issue back to an
+`auto.statuses` status puts the task back to `todo`. The `intake` label holds a task back until you
+remove it or move it to a status of `auto.statuses` or `auto.spec_statuses`.
+With the sync on, leave `linear` out of `auto.sources`: each source would build the same issue.
 
 ### Tools for the agents (smithy mcp)
 
@@ -301,20 +467,21 @@ smithy notify test
 
 For the Telegram connector the chat must be a supergroup with topics on and the
 bot an admin with the Manage Topics right; a bot that is not an admin needs privacy mode off
-(BotFather `/setprivacy`) to hear topic replies and `idea:` messages.
+(BotFather `/setprivacy`) to hear topic replies.
 
 ## Security
 
 Issue text can carry injected instructions. Run unattended mode under a dedicated OS user or
 machine, with a fine-grained, repo-scoped GitHub token and a test or least-privilege Linear key.
 
-- **What each harness gets under `--profile auto`:**
+- **What each harness gets under `--profile auto`,** unless `agent.permissions` is `bypass`: then every
+  harness runs any command, and only the guard and the limits of its machine and logins hold it.
 
   | Harness | Allow-list |
   |---|---|
-  | Claude Code | smithy's allow-list: explicit git/gh subcommands; config edits, credential and network commands, and secret files denied |
+  | Claude Code | smithy's allow-list: explicit git/gh subcommands, the usual test, lint and build commands (`go test`, `node --test`, `npm run`, `cargo test`, `pytest`, `make test`…) and installs from a lockfile (`npm ci`); config edits, credential and network commands, and secret files denied |
   | Codex | its workspace-write sandbox, network on (push needs it), approvals off; `auto.sandbox native` turns its network off |
-  | OpenCode | smithy's allow-list as `OPENCODE_PERMISSION` rules: bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the intake planner) |
+  | OpenCode | smithy's allow-list as permission rules (`OPENCODE_CONFIG_CONTENT`, and `OPENCODE_PERMISSION` for OpenCode 1): bash allow-list, web fetch and outside directories denied, secret files denied for read and edit (also for `--readonly` runs such as the spec step) |
   | Any CLI over ACP (`AGENT_PROTOCOL=acp`) | each permission request goes through the same allow-list: a command must match an allowed rule and no denied one (no `;`, `&&`, pipes, redirects or `$`), edits stay inside the worktree and off denied paths, reads off secret paths; fetch, delete, move and anything smithy can't classify are rejected |
   | Others (agy, copilot, grok, pi, cursor, dsh, qwen, freehand) | their own headless mode, no smithy allow-list |
 
@@ -367,8 +534,26 @@ smithy auth bind linear api.linear.app GET,POST
 # a worker: curl http://127.0.0.1:8877/s/linear/graphql, or the secret tool
 ```
 
-Writes are refused unless bound; `smithy auth ask <name> on` holds them until
-`smithy proxy approve <id>`.
+Writes are refused unless bound; `smithy auth ask <name> on` holds each one until you answer.
+
+### Calls with a stored key
+
+The question says the method, host, path and query, the key's name, the size of the body, who asks and
+when it lapses. It never shows the key or the body. A long path is cut and says how much is missing.
+The first answer counts and closes the question everywhere; without one the call is denied after 5
+minutes (`smithy proxy serve --ask-timeout`).
+
+| Where | Approve | Deny |
+| --- | --- | --- |
+| `smithy proxy approve\|deny <id>` in your own terminal | yes | yes |
+| The TUI or `smithy attach`, on the machine that asks | yes | yes |
+| Telegram, Slack or Discord buttons, from a user in the channel's `users` | yes | yes |
+| The web app, a paired device, a saved server, `POST /v1/decisions` | no | yes |
+
+The API takes no approval because it cannot tell you from an agent: both can hold the same token.
+The commands and the TUI refuse to approve inside an agent's shell or one the daemon started. That
+stops workers and sessions; a program that runs unconfined as your user can still get around it, so
+bind a key only to what you would let such a program do.
 
 ## Account pool
 

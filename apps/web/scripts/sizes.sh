@@ -42,6 +42,8 @@ g() { git -C "$repo" -c user.name=size -c user.email=size@example.com -c commit.
 g init -q -b main && printf 'one\n' >"$repo/a.txt" && g add -A && g commit -q -m "first" &&
   printf 'two\n' >"$repo/a.txt" && g commit -q -am "second" && g tag v1 || exit 1
 api PUT /v1/setup/default '{"agent":"claude"}' >/dev/null || exit 1
+# The first questions stand before the home; the walk shows them by themselves (sizes.mjs).
+api PUT /v1/settings/you.asked '{"value":"true"}' >/dev/null || exit 1
 api POST /v1/projects "{\"dir\":\"$repo\"}" >/dev/null || exit 1
 # One custom API provider, so its row's buttons are measured too.
 api PUT /v1/settings/provider.demo.url '{"value":"https://api.example.com/v1"}' >/dev/null || exit 1

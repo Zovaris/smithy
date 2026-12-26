@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 	"github.com/Zovaris/smithy/apps/cli/internal/x/testkit"
 )
 
@@ -324,12 +325,17 @@ func TestLocalTaskDirIgnoresTasksCommit(t *testing.T) {
 	if err := config.Set(config.RepoFile(), "tasks.commit", "true"); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("SMITHY_SESSION", "s-7")
 	got, err := LocalTaskDir("auto-1")
 	if want := filepath.Join(home, "plans", filepath.Base(dir), "auto-1"); err != nil || got != want {
 		t.Fatalf("LocalTaskDir = %q %v, want %q", got, err, want)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "docs")); !os.IsNotExist(err) {
 		t.Error("LocalTaskDir wrote into the repo")
+	}
+	t.Setenv("SMITHY_SESSION", "s-8")
+	if _, err := LocalTaskDir("auto-1"); err != nil || tasks.SessionOf(got) != "s-7" {
+		t.Errorf("the plan comes from session %q %v, want the one that made it", tasks.SessionOf(got), err)
 	}
 }
 

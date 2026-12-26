@@ -11,7 +11,7 @@ import (
 )
 
 // claudeStream reads `claude -p --output-format stream-json --verbose` lines and reports them as a
-// session's events: assistant text, each tool call with its result once the result arrives, and
+// session's events: assistant text, each tool call when it starts and again with its result, and
 // the final result's text and usage. Lines that are not stream JSON are left to the caller.
 type claudeStream struct {
 	pending map[string]pendingTool
@@ -84,6 +84,7 @@ func (c *claudeStream) line(l []byte, e Emit) bool {
 				}
 			case "tool_use":
 				c.pending[b.ID] = pendingTool{name: b.Name, input: b.Input, at: c.now()}
+				toolStart(e, ToolEvent{ID: b.ID, Name: b.Name, Args: b.Input})
 			}
 		}
 	case "user":

@@ -1,58 +1,81 @@
-.lifetime {
+.lifetime-note {
+  font-size: 13px;
+  color: var(--t-text-3);
+  padding: 10px;
+}
+.lifetime-note.bad {
+  color: var(--t-fail-text);
+}
+.lifetime-tiles {
   display: grid;
-  gap: 16px;
-  container-type: inline-size;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 26px;
 }
-/* Flat: the totals are one hairline row of numbers, the heatmap sits on the sheet in square dots,
-   the week is a ledger (12px header over a hairline, hairline rows). */
-.life-stats {
+.lifetime-tiles > div {
+  display: flex;
+  flex-direction: column;
+  background: var(--t-card);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--t-line);
+  padding: 14px 16px;
+}
+.lifetime-tiles dd {
   margin: 0;
-  border-top: 1px solid var(--t-line);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
 }
-.life-stats .lg-kpi .v {
-  font-size: 22px;
-}
-.life-heat {
-  display: grid;
-  gap: 8px;
-}
-.life-heat p {
-  margin: 0;
-}
-.life-heat :is(.sph-heatmap__cell, .sph-heatmap__swatch) {
-  border-radius: 1px;
-}
-.lifetime .sph-metric-table__th {
-  height: var(--control-h);
-  padding-block: 0;
-  font-size: 12px;
-  font-weight: 500;
+.lifetime-tiles dt {
+  font-size: 13px;
   color: var(--t-text-2);
 }
-.lifetime .sph-metric-table__th::first-letter {
-  text-transform: uppercase;
+.lifetime-tiles .h {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--t-text-3);
 }
-.lifetime :is(.sph-metric-table__name, .sph-metric-table__cell) {
-  height: var(--control-h);
-  padding-block: 0;
+.lifetime-heat {
+  border-radius: 8px;
+}
+.lifetime-heat .heat {
+  padding: 0;
+}
+.lifetime-heat .heat i {
+  border-radius: 3px;
+  cursor: pointer;
+}
+.lifetime-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 14px;
   font-size: 13px;
+  color: var(--t-text-2);
 }
-.lifetime :is(.sph-metric-table__head, .sph-metric-table__row) {
-  border-color: var(--t-line);
+.lifetime-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.lifetime .sph-metric-table tr:last-child {
-  font-weight: 600;
+.lifetime-scale .heat {
+  display: flex;
+  gap: 3px;
+  padding: 0;
 }
-@container (max-width: 960px) {
-  .life-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.lifetime-scale .heat i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+@media (max-width: 720px) {
+  .lifetime-heat .heat {
+    grid-auto-columns: 1fr;
   }
-}
-@container (max-width: 480px) {
-  .life-stats {
+  .lifetime-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-.life-week {
-  width: 100%;
 }

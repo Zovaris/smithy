@@ -97,12 +97,8 @@ func ProviderEnv(name string) ([]string, error) {
 func rosterRole(role, tier string) (string, string) {
 	min := "cheap"
 	switch role {
-	case "cheap":
-		role = roster.Build
-	case "strong":
-		role, min = roster.Build, "strong"
-	case "decisions":
-		role, min = roster.Decide, "top"
+	case roster.Decide:
+		min = "top"
 	case "main":
 		role, min = roster.Orchestrate, "strong"
 	}
@@ -113,12 +109,9 @@ func rosterRole(role, tier string) (string, string) {
 }
 
 func rosterPlan(role, min string, ask func(question string) string) ([]roster.Entry, string, error) {
-	r, notes, err := roster.Current()
+	r, err := roster.Current()
 	if err != nil {
 		return nil, "", err
-	}
-	for _, n := range notes {
-		fmt.Fprintln(os.Stderr, "smithy:", n)
 	}
 	e, why, err := roster.Resolve(r, role, roster.Tier(min), harnessInstalled)
 	if err == nil {
@@ -168,8 +161,8 @@ func askLine(q string) string {
 
 // RunRoster runs o for role at tier min on the roster: the resolved model, then each fallback on
 // a usage limit, quota or auth error. The pick and its reasons are logged (roster_resolve event),
-// and every try is recorded as an attempt event. label is the role as the caller named it (an old
-// role name such as cheap), for the fallback lines.
+// and every try is recorded as an attempt event. label is the role as the caller named it (main),
+// for the fallback lines.
 func RunRoster(o Options, role, min, label string) int {
 	var ask func(string) string
 	if !nobodyToAsk(o) {
@@ -206,7 +199,7 @@ func RunModelChain(o Options, id string, record func(string)) int {
 		return 2
 	}
 	plan := []roster.Entry{e}
-	if r, _, err := roster.Current(); err == nil {
+	if r, err := roster.Current(); err == nil {
 		if f, ok := r.Find(id); ok {
 			plan = r.Chain(f, o.Role)
 		}

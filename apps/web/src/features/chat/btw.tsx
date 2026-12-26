@@ -1,12 +1,9 @@
-// /btw <question>: a side thread about the open session, answered by btw.model from a snapshot
-// while the turn goes on. Each answer comes over the live channel's "btw" topic into a side pane that never blocks the chat: no backdrop, the
-// composer keeps working. The pane's own input asks follow-ups with the thread's earlier pairs. A
-// pair reaches the session only on its "Add to session". Its own chunk, loaded on first use, so
-// the first load does not grow.
+// /btw: a question on the side about the open session, answered by a quick model from what it knows
+// now, while the turn goes on. Nothing of it reaches the chat unless you add it.
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { Button } from "@zovaris/sephiro/button";
-import "@zovaris/sephiro/css/button.css";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Btn, I } from "../../kit/kit";
+import { enter } from "../../kit/move";
 import type { BtwAnswer, BtwTurn } from "../../lib/api.gen";
 import { postJSON } from "../../lib/client";
 import { route } from "../../lib/router";
@@ -15,6 +12,10 @@ import { Md } from "../../components/md";
 import "./btw.css";
 
 type Topic = { on(topic: string, f: (m: { data?: unknown }) => void): () => void };
+
+// The daemon gives up on a side question after three minutes. Past this its answer was lost, with a daemon
+// that stopped or a connection that was down when it came: the topic keeps none.
+const LOST = 4 * 60_000;
 
 // ask posts the question and resolves with its answer from the live topic (subscribed first, so
 // an answer that beats the reply is kept).
@@ -29,7 +30,8 @@ export async function ask(
   const th = turns.length ? { thread: turns } : {};
   const got = new Map<string, BtwAnswer>();
   let want = "",
-    done: (a: BtwAnswer) => void = () => {};
+    done: (a: BtwAnswer) => void = () => {},
+    timer: ReturnType<typeof setTimeout> | undefined;
   const answer = new Promise<BtwAnswer>((ok) => (done = ok));
   const off = sock.on("btw", (m) => {
     const a = m.data as BtwAnswer | undefined;
@@ -40,8 +42,13 @@ export async function ask(
   try {
     want = (await post(path, { question: q, ...th })).id;
     const early = got.get(want);
-    return early ?? (await answer);
+    if (early) return early;
+    const lost = new Promise<never>((_, no) => {
+      timer = setTimeout(() => no(new Error("The answer did not arrive. Ask again.")), LOST);
+    });
+    return await Promise.race([answer, lost]);
   } finally {
+    clearTimeout(timer);
     off();
   }
 }
@@ -76,7 +83,6 @@ export const inSession = (hash: string, id: string) => {
 function set(l: Item[]) {
   items = l;
   const on = l.length > 0 && inSession(location.hash, l[0].id);
-  document.documentElement.classList.toggle("btw-on", on);
   if (host) render(on ? <Pane items={l} /> : null, host);
 }
 
@@ -88,44 +94,41 @@ function Card({ it }: { it: Item }) {
       (e) => set(settle(items, it.key, { err: String((e as Error).message ?? e) })),
     );
   return (
-    <section class="btw-item" aria-busy={!it.a && !it.err}>
-      <p class="btw-q">{it.q}</p>
+    <section aria-busy={!it.a && !it.err}>
+      <b>{it.q}</b>
       {it.err ? (
         <p class="btw-err">{it.err}</p>
       ) : it.a ? (
         <>
-          <div class="btw-a">
-            <Md text={it.a.answer || "(no answer)"} />
-          </div>
-          <p class="btw-meta">
-            {(it.a.model || "side model") +
-              (it.a.cost_usd != null ? " · $" + it.a.cost_usd.toFixed(4) : "") +
-              (it.added ? " · added to the session" : " · not in the session's context")}
+          <Md text={it.a.answer || "It said nothing."} />
+          <p class="t3">
+            {[it.a.model || "A quick model", it.a.cost_usd != null && "$" + it.a.cost_usd.toFixed(4)]
+              .filter(Boolean)
+              .join(", ")}
           </p>
         </>
       ) : (
-        <p class="btw-wait">Thinking… the turn goes on meanwhile.</p>
+        <p class="shim">Thinking, while the chat goes on</p>
       )}
-      <div class="btw-acts">
-        <Button variant="quiet" size="sm" onClick={() => set(drop(items, it.key))}>
-          Dismiss
-        </Button>
-        {!it.err && (
-          <Button variant="primary" size="sm" disabled={!it.a || it.added} onClick={add}>
-            {it.added ? "Added" : "Add to session"}
-          </Button>
+      <div>
+        {it.a && !it.err && (
+          <Btn s i={it.added ? "check" : "plus"} off={it.added} on={add}>
+            {it.added ? "In the chat" : "Add to the chat"}
+          </Btn>
         )}
+        <Btn s k="g" i="x" label="Remove it" on={() => set(drop(items, it.key))} />
       </div>
     </section>
   );
 }
 
 function Pane({ items }: { items: Item[] }) {
+  const r = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const n = items.length;
+  useLayoutEffect(() => enter(r.current, 22, 0, 0, 280), []);
   useEffect(() => {
-    const el = list.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [n]);
   const [q, setQ] = useState("");
   const send = (e: Event) => {
@@ -135,36 +138,30 @@ function Pane({ items }: { items: Item[] }) {
     setQ("");
     open(items[0].id, t);
   };
-  const back = () => document.querySelector<HTMLTextAreaElement>(".composer-wrap textarea")?.focus();
+  const back = () => document.querySelector<HTMLTextAreaElement>(".comp textarea")?.focus();
   return (
-    <aside class="btw" aria-label="By the way" onKeyDown={(e) => e.key === "Escape" && back()}>
-      <header class="btw-head">
-        <h2>By the way</h2>
-        <Button variant="quiet" size="sm" onClick={() => set([])}>
-          Close
-        </Button>
-      </header>
-      <div class="btw-list" ref={list} aria-live="polite">
+    <aside class="btw" ref={r} aria-label="On the side" onKeyDown={(e) => e.key === "Escape" && back()}>
+      <div class="ph">
+        <b>On the side</b>
+        <span class="sp" />
+        <Btn s k="g" i="x" label="Close" on={() => set([])} />
+      </div>
+      <div class="btw-l" ref={list} aria-live="polite">
         {items.map((it) => (
           <Card key={it.key} it={it} />
         ))}
       </div>
-      <form class="btw-ask" onSubmit={send}>
-        <label class="sr" for="btw-in">
-          Follow-up question
-        </label>
-        <textarea
-          id="btw-in"
-          rows={1}
-          placeholder="Ask a follow-up"
+      <form onSubmit={send}>
+        <input
+          aria-label="Ask something else on the side"
+          placeholder="Ask something else"
           value={q}
           maxLength={2048}
           onInput={(e) => setQ(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.isComposing && send(e)}
         />
-        <Button variant="primary" size="sm" type="submit" disabled={!q.trim()}>
-          Ask
-        </Button>
+        <button type="submit" class="btn sm sq p" aria-label="Ask" disabled={!q.trim()}>
+          <I n="up" z={15} />
+        </button>
       </form>
     </aside>
   );

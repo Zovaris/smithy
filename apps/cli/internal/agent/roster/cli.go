@@ -75,13 +75,10 @@ func Main(args []string) int {
 		fmt.Println(Usage)
 		return 0
 	}
-	r, notes, err := Current()
+	r, err := Current()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "smithy roster:", err)
 		return 1
-	}
-	for _, n := range notes {
-		fmt.Fprintln(os.Stderr, "smithy roster:", n)
 	}
 	if len(args) == 0 || args[0] == "list" {
 		show(r)
@@ -252,7 +249,7 @@ func edit(r *Roster, args []string) error {
 
 func show(r Roster) {
 	if !r.Present {
-		fmt.Println("no roster yet: built-in roles only; add models with smithy roster model add")
+		fmt.Println("no roster yet: built-in roles only; add models with smithy onboard or smithy roster model add")
 	}
 	fmt.Printf("limits: max_depth %d, max_running %d\n\nmodels:\n", r.Limits.MaxDepth, r.Limits.MaxRunning)
 	for _, e := range r.Models {

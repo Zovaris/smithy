@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -42,7 +43,7 @@ type chillState struct {
 	rng        *rand.Rand
 }
 
-var chillGen int
+var chillGen atomic.Int64
 
 // startChill opens /chill while a session works; reduced motion draws one still frame.
 func (m *chatView) startChill() tea.Cmd {
@@ -50,8 +51,7 @@ func (m *chatView) startChill() tea.Cmd {
 		m.status("/chill plays while a turn runs")
 		return nil
 	}
-	chillGen++
-	c := &chillState{gen: chillGen, rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
+	c := &chillState{gen: int(chillGen.Add(1)), rng: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 7))}
 	m.chill = c
 	m.input.SetValue("")
 	if len(m.pending) > 0 && m.overlay == overlayNone {
@@ -483,22 +483,31 @@ func (m chatView) chillAskBox(cv *canvas) {
 		}
 		rs = append(rs, row{l, "type an answer"})
 	}
-	ph := len(rs) + 4
+	head := "Skip "
+	if n := len(d.Questions); n > 1 {
+		head = fmt.Sprintf("%d of %d   Skip ", m.card.step+1, n)
+	}
+	qs := []string{kit.Short(d.Question, pw-10-len(head)-5)}
+	if strings.Contains(d.Question, "\n") { // read whole before its yes
+		qs = strings.Split(ansi.Wrap(d.Question, pw-10-len(head)-5, ""), "\n")
+		if room := max(cv.h-len(rs)-9, 1); len(qs) > room {
+			qs = append(qs[:room-1:room-1], fmt.Sprintf("… %d more lines: leave /chill to read them", len(qs)-room+1))
+		}
+	}
+	ph := len(rs) + len(qs) + 3
 	px, py := (cv.w-pw)/2, cv.h-ph-4
 	if py < 1 {
 		py = 1
 	}
 	cv.box(px, py, pw, ph, chLine, chPanel)
-	head := "Skip "
-	if n := len(d.Questions); n > 1 {
-		head = fmt.Sprintf("%d of %d   Skip ", m.card.step+1, n)
-	}
 	cv.text(px+2, py+1, "■", chWait)
-	cv.text(px+4, py+1, kit.Short(d.Question, pw-10-len(head)-5), chInk)
+	for i, q := range qs {
+		cv.text(px+4, py+1+i, q, chInk)
+	}
 	x := cv.text(px+pw-4-len(head)-5, py+1, head, chSteel)
 	cv.text(x, py+1, "[Esc]", chDim)
 	for j, r := range rs {
-		y, f := py+3+j, j == m.card.sel
+		y, f := py+2+len(qs)+j, j == m.card.sel
 		fill := chPanel
 		if f {
 			fill = chSel

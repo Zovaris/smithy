@@ -1,40 +1,71 @@
+.md {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.md > :is(p, ul, ol, blockquote, h3, h4, h5, h6) {
+  margin: 0;
+  max-width: 68ch;
+}
+.md > .snip,
+.md > .cmd {
+  margin-top: 0;
+}
 .md .md-h {
-  margin: 6px 0 0;
+  margin-top: 8px;
   color: var(--t-text);
   font-weight: 600;
   line-height: 1.35;
+  font-size: 15px;
+}
+.md .md-h:first-child {
+  margin-top: 0;
 }
 .md .md-h1 {
-  font-size: 16px;
+  font-size: 22px;
 }
 .md .md-h2 {
-  font-size: 14px;
+  font-size: 17px;
 }
-.md .md-h3 {
-  font-size: 13px;
+.md :is(ul, ol) {
+  padding-left: 22px;
 }
-.md .md-h4,
-.md .md-h5,
-.md .md-h6 {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--t-text-2);
+.md li {
+  margin: 4px 0;
 }
-.md em {
-  font-style: italic;
+.md li > :is(p, ul, ol, blockquote, .snip, .md-table),
+.md .md-task > div > :is(p, ul, ol, blockquote, .snip, .md-table) {
+  margin: 6px 0 8px;
+}
+.md .md-task > div {
+  min-width: 0;
+}
+.md li::marker {
+  color: var(--t-text-3);
+}
+.md strong {
+  font-weight: 600;
+}
+.md :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--sel);
 }
 .md a {
   color: var(--t-text);
   text-decoration: underline;
   text-decoration-color: var(--t-text-3);
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
-.md a:hover {
-  text-decoration-color: var(--t-text);
+@media (hover: hover) {
+  .md a:hover {
+    text-decoration-color: var(--t-text);
+  }
 }
 .md blockquote {
-  margin: 0;
-  padding: 2px 0 2px 12px;
+  padding: 2px 0 2px 14px;
   border-left: 2px solid var(--t-line-strong);
   color: var(--t-text-2);
   display: flex;
@@ -45,23 +76,28 @@
   width: 100%;
   border: 0;
   border-top: 1px solid var(--t-line);
-  margin: 4px 0;
+  margin: 6px 0;
 }
 .md .md-table {
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: thin;
 }
 .md table {
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
-.md th,
-.md td {
-  height: var(--control-h);
+.md :is(th, td) {
+  /* Not the first cell of the app's own tables, a row of an icon and a name with a line over it. */
+  display: table-cell;
+  border-top: 0;
   border-bottom: 1px solid var(--t-line);
-  padding: 4px 28px 4px 0;
-  text-align: left;
-  vertical-align: middle;
+  padding: 7px 26px 7px 0;
+  text-align: start;
+  vertical-align: top;
+  min-width: 64px;
+  /* A narrow column keeps its words whole: the table scrolls instead. */
+  overflow-wrap: break-word;
 }
 .md th {
   font-weight: 500;
@@ -69,19 +105,27 @@
 }
 .md .md-task {
   list-style: none;
-  margin-left: -20px;
+  margin-left: -22px;
   display: flex;
-  gap: 8px;
+  gap: 9px;
 }
 .md .md-check {
-  color: var(--t-text-3);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--t-line-strong);
+}
+.md .md-check.on {
+  background: var(--t-text);
+  color: var(--t-bg);
+  box-shadow: none;
 }
 .md .md-jump {
   cursor: pointer;
   text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
-.md .md-jump:focus-visible {
-  outline: 2px solid var(--t-line-strong);
-  outline-offset: 1px;
+  text-underline-offset: 3px;
 }

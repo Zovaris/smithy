@@ -6,29 +6,28 @@ export function parse(patch: string): File[] {
   const out: File[] = [];
   let f: File | null = null;
   let oldN = 0,
-    newN = 0;
+    newN = 0,
+    // Under the first @@ every line is of the file, also one that starts as a header does.
+    inside = false;
   for (const l of patch.split("\n")) {
     if (l.startsWith("diff --git ")) {
       const m = / b\/(.+)$/.exec(l);
       f = { path: m ? m[1] : l.slice(11), add: 0, del: 0, lines: [] };
       out.push(f);
+      inside = false;
       continue;
     }
     if (!f) continue;
-    if (l.startsWith("+++ ")) {
+    if (!inside && l.startsWith("+++ ")) {
       if (l !== "+++ /dev/null") f.path = l.slice(4).replace(/^b\//, "");
       continue;
     }
-    if (
-      l.startsWith("--- ") ||
-      l.startsWith("index ") ||
-      /^(new|deleted) file mode|^similarity|^rename |^old mode|^new mode|^Binary/.test(l)
-    )
-      continue;
+    if (!inside && !l.startsWith("@@")) continue;
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(l);
     if (h) {
       oldN = +h[1];
       newN = +h[2];
+      inside = true;
       f.lines.push({ t: "hunk", text: l });
     } else if (l.startsWith("+")) {
       f.add++;

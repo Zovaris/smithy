@@ -51,6 +51,9 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 		Env: workflow.Env{Shell: workflow.Shell, Agent: workflow.Agent, Guard: workflow.Guard, Ask: sv.workflowAsk, Code: workflowCode,
 			Secret: workflowSecret,
 			Session: func(_ context.Context, c workflow.SessionCall) (string, error) {
+				if id, ok, err := sv.startRoutine(c); ok {
+					return id, err
+				}
 				s, err := sv.StartSessionEffort(c.Agent, c.Model, c.Effort, c.Dir, c.Prompt, "workflow")
 				return s.ID, err
 			},
@@ -62,7 +65,9 @@ func (sv *Server) NewWorkflows(st workflow.Store) *workflow.Scheduler {
 		OnChange: func(name string) { sv.Hub().Publish(TopicWorkflows, map[string]string{"workflow": name}) },
 		OnRun: func(r workflow.Record) {
 			_, _ = sv.Append(KindWorkflowRun, "", workflowRun{Workflow: r.Workflow, Schedule: r.Schedule, Status: r.Status, Trigger: r.Trigger, Error: r.Error, CostUSD: r.CostUSD})
-			sv.taskNote(r)
+			if !sv.routineEnded(r) {
+				sv.taskNote(r)
+			}
 		},
 	}
 }
@@ -230,6 +235,23 @@ func (sv *Server) saveWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	in, _ := sv.workflowInfo(name)
 	writeJSON(w, 200, in)
+}
+
+// removeWorkflow is DELETE /v1/workflows/{name}: its file goes, its past runs stay.
+func (sv *Server) removeWorkflow(w http.ResponseWriter, r *http.Request) {
+	name, ok := sv.workflowWrite(w, r)
+	if !ok {
+		return
+	}
+	if sv.Workflows.Running()[name] {
+		writeJSON(w, 409, map[string]string{"error": "workflow " + name + " is running"})
+		return
+	}
+	if err := sv.Workflows.Store.Remove(name); err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, map[string]string{"removed": name})
 }
 
 var errRename = errors.New("the name in the file must stay the workflow's name")

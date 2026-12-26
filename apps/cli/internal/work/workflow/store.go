@@ -62,6 +62,7 @@ type state struct {
 	Enabled map[string]string    `json:"enabled"`
 	Since   map[string]time.Time `json:"since"`
 	Hooks   map[string]string    `json:"hooks,omitempty"`
+	Fails   map[string]int       `json:"fails,omitempty"` // failed runs in a row, since it was turned on
 }
 
 var mu sync.Mutex
@@ -288,13 +289,9 @@ func (s Store) Schedules() ([]SchedInfo, error) {
 
 // next is the cron time due after since, skipping runs missed by more than CatchUp.
 func (s Store) next(sc Schedule, since, now time.Time) time.Time {
-	c, err := ParseCron(sc.Cron)
-	if err != nil {
-		return time.Time{}
-	}
-	n := c.Next(since)
+	n := sc.NextRun(since)
 	for !n.IsZero() && n.Add(s.grace()).Before(now) {
-		n = c.Next(n)
+		n = sc.NextRun(n)
 	}
 	return n
 }
@@ -352,10 +349,32 @@ func (s Store) EnableSchedule(name string, now time.Time) error {
 	defer mu.Unlock()
 	st := s.load()
 	st.Enabled[name], st.Since[name] = p, now
+	delete(st.Fails, name)
 	if st.Hooks[name] == "" {
 		st.Hooks[name] = newToken()
 	}
 	return s.save(st)
+}
+
+// Ended counts how a run of name went and returns how many have failed in a row.
+func (s Store) Ended(name string, failed bool) (int, error) {
+	mu.Lock()
+	defer mu.Unlock()
+	st := s.load()
+	n := 0
+	if failed {
+		n = st.Fails[name] + 1
+	}
+	if n == st.Fails[name] {
+		return n, nil
+	}
+	if st.Fails == nil {
+		st.Fails = map[string]int{}
+	}
+	if st.Fails[name] = n; n == 0 {
+		delete(st.Fails, name)
+	}
+	return n, s.save(st)
 }
 
 // DisableSchedule stops name.
@@ -382,6 +401,21 @@ func (s Store) RemoveSchedule(name string) error {
 	}
 	if sc, _, err := s.GetSchedule(name); err == nil {
 		removeIfTask(s, sc)
+	}
+	return os.Remove(f)
+}
+
+// Remove deletes workflow name, even one that no longer parses. One that a schedule runs stays until
+// that schedule goes. Its past runs stay on disk.
+func (s Store) Remove(name string) error {
+	f, err := s.file(name)
+	if err != nil {
+		return err
+	}
+	for _, n := range fileNames(s.schedDir()) {
+		if sc, _, err := s.GetSchedule(n); err == nil && sc.Workflow == name {
+			return fmt.Errorf("workflow: %s runs by itself as %s, delete that one first", name, n)
+		}
 	}
 	return os.Remove(f)
 }

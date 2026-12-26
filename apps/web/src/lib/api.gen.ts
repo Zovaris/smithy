@@ -6,6 +6,90 @@ export type AgentChoice = {
   model?: string;
 };
 
+export type AppInfo = {
+  slug: string;
+  name: string;
+  about?: string;
+  tools?: number;
+  state?: string;
+  why?: string;
+  setup?: boolean;
+  use?: AppUse;
+};
+
+export type AppLink = {
+  url: string;
+  account: string;
+};
+
+export type AppList = {
+  key?: string;
+  env?: string;
+  personal?: boolean;
+  error?: string;
+  apps: AppInfo[];
+  bots: string[];
+};
+
+export type AppPage = {
+  apps: AppInfo[];
+  next?: string;
+  total: number;
+};
+
+export type AppUse = {
+  all_bots: boolean;
+  bots: string[];
+  sessions: boolean;
+  ask: boolean;
+  always?: string[];
+};
+
+export type BotChannel = {
+  name: string;
+  app: string;
+  error?: string;
+};
+
+export type BotEdit = {
+  text: string;
+  was: string;
+  channel?: string;
+  new_channel?: string;
+  app?: string;
+};
+
+export type BotInfo = {
+  name: string;
+  about?: string;
+  path: string;
+  ours: boolean;
+  text: string;
+  error?: string;
+  state: string;
+  runs?: string;
+  effort?: string;
+  skills?: string[];
+  face?: string;
+  merges: string;
+  channels: BotChannel[];
+  waiting: Decision[];
+  sessions: Session[];
+  routines: TaskInfo[];
+};
+
+export type BotList = {
+  bots: BotInfo[];
+  dir: string;
+  editable: boolean;
+  said?: string;
+};
+
+export type BotTokens = {
+  token: string;
+  socket: string;
+};
+
 export type BtwAnswer = {
   id: string;
   session: string;
@@ -19,6 +103,67 @@ export type BtwAnswer = {
 export type BtwTurn = {
   question: string;
   answer: string;
+};
+
+export type Channel = {
+  key: string;
+  at: number;
+  name: string;
+  app: string;
+  bot: string;
+  as?: string;
+  channel: string;
+  mode: string;
+  trigger?: string;
+  project?: string;
+  users: string[];
+  kinds: string[];
+  prompt?: string;
+  from?: string;
+  error?: string;
+  locked?: boolean;
+  older?: string[];
+  shared?: string;
+};
+
+export type ChannelEdit = {
+  rev: string;
+  at: number;
+  key: string;
+  channel: Channel;
+};
+
+export type ChannelList = {
+  channels: Channel[];
+  bots: ChatBot[];
+  apps: ChatApp[];
+  kinds: string[];
+  rev: string;
+  editable: boolean;
+  error?: string;
+};
+
+export type ChannelsSaved = {
+  key: string;
+  restart: boolean;
+  list: ChannelList;
+};
+
+export type ChatApp = {
+  name: string;
+  label: string;
+  channel: string;
+  users: string;
+  token: string;
+  socket?: string;
+};
+
+export type ChatBot = {
+  app: string;
+  name: string;
+  channels: number;
+  stored: boolean;
+  error?: string;
 };
 
 export type CommitDetail = {
@@ -64,6 +209,11 @@ export type CommitRow = {
   sig: string;
 };
 
+export type ConnectTestResult = {
+  results: string[];
+  error?: string;
+};
+
 export type Decision = {
   id: string;
   question: string;
@@ -75,7 +225,10 @@ export type Decision = {
   other?: boolean;
   asked: string;
   session?: string;
+  until?: string;
   outcome?: Outcome;
+  starts?: Schedule;
+  makes?: NewBot;
 };
 
 export type EffortRules = {
@@ -96,6 +249,12 @@ export type FileSearch = {
   hidden?: number;
   engine?: string;
   notice?: string;
+};
+
+export type GitHubTrigger = {
+  event: string;
+  label?: string;
+  repo?: string;
 };
 
 export type Handoff = {
@@ -188,6 +347,37 @@ export type LiveMsg = {
   data?: unknown;
 };
 
+export type MCPChange = {
+  kind: string;
+  action: string;
+  name: string;
+  argv?: string[];
+  tools: string[];
+  url?: string;
+  enabled: boolean;
+};
+
+export type MCPEntry = {
+  name: string;
+  transport?: string;
+  enabled: boolean;
+};
+
+export type MCPState = {
+  tools: MCPEntry[];
+  allTools?: boolean;
+  servers: MCPEntry[];
+};
+
+export type NewBot = {
+  name: string;
+  text: string;
+  channel?: string;
+  new?: string;
+  near?: string;
+  dir?: string;
+};
+
 export type Outcome = {
   id: string;
   answer: string;
@@ -252,6 +442,7 @@ export type PRInfo = {
   head: string;
   merge_commit?: string;
   checks: PRCheck[];
+  unseen?: string;
   threads: PRThread[];
 };
 
@@ -314,6 +505,9 @@ export type PlanInfo = {
   repo: string;
   name: string;
   title: string;
+  why?: string;
+  session?: string;
+  project?: string;
   updated: string;
   total: number;
   counts: Record<string, number>;
@@ -353,6 +547,43 @@ export type Ready = {
   detail: string;
   fix?: string;
   installable?: boolean;
+};
+
+export type RunRecord = {
+  workflow: string;
+  trigger?: string;
+  schedule?: string;
+  inputs?: Record<string, string>;
+  outputs?: Record<string, string>;
+  started: string;
+  ended?: string;
+  status: string;
+  error?: string;
+  cost_usd?: number;
+  steps: StepResult[];
+};
+
+export type SchedInfo = Schedule & {
+  file: string;
+  enabled: boolean;
+  changed?: boolean;
+  next?: string;
+  last?: RunRecord;
+  error?: string;
+};
+
+export type Schedule = {
+  name: string;
+  description?: string;
+  workflow: string;
+  cron?: string;
+  tz?: string;
+  webhook?: boolean;
+  github?: GitHubTrigger;
+  watch?: string;
+  dir?: string;
+  inputs?: Record<string, string>;
+  task?: Task;
 };
 
 export type ServiceAuto = {
@@ -399,6 +630,10 @@ export type Session = {
   provider?: string;
   effort?: string;
   dir: string;
+  instructions?: string;
+  bot?: string;
+  channel?: string;
+  routine?: string;
   title: string;
   status: string;
   detail?: string;
@@ -416,6 +651,7 @@ export type Session = {
   goal?: string;
   goal_state?: string;
   goal_turns?: number;
+  wakes?: Wake[];
   archived?: boolean;
 };
 
@@ -433,6 +669,21 @@ export type SessionSlots = {
   queued: number;
 };
 
+export type SessionUse = {
+  id: string;
+  title: string;
+  value: number;
+};
+
+export type Sessions = {
+  started: Slot[];
+  cost?: number;
+  input: number;
+  output: number;
+  by_cost: SessionUse[];
+  by_tokens: SessionUse[];
+};
+
 export type Setup = {
   agents: Ready[];
   default: AgentChoice;
@@ -443,11 +694,49 @@ export type Setup = {
   descs?: Record<string, string>;
   harnesses: HarnessInventory[];
   effort: EffortRules;
+  welcome?: boolean;
 };
 
 export type ShellLine = {
   text: string;
   err?: boolean;
+};
+
+export type SkillEdit = {
+  on?: boolean;
+  every?: boolean;
+};
+
+export type SkillInfo = {
+  name: string;
+  about?: string;
+  from: string;
+  projects?: string[];
+  path: string;
+  agents: string[];
+  fixed: string[];
+  every: boolean;
+  on: boolean;
+  switch: boolean;
+  use: Use;
+};
+
+export type SkillList = {
+  skills: SkillInfo[];
+  missing: string[];
+  silent: string[];
+};
+
+export type SkillText = {
+  name: string;
+  path: string;
+  text: string;
+};
+
+export type Slot = {
+  at: string;
+  n: number;
+  failed?: number;
 };
 
 export type State = {
@@ -471,6 +760,11 @@ export type StatsReport = {
   repo: string;
   watch: string;
   demo?: boolean;
+  period: string;
+  from: string;
+  note?: string;
+  launched: Slot[];
+  sessions: Sessions;
   views: StatsView[];
   errors?: string[];
 };
@@ -489,6 +783,25 @@ export type StatsView = {
   meaning: string;
   cols: string[];
   rows: StatsRow[];
+};
+
+export type StepResult = {
+  id: string;
+  kind: string;
+  status: string;
+  started: string;
+  ended: string;
+  duration_ms: number;
+  attempts?: number;
+  input?: string;
+  output?: string;
+  exit: number;
+  answer?: string;
+  why?: string;
+  branch?: string;
+  cost_usd?: number;
+  error?: string;
+  steps?: StepResult[];
 };
 
 export type StorageFreed = {
@@ -553,11 +866,22 @@ export type SubscribeParams = {
   topics: string[];
   since?: Record<string, number>;
   epoch?: string;
+  compact?: boolean;
 };
 
 export type SubscribeResult = {
   epoch: string;
   seq: Record<string, number>;
+};
+
+export type Task = {
+  prompt: string;
+  agent?: string;
+  model?: string;
+  effort?: string;
+  template?: string;
+  channel?: string;
+  bot?: string;
 };
 
 export type TaskBoard = {
@@ -577,11 +901,43 @@ export type TaskCard = {
   blockers: string[];
 };
 
+export type TaskInfo = SchedInfo & {
+  every: string;
+};
+
 export type TaskList = {
   dir: string;
+  project: string;
   name: string;
   updated: string;
   tasks: TaskCard[];
+};
+
+export type ToolInfo = {
+  name: string;
+  about?: string;
+  group?: string;
+  who?: string;
+  enabled: boolean;
+  switch: boolean;
+  use: Use;
+};
+
+export type ToolList = {
+  servers: ToolServer[];
+  silent: string[];
+};
+
+export type ToolServer = {
+  name: string;
+  kind: string;
+  transport?: string;
+  at?: string;
+  enabled: boolean;
+  switch: boolean;
+  agents: string[];
+  use: Use;
+  tools: ToolInfo[];
 };
 
 export type UnsubscribeParams = {
@@ -600,6 +956,23 @@ export type Usage = {
   cost_usd?: number;
   context_tokens?: number;
   gen_ms?: number;
+};
+
+export type Use = {
+  calls7: number;
+  failed7: number;
+  calls30: number;
+  failed30: number;
+  total: number;
+  last?: string;
+};
+
+export type Wake = {
+  id: string;
+  at: string;
+  pr?: string;
+  note: string;
+  seen?: string;
 };
 
 // Methods is the live channel's method table: params and result of each call.

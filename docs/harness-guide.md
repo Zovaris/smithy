@@ -42,7 +42,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `shift+enter`, `alt+enter`, `ctrl+j` | new line |
 | `/` | every command |
 | `@` | attach a file from this folder |
-| `tab` | agents and sessions (`a`: every project) |
+| `tab` | sessions (`a`: every project); again, your [bots](settings.md#bots) |
 | `ctrl+k` | palette; `ctrl+k` and `ctrl+l` also redraw the screen |
 | `ctrl+l` | agent and model |
 | `ctrl+o` | transcript mode: minimal, expandable, verbose |
@@ -95,9 +95,9 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 | `/tend` | the PRs the daemon tends and their state |
 | `/doctor` | `smithy doctor` on the daemon's machine, in a modal: problems with their fix first, then things worth a look, then what is fine |
 | `/usage` | tokens in, out and cached, and cost: this session, today, 7 days, all time, per agent and model. Plan limits (the 5 hour and weekly windows from `GET /v1/usage/limits`) show in the web only |
-| `/channels [test]` | chat connectors' notifications and chat channels; `test` sends to each |
+| `/channels [test [name]]` | chat channels and bots: add, edit, test, remove; `test` sends a test message to one or all |
 | `/memory` | what agents remember about you and this project: search (`/`), edit (`e`), forget (`x`), and approve (`a`) or reject (`r`) the user memories agents propose ([autonomous.md](autonomous.md#memory)) |
-| `/stats` | the forge at a glance: Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
+| `/stats` | the forge at a glance, over the last 24 hours, 7 days or 30 days (`p`): Overview, Agents, Incoming, Decisions, Done, Activity, Worktrees, Plans, System, History (`smithy stats` opens it) |
 | `/plans` | every plan's spec and tasks, their status and PRs; open a task file (read-only) |
 | `/files [path:line]` | the open session's folder, read-only: tree, tabs, ctrl+p jump, ctrl+f search, marks and diffs |
 | `/pr` | the open session's branch and PR, read-only: every file's diff, review threads, commits and checks |
@@ -119,7 +119,7 @@ command, ok or exit N, how long it took and the output, folded after 20 lines.
 ## Projects
 
 The project is the folder smithy was opened in, resolved to its git root. The status bar names it
-(the web sidebar too, under New session). Home, `/new` and `tab` list its sessions; the other
+(the web app at its top left). Home, `/new` and `tab` list its sessions; the other
 projects' are folded (`a` in `tab`, or `a` then enter on home, shows every project). A folder with
 no sessions yet works as is: the home says so and lists recent sessions elsewhere.
 
@@ -158,7 +158,8 @@ Set them with `/set` or `smithy config set`. Every setting: [settings.md](settin
 ## Web
 
 `smithy web` prints the link to the web UI the daemon serves and `smithy web open` opens it; the
-token rides in the URL fragment. Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
+token rides in the URL fragment. The browser stays signed in until you sign out in Settings > Devices.
+Behind `tailscale serve`, open `https://<machine>.<tailnet>.ts.net/`.
 The web does what the TUI does:
 
 - **New session**: pick a project (added with a folder browser on the daemon's machine), the
@@ -172,14 +173,13 @@ The web does what the TUI does:
   sets each up, cost, tokens, tok/s and runs per hour as text charts, sessions), **Bench** (`7`:
   runs, comparisons, start a run); Automate: **Automations** (`8`: Workflows and Cron for now,
   [workflows.md](workflows.md)), **Memory** (`9`); Configure: **Settings** (`0`, with the build
-  version). On a phone the first four and More sit in a bottom tab bar.
+  version). On a phone Home, Code, Decisions and Bots sit in a bottom tab bar, and the grid at the top holds the rest.
 - The session side panel (only beside a session) shows the session's linked PRs and issues, live; the Usage page has a
   Work section with them. The composer takes `/goal`, `/usage`, `/effort` (also before a session)
   and `/refine`.
-- A side panel on every page shows running agents, what waits on you and the cost. Agents spawned
-  by agents show as a tree under their parent, at any depth, live; the TUI agents panel
-  (`/agents`) draws the same tree.
-- **Settings → Roster** edits the models (tier, roles, fallbacks), the roles and what each may
+- Agents spawned by agents show as a tree in the Team part of the panel beside the chat, at any
+  depth, live; the TUI agents panel (`/agents`) draws the same tree.
+- **Settings → Models** edits the models (tier, roles, fallbacks), the roles and what each may
   spawn, the limits (spawn depth 1-5, default 3; running agents) and the custom providers. Changes
   keep on Save roster ([roster.md](roster.md)).
 

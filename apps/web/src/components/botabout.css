@@ -1,0 +1,32 @@
+/* A bot's About, in the kit's groups. */
+.botabout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.botabout-v {
+  max-width: 210px;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.botabout-err {
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--t-fail) 12%, transparent);
+  color: var(--t-fail-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.botabout-err svg {
+  margin-top: 2px;
+}
+.botabout .told pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--t-text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}

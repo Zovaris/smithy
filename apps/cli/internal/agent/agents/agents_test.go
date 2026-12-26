@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -197,13 +196,13 @@ func TestEnv(t *testing.T) {
 	}
 }
 
-func TestEnvDropsLinearKey(t *testing.T) {
+func TestEnvDropsTheKeysOfLinearAndTheChatBots(t *testing.T) {
 	h := t.TempDir()
 	t.Setenv("SMITHY_HOME", h)
 	t.Setenv("SMITHY_CONFIG", filepath.Join(h, "config.json"))
 	t.Chdir(t.TempDir())
-	os.WriteFile(filepath.Join(h, "config.json"), []byte(`{"linear":{"key_env":"MY_LIN"}}`), 0o644)
-	got := Scrub([]string{"MY_LIN=s1", "LINEAR_API_KEY=s2", "PATH=/bin"})
+	os.WriteFile(filepath.Join(h, "config.json"), []byte(`{"linear":{"key_env":"MY_LIN"},"telegram":{"key_env":"MY_TG"}}`), 0o644)
+	got := Scrub([]string{"MY_LIN=s1", "LINEAR_API_KEY=s2", "PATH=/bin", "MY_TG=s3", "TELEGRAM_API_KEY=s4", "SLACK_API_KEY=s5", "SLACK_APP_API_KEY=s6", "DISCORD_API_KEY=s7"})
 	if !reflect.DeepEqual(got, []string{"PATH=/bin"}) {
 		t.Errorf("Scrub = %q", got)
 	}
@@ -602,32 +601,6 @@ func TestRouteRiskWordsAreSpecific(t *testing.T) {
 	}
 }
 
-func TestConsultModelUsesTheCLIsOwnHarness(t *testing.T) {
-	t.Parallel()
-	saved := map[string]string{"claude-desktop/strong": "opus", "opencode/judge": "retired",
-		"opencode/strong": "anthropic/claude-opus", "claude-cli/strong": "sonnet"}
-	mf := func(h, tier string) (string, error) {
-		if m, ok := saved[h+"/"+tier]; ok {
-			return m, nil
-		}
-		return "", errors.New("unset")
-	}
-	cases := []struct{ h, cli, env, want string }{
-		{"claude-desktop", "claude", "", "opus"},
-		{"claude-desktop", "opencode", "", "anthropic/claude-opus"},
-		{"claude-desktop", "codex", "", ""},
-		{"claude-desktop", "codex", "x", "x"},
-		{"codex", "claude", "", "sonnet"},
-		{"opencode", "opencode", "", "anthropic/claude-opus"},
-		{"codex", "", "", ""},
-	}
-	for _, c := range cases {
-		if got := ConsultModel(c.h, c.cli, c.env, mf); got != c.want {
-			t.Errorf("%v: got %q", c, got)
-		}
-	}
-}
-
 func TestConsultPromptEscalatesOnlyTheHardFloor(t *testing.T) {
 	t.Parallel()
 	p := ConsultPrompt("Cap amount digits?", "18, 28", "")
@@ -773,7 +746,7 @@ func TestResolveTier(t *testing.T) {
 		t.Fatalf("model name changed: %q", got)
 	}
 	if got := ResolveTier("claude", "cheap"); got != "" {
-		t.Fatalf("unset tier must fall back to the default, got %q", got)
+		t.Fatalf("a tier with no roster must fall back to the CLI default, got %q", got)
 	}
 }
 

@@ -26,6 +26,9 @@ func loadSettings() (Settings, error) {
 	out := Settings{Settings: []SettingRow{}, Keys: []KeyRow{}, Prompt: PromptStatus()}
 	eff := config.Snapshot()
 	for _, k := range config.Known {
+		if config.RepoOnly(k.Key) {
+			continue // a screen saves for the user, where nothing would read it
+		}
 		v, src, err := eff(k.Key)
 		if err != nil {
 			v, src = "", "unset"
@@ -36,6 +39,8 @@ func loadSettings() (Settings, error) {
 		}
 		r.Kind, r.Options = config.KindOf(k.Key)
 		r.Group = config.GroupOf(k.Key)
+		span := config.SpanOf(k.Key)
+		r.Min, r.Max, r.Zero = span.Min, span.Max, span.Zero
 		out.Settings = append(out.Settings, r)
 	}
 	lines, err := authstore.List()
@@ -116,11 +121,19 @@ func (sv *Server) listSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
+	if r.Header.Get("X-Smithy-Scope") == ScopeRO {
+		s.Settings = slices.DeleteFunc(s.Settings, func(x SettingRow) bool { return config.Personal(x.Key) })
+	}
 	writeJSON(w, 200, s)
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(v); err != nil {
+	return readBodyN(w, r, v, shape, 4<<10)
+}
+
+// readBodyN is readBody for a body of up to n bytes.
+func readBodyN(w http.ResponseWriter, r *http.Request, v any, shape string, n int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, n)).Decode(v); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "body must be " + shape})
 		return false
 	}
@@ -289,10 +302,14 @@ func (sv *Server) doctor(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string][]string{"lines": run(r.Context())})
 }
 
-// connectTest sends a test message through each chat connector built from the current config
-// (so a settings change is tried without a restart), to its notifications and chat channels.
+// connectTest sends a test message to each chat channel of the current config (so a settings
+// change is tried without a restart), or to the one {"channel"} names.
 func (sv *Server) connectTest(w http.ResponseWriter, r *http.Request) {
 	if !settingsGuard(w, r) {
+		return
+	}
+	var req struct{ Channel string }
+	if !readBody(w, r, &req, `{"channel":"<name or key>"} or {}`) {
 		return
 	}
 	build := sv.Connectors
@@ -305,12 +322,20 @@ func (sv *Server) connectTest(w http.ResponseWriter, r *http.Request) {
 		out.Error = text.Clean(err.Error())
 	}
 	if len(cs) == 0 && out.Error == "" {
-		out.Error = "no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, and its token)"
+		out.Error = "no chat connector is set up (connect.<telegram|slack|discord>.notify or .chat, or connect.channels, and its bot token)"
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	for _, l := range (&connect.Hub{Conns: cs}).Test(ctx) {
+	for _, l := range (&connect.Hub{Conns: cs}).Test(ctx, req.Channel) {
 		out.Results = append(out.Results, text.Clean(l))
+	}
+	if req.Channel != "" {
+		switch {
+		case len(out.Results) > 0:
+			out.Error = "" // the other channels' problems
+		case len(cs) > 0:
+			out.Error = "no working channel " + text.Clean(req.Channel) + strings.TrimSuffix(": "+out.Error, ": ")
+		}
 	}
 	writeJSON(w, 200, out)
 }

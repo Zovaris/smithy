@@ -42,10 +42,13 @@ describe("forge", () => {
     ).toEqual([0, 2]);
   });
   it("says a count's change against the period before", () => {
-    expect(change(112, 100)).toBe("↑ 12% vs prev");
-    expect(change(3, 5)).toBe("↓ 40% vs prev");
-    expect(change(4, 4)).toBe("same as prev");
-    expect(change(2, 0)).toBe("new vs 0 prev");
-    expect(change(NaN, 1)).toBe("");
+    const day = "the day before";
+    expect(change(112, 100, day)).toBe("↑ 12% vs the day before");
+    expect(change(3, 5, day)).toBe("↓ 40% vs the day before");
+    expect(change(4, 4, day)).toBe("same as the day before");
+    expect(change(1001, 1000, day)).toBe("about the same as the day before");
+    expect(change(2, 0, "the 7 days before")).toBe("none the 7 days before");
+    expect(change(NaN, 1, day)).toBe("");
+    expect(change(0, 0, day)).toBe("");
   });
 });

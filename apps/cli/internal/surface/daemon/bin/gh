@@ -1,0 +1,5 @@
+#!/bin/sh
+[ "$1" = pr ] && case "$2:$4" in merge:*|-R:merge|--repo:merge)
+echo 'smithy: merge pull requests with the tool merge, which checks them first' >&2; exit 1;;
+esac
+exec '/Users/draugar/.local/bin/gh' "$@"

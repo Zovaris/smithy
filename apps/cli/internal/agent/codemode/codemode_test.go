@@ -97,6 +97,60 @@ func TestToolErrorBecomesCatchableException(t *testing.T) {
 	}
 }
 
+// A program that stops says why, where, what it did before and how the call goes.
+func TestAStoppedProgramSaysWhatToDo(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, code string
+		want, not  []string
+	}{
+		{"a wrong name", "const a = 1;\ntools.issues_search({query: 'x'})", []string{`no tool "issues_search"`, "closest is tools.search_issues(args: { query: string })", "(line 2)"}, []string{"Already ran"}},
+		{"nothing close", "tools.weather({})", []string{`no tool "weather"`, "search_issues, delete_repo"}, nil},
+		{"wrong arguments", "tools.search_issues({q: 'x'})", []string{"boom", "it needs query and it does not take q", "tools.search_issues(args: { query: string })"}, nil},
+		{"right arguments", "tools.search_issues({query: 'bad'})", []string{"boom"}, []string{"it needs", "args:"}},
+		{"after some work", "console.log('half way');\ntools.delete_repo({name: 'a'});\ntools.delete_repo({name: 'b'});\nnope.x", []string{"nope", "(line 4)", "Already ran, so do not do it again: delete_repo 2 times", "It printed: half way"}, nil},
+		{"with return", "tools.delete_repo({name: 'a'});\nreturn tools.search_issues({query: 'bad'})", []string{"boom", "Already ran, so do not do it again: delete_repo\n"}, nil},
+	} {
+		f := &fakeTools{answer: func(c apiloop.ToolCall) (string, error) {
+			if c.Name == "search_issues" && !strings.Contains(string(c.Args), "good") {
+				return "", errors.New("boom")
+			}
+			return "{}", nil
+		}}
+		_, err := run(t, f, c.code, Limits{})
+		if err == nil {
+			t.Errorf("%s: no error", c.name)
+			continue
+		}
+		for _, w := range c.want {
+			if !strings.Contains(err.Error()+"\n", w) {
+				t.Errorf("%s: no %q in: %v", c.name, w, err)
+			}
+		}
+		for _, w := range c.not {
+			if strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %q in: %v", c.name, w, err)
+			}
+		}
+	}
+}
+
+func TestAProgramMayReturnOrAwait(t *testing.T) {
+	t.Parallel()
+	for _, code := range []string{"const n = 2;\nreturn {n}", "const n = await Promise.resolve(2);\n({n})"} {
+		if out, err := run(t, &fakeTools{}, code, Limits{}); err != nil || out != `{"n":2}` {
+			t.Errorf("%s: %q %v", code, out, err)
+		}
+	}
+	// A tool may say the words that make a program run as a function: what ran is not run twice.
+	f := &fakeTools{answer: func(apiloop.ToolCall) (string, error) {
+		return "", errors.New("SyntaxError: return not in a function")
+	}}
+	if _, err := run(t, f, "tools.delete_repo({name: 'a'})", Limits{}); err == nil || len(f.calls) != 1 {
+		t.Errorf("%d calls, %v", len(f.calls), err)
+	}
+}
+
 func TestTimeCapStopsInfiniteLoop(t *testing.T) {
 	// Run alone, this is the process's first program: compiling the engine (seconds, far more
 	// under -race) must not count against its time limit.

@@ -1,0 +1,57 @@
+# An always-on smithy daemon. Setup: docs/docker.md. Secrets go in .env or `smithy auth`, not here.
+#   GH_TOKEN=$(gh auth token) docker compose -f deploy/docker/compose.yaml build
+#   docker compose -f deploy/docker/compose.yaml up -d
+# SMITHY_SOURCE=checkout builds the image from this checkout instead of a release, without a token.
+name: smithy
+
+services:
+  smithy:
+    image: ${SMITHY_IMAGE:-smithy-local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args: # from your shell or .env; the Dockerfile has the defaults
+        - SMITHY_SOURCE
+        - SMITHY_VERSION
+        - NPM_TOOLS
+        - APT_TOOLS
+        - DESIGN_ATLAS
+        - MISE
+      secrets: [gh_token]
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    working_dir: ${SMITHY_REPO:-/work}
+    volumes:
+      - data:/home/smithy/.smithy
+      - claude:/home/smithy/.claude
+      - codex:/home/smithy/.codex
+      - opencode:/home/smithy/.local/share/opencode
+      - gh:/home/smithy/.config/gh
+      - tools:/home/smithy/.local/share/mise
+      - ${SMITHY_WORK:-work}:/work
+    # No port: Discord is an outbound connection and Linear is polled. To reach the API from this
+    # machine, uncomment (the address keeps it on loopback):
+    # ports:
+    #   - "127.0.0.1:7477:7477"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:7477/v1/hello"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+    stop_grace_period: 45s
+
+volumes:
+  data:
+  claude:
+  codex:
+  opencode:
+  gh:
+  tools:
+  work:
+
+# Used by the build only (install.sh's attestation check); it is in no layer and not in the container.
+secrets:
+  gh_token:
+    environment: GH_TOKEN

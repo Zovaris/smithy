@@ -15,14 +15,13 @@ func (f *chatFake) StartChat(_ context.Context, in Inbound, title string) (strin
 	f.started = append(f.started, in.Ref+"|"+title)
 	return "chat:t-" + in.Ref, nil
 }
-func (f *chatFake) HasChat() bool { return true }
 
 func TestNewChatMessageStartsASessionInItsOwnThread(t *testing.T) {
 	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
 	var got []string
-	h.Start = func(text, by string) (string, error) { got = append(got, text+"|"+by); return "s-1", nil }
+	h.Start = func(q Request) (string, error) { got = append(got, q.Text+"|"+q.By); return "s-1", nil }
 	var input []string
 	h.Input = func(s, text, by string) error { input = append(input, s+"|"+text); return nil }
 	ctx := context.Background()
@@ -47,7 +46,7 @@ func TestThreadAlreadyGivenStartsWithoutMakingOne(t *testing.T) {
 	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
-	h.Start = func(text, by string) (string, error) { return "s-2", nil }
+	h.Start = func(q Request) (string, error) { return "s-2", nil }
 	h.Handle(context.Background(), c, Inbound{Chat: true, Thread: "chat:1700.1", Text: "hi", By: "u"})
 	if len(c.started) != 0 || !h.IsChat("s-2") {
 		t.Fatalf("started %v", c.started)
@@ -58,21 +57,8 @@ func TestNotificationChannelMessageStartsNothing(t *testing.T) {
 	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
-	h.Start = func(text, by string) (string, error) { t.Fatal("started"); return "", nil }
+	h.Start = func(q Request) (string, error) { t.Fatal("started"); return "", nil }
 	h.Handle(context.Background(), c, Inbound{Text: "hello", By: "u"})
-}
-
-func TestIdeaInChatGoesToIntake(t *testing.T) {
-	t.Parallel()
-	c := &chatFake{fake: fake{name: "a"}}
-	h := hub(t, c)
-	var idea string
-	h.Intake = func(i, by string) error { idea = i; return nil }
-	h.Start = func(text, by string) (string, error) { t.Fatal("started"); return "", nil }
-	h.Handle(context.Background(), c, Inbound{Chat: true, Ref: "m1", Text: "idea: dark mode", By: "u"})
-	if idea != "dark mode" {
-		t.Fatalf("idea %q", idea)
-	}
 }
 
 func TestChatAnswerOnlyGoesToChatSessions(t *testing.T) {
@@ -89,7 +75,7 @@ func TestLongAnswerIsSplitIntoChunks(t *testing.T) {
 	t.Parallel()
 	c := &chatFake{fake: fake{name: "a"}}
 	h := hub(t, c)
-	h.Start = func(text, by string) (string, error) { return "s", nil }
+	h.Start = func(q Request) (string, error) { return "s", nil }
 	ctx := context.Background()
 	h.Handle(ctx, c, Inbound{Chat: true, Ref: "m", Text: "go", By: "u"})
 	h.Reply(ctx, "s", "1", strings.Repeat("x", ChatChunk*2+10))
@@ -120,15 +106,5 @@ func TestReplyToAskMessageAnswersInOwnWords(t *testing.T) {
 	}
 	if !strings.Contains(c.sent[0], "a=") {
 		t.Fatalf("buttons missing: %v", c.sent)
-	}
-}
-
-func TestTestSendsToBothChannels(t *testing.T) {
-	t.Parallel()
-	c := &chatFake{fake: fake{name: "a"}}
-	f := &fake{name: "b"}
-	out := hub(t, c, f).Test(context.Background())
-	if strings.Join(out, ";") != "a notifications: sent;a chat: sent;b notifications: sent" || c.sent[1][:5] != "chat:" {
-		t.Fatalf("%v %v", out, c.sent)
 	}
 }

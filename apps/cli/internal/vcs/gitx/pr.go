@@ -26,7 +26,8 @@ const prUsage = `Pull requests that follow the repo's PR template.
                                             merge a PR (default --merge) with gh or the GitHub API;
                                             refused (exit 1) unless its checks are green as smithy
                                             verify reads them: no checks, only skipped ones, a missing
-                                            required check or a push under 90s old is not green
+                                            required check or a push under 90s old is not green;
+                                            in a bot's session the tool merge does this instead
 With a template, the body must keep every heading of the template (fill them, write "N/A" when
 one doesn't apply). The title follows the commit style (smithy commit check).`
 
@@ -160,28 +161,36 @@ func PRMain(args []string) int {
 			return die(p, "body drops template headings from %s: %s", rel, strings.Join(miss, "|"))
 		}
 	}
+	_, rc := OpenPR(base, branch, title, body, draft)
+	return rc
+}
+
+// OpenPR pushes branch to origin and opens its pull request, printing the URL (without gh or a
+// token, the page that opens it). pushed is false when the push failed and there is no PR.
+func OpenPR(base, branch, title, bodyFile string, draft bool) (pushed bool, rc int) {
+	const p = "smithy pr"
 	// GitHub's "Create a pull request for ..." hint is dropped (the PR URL printed below is the one
 	// to use); every other line of the push's output is kept.
 	out, err := gitPush(branch)
 	os.Stderr.WriteString(withoutPRHint(string(out)))
 	if err != nil {
-		return code(err)
+		return false, code(err)
 	}
 	if ghx.Mode() == "none" {
 		repo, err := ghx.RepoName()
 		if err != nil {
-			return die(p, "%s; open the PR on GitHub", err)
+			return true, die(p, "%s; open the PR on GitHub", err)
 		}
 		fmt.Fprintf(os.Stderr, "smithy pr: no GitHub CLI and no GH_TOKEN: open the PR from this URL\n")
 		fmt.Println(ghx.CompareURL(repo, base, branch))
-		return 0
+		return true, 0
 	}
-	u, err := ghx.PRCreate(base, branch, title, body, draft)
+	u, err := ghx.PRCreate(base, branch, title, bodyFile, draft)
 	if err != nil {
-		return die(p, "%s", err)
+		return true, die(p, "%s", err)
 	}
 	fmt.Println(u)
-	return 0
+	return true, 0
 }
 
 func prMerge(args []string) int {
@@ -204,8 +213,13 @@ func prMerge(args []string) int {
 		die(p, use)
 		return 2
 	}
-	if why := mergeBlock(ref); why != "" {
+	cwd, _ := os.Getwd()
+	why, _, unseen := mergeBlock(ref, cwd)
+	if why != "" {
 		return die(p, "not merging %s: %s", ref, why)
+	}
+	if unseen != "" { // what nobody saw is not green; a person can look and merge there
+		return die(p, "not merging %s: %s. Look at them on GitHub, and merge it there", ref, unseen)
 	}
 	if err := ghx.PRMerge(ref, method); err != nil {
 		return die(p, "%s", err)
@@ -214,28 +228,37 @@ func prMerge(args []string) int {
 	return 0
 }
 
+// MergeBlockUnchecked is mergeBlock for one who merges with a person or a run to answer for it: none
+// is true when all that is missing is a check, because the project has none or ci.none is on.
+func MergeBlockUnchecked(ref, cwd string) (why string, none bool) {
+	why, none, _ = mergeBlock(ref, cwd)
+	return why, none
+}
+
 // mergeBlock says why a PR must not merge yet ("" when its checks are green): the same rule as
 // smithy verify, so no checks, only skipped ones, a required check missing or a push younger
-// than Grace is never green.
-func mergeBlock(ref string) string {
+// than Grace is never green. unseen is what could not be read of the checks of one that may merge.
+func mergeBlock(ref, cwd string) (why string, none bool, unseen string) {
 	var v prView
 	if err := ghx.PRView(ref, &v); err != nil {
-		return err.Error()
+		return err.Error(), false, ""
 	}
 	if jqText(v.State) != "OPEN" {
-		return "it is " + strings.ToLower(jqText(v.State))
+		return "it is " + strings.ToLower(jqText(v.State)), false, ""
 	}
 	head := jqText(v.HeadRefOid)
 	repo := PRRepo(jqText(v.URL))
-	cwd, _ := os.Getwd()
-	ci := WithNoCI(InGrace(Evaluate(v.StatusCheckRollup, Required(repo, v.BaseRefName)), PushedAt(cwd, v.HeadRefName, head), time.Now()), cwd, head)
+	required, pushed := Required(repo, v.BaseRefName), PushedAt(cwd, v.HeadRefName, head)
+	seen := Evaluate(v.StatusCheckRollup, required)
+	ci := WithNoCI(InGrace(seen, pushed, time.Now()).WithUnseen(v.ChecksUnseen), cwd, head)
+	none = len(required) == 0 && seen.State == "none" && (NoCI() || !pushed.IsZero() && time.Since(pushed) >= Grace)
 	switch {
 	case ci.State == "red":
-		return "checks red: " + strings.Join(ci.Failed, ",")
+		return "checks red: " + strings.Join(ci.Failed, ","), false, ""
 	case !ci.Green():
-		return "pending: " + ci.Why
+		return "pending: " + ci.Why, none, ""
 	}
-	return ""
+	return "", false, ci.Unseen
 }
 
 // withoutPRHint drops the remote's "Create a pull request" hint block from git push output.

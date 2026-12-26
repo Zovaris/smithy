@@ -202,7 +202,7 @@ func newDoctor(t *testing.T, tools ...string) doctorEnv {
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	writeFile(t, filepath.Join(root, "work", "AGENTS.md"), "x")
-	writeFile(t, filepath.Join(root, "config.json"), `{"models":{"codex":{"cheap":"mini","strong":"big"}}}`)
+	writeFile(t, filepath.Join(root, "config.json"), `{"roster":{"models":[{"id":"codex:openai/mini","tier":"cheap","roles":["build"]},{"id":"codex:openai/big","tier":"strong","roles":["review"]}]}}`)
 	return d
 }
 

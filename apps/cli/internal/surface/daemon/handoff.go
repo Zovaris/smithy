@@ -301,7 +301,7 @@ func (sv *Server) HandoffSession(id, to, path, by string) (Handoff, error) {
 	}
 	note := "handoff written: " + h.Path
 	if to != "" {
-		ns, err := sv.newSession("", h.Agent, h.Model, "", s.Dir, content, by)
+		ns, err := sv.newSessionIn(seat{bot: s.Bot, channel: s.Channel, routine: s.Routine}, "", h.Agent, h.Model, "", s.Dir, content, by, s.Instructions)
 		if err != nil && ns.ID == "" {
 			_, _ = sv.Append(KindSessionNotice, id, map[string]string{"text": note})
 			return h, err

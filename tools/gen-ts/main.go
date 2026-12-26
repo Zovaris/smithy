@@ -54,6 +54,22 @@ var roots = []struct{ pkg, name string }{
 	{"apps/cli/internal/surface/api", "CommitRefs"},
 	{"apps/cli/internal/surface/api", "CommitDetail"},
 	{"apps/cli/internal/surface/api", "FileSearch"},
+	{"apps/cli/internal/surface/api", "ChannelList"},
+	{"apps/cli/internal/surface/api", "ChannelEdit"},
+	{"apps/cli/internal/surface/api", "BotList"},
+	{"apps/cli/internal/surface/api", "BotEdit"},
+	{"apps/cli/internal/surface/api", "BotTokens"},
+	{"apps/cli/internal/surface/api", "ChannelsSaved"},
+	{"apps/cli/internal/surface/api", "ConnectTestResult"},
+	{"apps/cli/internal/surface/api", "ToolList"},
+	{"apps/cli/internal/surface/api", "MCPState"},
+	{"apps/cli/internal/surface/api", "MCPChange"},
+	{"apps/cli/internal/surface/api", "SkillList"},
+	{"apps/cli/internal/surface/api", "SkillText"},
+	{"apps/cli/internal/surface/api", "SkillEdit"},
+	{"apps/cli/internal/surface/api", "AppList"},
+	{"apps/cli/internal/surface/api", "AppPage"},
+	{"apps/cli/internal/surface/api", "AppLink"},
 	{"apps/cli/internal/surface/api", "StorageReport"},
 	{"apps/cli/internal/surface/api", "StorageFreed"},
 	{"apps/cli/internal/surface/api", "StorageWorktrees"},
@@ -65,7 +81,8 @@ var methods = struct{ pkg, name string }{"apps/cli/internal/surface/live", "Meth
 
 // rename gives a type a different TypeScript name (to avoid shadowing a global).
 var rename = map[string]string{"apps/cli/internal/surface/live.Error": "LiveError", "apps/cli/internal/surface/live.Msg": "LiveMsg",
-	"apps/cli/internal/work/stats.Report": "StatsReport", "apps/cli/internal/work/stats.View": "StatsView", "apps/cli/internal/work/stats.Row": "StatsRow"}
+	"apps/cli/internal/work/stats.Report": "StatsReport", "apps/cli/internal/work/stats.View": "StatsView", "apps/cli/internal/work/stats.Row": "StatsRow",
+	"apps/cli/internal/work/workflow.Record": "RunRecord"}
 
 // external types with a fixed TypeScript shape.
 var external = map[string]string{

@@ -1,0 +1,22 @@
+.components-still {
+  display: contents;
+}
+.components-diff em {
+  font-style: normal;
+  color: var(--t-ok-text);
+}
+.components-diff s {
+  text-decoration: none;
+  color: var(--t-fail-text);
+}
+.components-pop {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.components-fold {
+  margin: 0;
+  padding-top: 10px;
+  font-size: 13px;
+  color: var(--t-text-2);
+}

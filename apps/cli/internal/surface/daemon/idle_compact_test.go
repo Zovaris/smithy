@@ -49,7 +49,7 @@ func idleTestSession(t *testing.T, setting string) (*Server, *live, *compactTest
 	sv.IdleAfter = clock.after
 	r := &compactTestRunner{}
 	l := &live{s: Session{ID: "s-idle", Agent: "claude"}, runner: r, history: pairedHistory(12, "useful exchange"),
-		inbox: make(chan string, MaxQueued), compactWake: make(chan struct{}, 1), done: make(chan struct{})}
+		inbox: make(chan heard, MaxQueued), compactWake: make(chan struct{}, 1), done: make(chan struct{})}
 	sv.sessions[l.s.ID] = l
 	ctx, cancel := context.WithCancel(context.Background())
 	go sv.loop(ctx, l, l.inbox, r, l.done)
@@ -91,7 +91,7 @@ func TestIdleCompactionTimerRestartsOnActivity(t *testing.T) {
 	sv, l, r, clock, stop := idleTestSession(t, "15")
 	defer stop()
 	first := clock.next(t)
-	l.inbox <- "one more thing"
+	l.inbox <- heard{"one more thing", "local"}
 	second := clock.next(t)
 	first <- time.Now() // the wait before the message no longer counts
 	time.Sleep(50 * time.Millisecond)

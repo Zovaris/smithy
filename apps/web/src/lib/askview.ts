@@ -13,13 +13,43 @@ export function step(d: Dec, i: number): Dec {
     previews: q.previews,
     topic: q.topic,
     other: q.other === true,
+    free: !q.options?.length,
     multi: false,
   };
 }
 
+// denyOnly leaves deny as the one option of a call with a stored key: the daemon takes no approval
+// from a browser, which it cannot tell from an agent holding the same token.
+export const denyOnly = (d: Dec): Dec => (d.id.startsWith("secret:") ? { ...d, options: ["deny"] } : d);
+
 // joinAnswers is a stepped ask's one answer, as the daemon's api.JoinAnswers writes it.
 export const joinAnswers = (qs: { question: string }[], as: string[]) =>
   qs.map((q, i) => `${q.question} → ${as[i]?.trim() || "skipped"}`).join("\n");
+
+// answers is the way back: each question of an answered ask with what was answered to it.
+export function answers(d: Dec): { q: string; a: string }[] {
+  const all = d.answer ?? "";
+  const qs = (d.questions?.length ?? 0) > 1 ? d.questions! : [];
+  const at: number[] = [];
+  for (const q of qs) {
+    const i = all.indexOf(q.question + " → ", at.length ? at[at.length - 1] + 1 : 0);
+    if (i < 0) return [{ q: d.question, a: all }];
+    at.push(i);
+  }
+  if (!qs.length) return [{ q: d.question, a: all }];
+  return qs.map((q, i) => ({ q: q.question, a: all.slice(at[i] + q.question.length + 3, at[i + 1]).trim() }));
+}
+
+// isAsk is an agent's question (it takes a free answer); a warden decision, a guard or a
+// permission is a decision, and so are a call with a stored key and what a bot asks to confirm.
+export const isAsk = (d: { id: string }) => !confirms(d) && !/^(decide|guard|perm|secret):/.test(d.id);
+
+// confirms is what a bot asks a person to change: the mode, the model, a merge or a routine. It takes a button only.
+export const confirms = (d: { id: string }) => /^(mode|model|pr|routine):/.test(d.id);
+
+// takesText is whether what you type in the composer can be the answer: not for a stored key, nor for
+// what only a button may confirm.
+export const takesText = (d: { id: string }) => !confirms(d) && !d.id.startsWith("secret:");
 
 export type Opt = { label: string; desc: string; recommended: boolean };
 

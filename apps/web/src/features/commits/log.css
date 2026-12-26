@@ -1,101 +1,94 @@
-/* /commits reuses the explorer's dialog and the PR viewer's bar (explorer.css, pr.css). */
-.fx.cm-log {
-  grid-template-columns: 1fr;
-}
-.cm-row {
+.ct-row {
   display: grid;
   grid-template-columns: 8ch 1ch minmax(3ch, max-content) 1fr minmax(0, 16ch) 8ch;
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: var(--control-h);
-  padding: 0 12px;
-  border: 0;
-  background: none;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 14px;
+  text-align: start;
   color: var(--t-text-2);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
 }
-.cm-row:hover {
-  background: var(--t-raised);
+@media (hover: hover) {
+  .ct-row:hover {
+    background: var(--hover);
+  }
 }
-.cm-row.on {
-  background: var(--t-raised);
-  color: var(--t-text);
-  box-shadow: inset 2px 0 var(--t-ember);
+.ct-row.on {
+  background: var(--sel);
 }
-.cm-sha {
-  color: var(--t-ember);
+.ct-sha,
+.ct-graph,
+.ct-sig {
+  font:
+    13px "Geist Mono",
+    ui-monospace,
+    monospace;
 }
-.cm-sig {
+.ct-sha {
   color: var(--t-text-3);
 }
-.cm-sig.s-signed {
+.ct-sig.s-signed {
   color: var(--t-ok-text);
 }
-.cm-sig.s-bad {
+.ct-sig.s-bad {
   color: var(--t-fail-text);
 }
-.cm-graph {
+.ct-graph {
   white-space: pre;
   color: var(--t-text-3);
 }
-.cm-subj {
+.ct-subj {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
 }
-.cm-text {
+.ct-text,
+.ct-who {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ct-text {
   color: var(--t-text);
 }
-.cm-who {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ct-who,
+.ct-age {
+  font-size: 13px;
   color: var(--t-text-3);
 }
-.cm-age {
-  color: var(--t-text-3);
-  text-align: right;
+.ct-age {
+  text-align: end;
 }
-.cm-subj .cm-ref {
+.ct-ref {
   flex: none;
-}
-.r-head {
-  color: var(--t-ember);
-  border-color: var(--t-ember);
-}
-.r-tag {
-  color: var(--t-wait-text);
-}
-.r-remote {
-  color: var(--t-primary);
-}
-.r-branch {
-  color: var(--t-ok-text);
-}
-.cm-pick {
-  height: var(--control-h);
-  max-width: 220px;
-  border: 1px solid var(--t-line);
-  background: var(--t-card);
-  color: var(--t-text);
   font-size: 12px;
-  padding: 0 6px;
-  border-radius: var(--radius);
+  line-height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--sel);
+  color: var(--t-text-2);
 }
-@media (max-width: 640px) {
-  .cm-row {
-    grid-template-columns: 8ch 1ch 1fr 7ch;
+.ct-ref.r-head {
+  background: color-mix(in srgb, var(--t-ember) 18%, transparent);
+  color: var(--t-text);
+}
+.ct-msg {
+  margin: 0;
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  border-bottom: 1px solid var(--t-line);
+}
+@media (max-width: 720px) {
+  .ct-row {
+    grid-template-columns: 1fr 7ch;
+    height: 44px;
   }
-  .cm-graph,
-  .cm-who {
+  .ct-row > :is(.ct-sha, .ct-sig, .ct-graph, .ct-who) {
     display: none;
   }
 }

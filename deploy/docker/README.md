@@ -3,6 +3,10 @@
 A Linux image with the smithy release binary and the agent CLIs (`claude`, `codex`) installed.
 The container runs `smithy daemon` in the foreground as a non-root user (`smithy`, uid 10001).
 
+For an always-on daemon use [`compose.yaml`](compose.yaml): it keeps settings, logins and clones in
+volumes and publishes no port. [docs/docker.md](../../docs/docker.md) is the guide, with Discord and
+Linear. The rest of this page is the image by itself.
+
 ## Build
 
 smithy's `install.sh` checks the release's build attestation with `gh`, and `gh attestation verify`
@@ -14,12 +18,36 @@ GH_TOKEN=$(gh auth token) docker build -t smithy-local -f deploy/docker/Dockerfi
   --secret id=gh_token,env=GH_TOKEN .
 ```
 
+To build the binary, web app and skills from this checkout instead, without a token:
+
+```sh
+docker build -t smithy-local -f deploy/docker/Dockerfile --build-arg SMITHY_SOURCE=checkout .
+```
+
+It skips the checksum and attestation checks (there is no release to check), reports version `dev`, and
+the entry point copies the skills it was built with.
+
 Build arguments:
 
-- `SMITHY_VERSION` (default `0.31.0`): the GitHub release to install (v0.28 or later).
+- `SMITHY_SOURCE` (default `release`): `release`, or `checkout` for the code in the build context.
+- `SMITHY_VERSION` (default `0.32.0`): the GitHub release to install (v0.28 or later).
 - `AGENT_CLIS` (default `"claude codex"`): agent CLIs by catalog name. Each must be an
   `npm install -g <package>` entry in `apps/cli/internal/agent/agents/catalog/catalog.go`
   (for example `opencode`). The others (`agy`, `grok`, `cursor`) install by curl and are refused.
+- `NPM_TOOLS` (default `bun`): npm packages your projects need as commands, such as `"bun pnpm"`.
+- `APT_TOOLS` (default none): Debian packages, such as `"python3 make golang"`. Agents run as a user that
+  cannot install Debian packages, so a compiler or a library a project needs must be in the image.
+- `MISE` (a pinned version by default): [mise](https://mise.jdx.dev), which smithy uses to install the tools an
+  approved plan needs: Bun, Deno, Go, Python, uv, Java, Maven, Gradle, Zig, pnpm and Terraform. Mount a volume at
+  `/home/smithy/.local/share/mise` to keep them. Leave it empty (`MISE=`) for an image without it.
+- `DESIGN_ATLAS` (a pinned commit by default): the [Design Atlas](https://atlas.justcallmebryan.com)
+  skills (research, studio, ui, slop, voice), so agents can design and check an interface, and the headless
+  Chromium their captures need. Give a tag or commit of
+  [its repo](https://github.com/sthbryan/design-atlas) for another version, or leave it empty
+  (`DESIGN_ATLAS=`) for a smaller image without both. The skills are GPL-3.0. Chromium runs without its own
+  sandbox, which a container does not allow.
+
+A skill for one project belongs in its repo, in `.claude/skills`.
 
 The image is built for the Docker host's architecture (amd64 or arm64).
 
@@ -39,28 +67,37 @@ docker run -d --name smithy \
 The API needs the daemon token even on loopback (see Connect a client). If the Docker host already
 runs a smithy daemon on 7477, publish another host port, such as `-p 127.0.0.1:17477:7477`.
 
-Publishing without the address (`-p 7477:7477`) opens the port on every interface of the Docker
-host. Only use that deliberately. The API still refuses a request whose Host is not `localhost` or
-`127.0.0.1`, so a machine on your network gets 401 even with the token.
+Keep the `127.0.0.1`. The port is plain HTTP, so the daemon serves only the Docker host itself there and
+answers 403 to the rest, also when the port is published without the address (`-p 7477:7477`). For
+another machine see [From another machine](#from-another-machine). The 403 cannot take back a token that a
+client already sent: do not try it with the token over a network.
 
 The `smithy-data` volume keeps `~/.smithy` (config, `smithy.db`, `daemon.token`, `auth.json`)
 across restarts and re-creation. `-e ANTHROPIC_API_KEY` passes the key from your shell at run time;
 the image itself holds no keys.
 
-Mount a work folder to let agents work on your code:
-`-v "$PWD":/work`. Files they write are owned by uid 10001.
+Mount a work folder to let agents work on your code: `-v <folder>:/work`, where `<folder>` holds your
+clones (worktrees go beside a clone). On Linux it must belong to uid 10001, which owns the files
+agents write. Agent CLI logins are in `~/.claude` and `~/.codex`: add
+`-v smithy-claude:/home/smithy/.claude -v smithy-codex:/home/smithy/.codex` to keep them.
+
+The entry point installs the skills on a container's first `smithy daemon` start (it downloads them
+from the release; without network the daemon starts anyway and the next start tries again). For a CLI
+you add with `AGENT_CLIS`, run it once, then `docker exec smithy smithy skills install`.
 
 ## Supply a key
 
-Either pass it as an environment variable at run time (`-e ANTHROPIC_API_KEY`, `-e OPENAI_API_KEY`,
-`-e GEMINI_API_KEY`, `-e OPENROUTER_API_KEY`, `-e DEEPSEEK_API_KEY`), or store it in the volume:
+An agent CLI reads its own variable: pass `-e ANTHROPIC_API_KEY` for Claude Code, or sign in with
+`docker exec -it smithy claude auth login` or `codex login --device-auth`. `api:<provider>/<model>`
+sessions read only the key stored in the volume:
 
 ```sh
 docker exec -i smithy smithy auth set anthropic < ./anthropic.key
 docker exec smithy smithy auth list
 ```
 
-`auth set` reads the key from stdin only. An environment variable wins over the stored key.
+`auth set` reads the key from stdin only. For GitHub pass `-e GH_TOKEN`: `gh`, smithy and git (over
+HTTPS) all use it. Which variable each service reads: [docs/docker.md](../../docs/docker.md#secrets).
 
 ## Connect a client
 
@@ -75,8 +112,9 @@ The port takes the same token as the loopback API:
 - Every other `/v1` route needs `Authorization: Bearer <daemon.token>`, or it gets 401. Pairing
   (`/v1/pair`), webhooks (`/v1/hooks/...`) and paired devices are not served on the port: pair from
   inside the container (`docker exec`).
-- The request's Host must be `localhost` or `127.0.0.1`. That is the check loopback has always had,
-  so a client that reaches the host by its LAN address gets 401 even with the token.
+- The request must come from the Docker host, to `localhost` or `127.0.0.1`. Anything else gets 403 on
+  every route, `/v1/hello` and the web app included, so a health check from another machine or
+  container does not work: use the container's own.
 
 The token is the daemon's own key: anyone who has it controls the daemon's sessions and stored keys.
 It is `/home/smithy/.smithy/daemon.token` in the volume: 32 random bytes, written by the daemon on
@@ -95,40 +133,58 @@ docker exec -it smithy smithy            # the TUI
 docker exec smithy smithy daemon status  # pid, address, mode
 ```
 
-Pairing another machine, and `daemon.listen` with a Tailscale IP, stay separate choices: the port
-above is for a client on the Docker host, not for a remote device.
+## From another machine
+
+The published port has no TLS: over a network, the daemon token would travel in clear text. Leave the
+port on `127.0.0.1` and use one of these, which encrypt. The commands are for a container named `smithy`;
+with `compose.yaml`, run `docker compose exec smithy …` in place of `docker exec -it smithy …`:
+
+- **Your tailnet.** `docker exec -it smithy smithy remote on --tailnet` makes the daemon a device of your
+  tailnet, with HTTPS on its own `*.ts.net` name, and prints what to run on the other machine. It needs no
+  published port and no Tailscale on the host, and each device gets its own token, which you can revoke
+  ([details](../../docs/autonomous.md#daemon)).
+- **SSH**, if you can log in to the Docker host: `ssh -L 7477:127.0.0.1:7477 <docker host>`. While it runs,
+  `http://127.0.0.1:7477` on your machine is the published port, with the daemon token as above.
+- **A TLS proxy of your own** on the Docker host, in front of `127.0.0.1:7477`. It must send
+  `Host: localhost`. If it runs in another container, put both on one Docker network and list its address:
+  `docker exec smithy smithy config set daemon.trusted_proxies <address or CIDR>`, then restart. The
+  daemon serves plain HTTP to every address in that list, so list nothing that is across a network.
+
+How the daemon tells: the request's Host must be loopback, and its peer must be the container itself, its
+gateway (how Docker shows the host's own `127.0.0.1`) or a listed proxy. Where Docker runs in a VM (macOS,
+Windows) or rootless, every peer looks like the gateway, so only the Host is left. A client that goes out
+of its way to send `Host: localhost` over the network is then served, in clear text. With the port on
+`127.0.0.1` it cannot connect at all.
 
 ## Verified
 
-- `docker build` succeeds. The attestation check ran (no "not checked" message).
-- `smithy version` prints `0.31.0`; `claude --version` prints `2.1.346 (Claude Code)`;
-  `codex --version` prints `codex-cli 0.177.3`.
-- The daemon starts as the container command. `GET /v1/hello` on `127.0.0.1:7477` inside the
-  container returns `{"smithy":true,"version":"0.31.0"}`.
-- The image has no provider keys or tokens in its environment or files.
-- The port (the `SMITHY_DAEMON_LISTEN_ALL` change). The release image above predates it, so the
-  next release is the first that publishes the port. Tested with a test-only image built from a
-  linux/arm64 binary of this branch, run as `docker run -d -p 17477:7477 -v <volume>:/home/smithy/.smithy <image>`:
-  `GET /v1/hello` without a token gives 200; `GET /v1/servers` gives 401 without a token, with a
-  wrong one, and with the token under a non-loopback Host; with the token on `localhost` or
-  `127.0.0.1` it gives 200; `POST /v1/pair`, `POST /v1/pair/code` and `POST /v1/hooks/github` give
-  401 without a token. With `SMITHY_DAEMON_LISTEN_ALL=0`, the same published port gets an empty
-  reply, as before. The image's environment has no key or token.
+With v0.32.0 on linux/arm64 (Docker 28.0), using `compose.yaml` unless noted:
+
+- The build succeeds and the attestation check ran. It installs smithy 0.32.0 with its model helper
+  `smithy-ai`, Claude Code 2.1.357, Codex 0.180.0 and gh 2.108.0.
+- The daemon starts, `GET /v1/hello` answers and the health check passes. The skills are in
+  `~/.claude/skills` and `~/.agents/skills` after the first start, and a restart does not install them again.
+- After the container is re-created, the settings, stored keys, daemon token, `~/.claude`, `~/.codex`
+  and the clone are still there. The daemon also starts again after `docker kill`.
+- `docker compose stop` ends the daemon cleanly with exit code 0. A first start without network
+  starts the daemon without the skills.
+- git clones a public repo over HTTPS, commits with the `GIT_*` identity and gets `GH_TOKEN` from gh.
+- With `docker run` and the port on `127.0.0.1`: `/v1/hello` gives 200 without a token; `/v1/servers`
+  gives 200 with the token, and 401 without it or under another Host; `POST /v1/pair/code` gives 401.
+- No key or token is in the image's environment, history or files.
+
+The 403 for anything but the Docker host is newer than v0.32.0 (which gave 401 under another Host and
+checked no peer). With an image of this checkout, published with `-p 7477:7477` and with `--network host` on
+Docker 28 for Linux: the host's own `127.0.0.1` is served, another machine gets 403, also with a forged Host.
+
+[`tests/docker/e2e.sh`](../../tests/docker/e2e.sh) builds the image from the checkout and has a bot
+talk, build and merge in Discord and file an issue that is then built, re-creating the container on the way. Discord, Linear, GitHub and
+the agent CLI are stand-ins. It needs Docker and Go, no account, and takes about a minute after the
+build. It is not part of `tests/run.sh`.
 
 ## Not included
 
-- **The model helper `smithy-ai`.** v0.31.0 predates it (it was added to the release build on
-  Dec 10, after v0.31.0 was published), so no published release ships it. Without it, sessions that
-  call a provider API directly (`api:<provider>/<model>`) cannot reach a model. Sessions that run
-  through an agent CLI are not affected. Rebuild with `--build-arg SMITHY_VERSION=<release>` once a
-  release that ships it exists.
-- **Agent CLI logins.** `claude /login` and `codex login` store credentials in `~/.claude` and
-  `~/.codex`, which are not in the volume. They are lost with the container. Use the API key
-  environment variables, or add volumes for those directories.
-- **Skills.** `smithy skills install` found no harness at build time. Run
-  `docker exec smithy smithy skills install` once the container is up.
-- **Tailscale, cloudflared, the desktop app, the web UI build, and the Go source.** The image
-  runs the release binary.
+- **A sandbox for workers.** `auto.sandbox native` needs bubblewrap and socat, which are not installed.
+- **An ssh client.** git reaches GitHub over HTTPS.
+- **Tailscale, cloudflared, the desktop app and the Go source.** The image runs a built binary.
 - **Agent CLIs other than the defaults.** Add them with `AGENT_CLIS` (npm-installable only).
-- **gh** stays in the image (it was installed for the attestation check). Nothing in it is a
-  credential.

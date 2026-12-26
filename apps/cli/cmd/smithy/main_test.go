@@ -162,7 +162,7 @@ func TestUsageMistakesAndSilentFailures(t *testing.T) {
 		{repo, []string{"comments", "no/such/file.go"}, 2, "no/such/file.go"},
 		{repo, []string{"commit", "fix: x"}, 2, "paths"},
 		{repo, []string{"skills", "no-such-skill"}, 1, "no-such-skill"},
-		{repo, []string{"config", "model", "cheap"}, 3, "cheap"},
+		{repo, []string{"config", "set-model", "cheap", "haiku"}, 2, "smithy roster"},
 		{repo, []string{"tasks", "where"}, 3, "no task dir"},
 		{repo, []string{"cards", "get", "b", "01"}, 1, "no card"},
 		{repo, []string{"wait", "bogus:1"}, 2, "bogus:1"},

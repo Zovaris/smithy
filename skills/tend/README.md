@@ -17,10 +17,10 @@ Started by you (by name, the way your harness starts skills), or by smelt and wa
 
 ## How it works
 
-- Routine work (reading state, reruns, rebases, replies) runs on your cheap model; real code
-  fixes go to a fresh subagent on the strong one.
+- Reading state, reruns and rebases are commands, with no model; real code fixes go to a fresh
+  agent on a strong model.
 - Waiting on CI is one `smithy wait pr:<pr-url>`: no tokens until something happens.
-- A flaky test is rerun once; a second real failure, an unsafe conflict or a decision that is
+- A red run is rerun up to twice, and reported as flaky when it passes; a second real failure, an unsafe conflict or a decision that is
   yours comes back as `needs you <url>: <why>`.
 - Merges only when told the PR is `merge auto`; into the production branch only with your yes
   for that PR.

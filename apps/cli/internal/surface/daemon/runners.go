@@ -42,6 +42,9 @@ func DefaultRunner(agent, model, dir, sessionDir string) (Runner, error) {
 	if err != nil {
 		return nil, err
 	}
+	if agent == "" {
+		agent = agents.DefaultCLI(os.Getenv) // its name tells how to read its output and continue its session
+	}
 	return &cliRunner{exe: exe, agent: agent, model: model, dir: dir, sdir: sessionDir}, nil
 }
 
@@ -53,10 +56,22 @@ type apiRunner struct {
 	msgs    []apiloop.Message
 	first   string // the session's first message, which ranks its memory block
 	tasks   apiloop.Tools
-	role    *roleChain // the chain a role session falls back along; nil for a named agent
-	cli     *cliRunner // the CLI entry the chain moved to, which runs the turns from then on
-	side    bool       // a /btw side question
-	sideMax int        // the side reply's token limit; 0 is 1024
+	model   apiloop.Tools        // the tool model, for a chat session only
+	apps    func() apiloop.Tools // the user's connected apps, when this session may use one now
+	role    *roleChain           // the chain a role session falls back along; nil for a named agent
+	cli     *cliRunner           // the CLI entry the chain moved to, which runs the turns from then on
+	side    bool                 // a /btw side question
+	sideMax int                  // the side reply's token limit; 0 is 1024
+	instr   string               // the chat channel's standing instructions
+	listener
+	told told // what msgs were told of the person
+}
+
+// SetInstructions adds a chat channel's standing instructions to the system prompt.
+func (r *apiRunner) SetInstructions(s string) { r.instr = s }
+
+func (r *apiRunner) system() string {
+	return withInstructions(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.instr)
 }
 
 func (r *apiRunner) Close() { r.chat.Close() }
@@ -87,7 +102,7 @@ func (r *apiRunner) moveTo(e roles.Entry) {
 		r.chatErr = err
 		return
 	}
-	r.cli = &cliRunner{exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side}
+	r.cli = &cliRunner{listener: r.listener, exe: exe, agent: agent, model: e.Model, provider: provider, dir: r.dir, sdir: r.sdir, side: r.side, instr: r.instr}
 	if r.side {
 		r.cli.readonly, r.cli.effort, r.cli.noTools = true, "low", true
 	}
@@ -146,7 +161,7 @@ func (r *apiRunner) ResetContext(history []Exchange) {
 			msgs = append(msgs, apiloop.Message{Role: apiloop.RoleAssistant, Parts: []apiloop.Part{{Text: x.Text}}})
 		}
 	}
-	r.msgs = msgs
+	r.msgs, r.told = msgs, told{}
 }
 
 func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
@@ -156,6 +171,7 @@ func (r *apiRunner) Turn(ctx context.Context, msg string, history []Exchange, e 
 	return r.role.walk(func() (string, string, error) {
 		return r.attempt(ctx, func() (string, error) {
 			if r.cli != nil {
+				r.cli.listener = r.listener
 				return r.cli.turnOnce(ctx, msg, history, e)
 			}
 			return r.turnOnce(ctx, msg, history, e)
@@ -173,16 +189,25 @@ func (r *apiRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 			r.first = history[0].Text
 		}
 	}
-	req := apiloop.Request{Model: r.chat.Model, System: withMemory(SystemPrompt("api:", hasRunCode(r.chat.Tools)), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(msg))}
+	who, now := r.before(r.told, len(history))
+	req := apiloop.Request{Model: r.chat.Model, System: withMemory(r.system(), r.dir, r.first), Messages: append(r.msgs, apiloop.UserText(who+msg))}
 	s := &apiSink{e: e}
 	tl := r.chat.Tools
 	if r.tasks != nil && tl != nil {
 		tl = agents.Join(tl, r.tasks)
 	}
+	if r.model != nil && tl != nil && r.instr != "" {
+		tl = agents.Join(tl, r.model)
+	}
+	if r.apps != nil && tl != nil {
+		if apps := r.apps(); apps != nil {
+			tl = agents.Join(tl, apps)
+		}
+	}
 	t := &askTools{Tools: tl, hard: r.chat.Hard, e: e}
 	res, err := apiloop.Run(ctx, r.chat.Provider, req, t, s, agents.LimitOptions(apiloop.Options{Provider: r.chat.Name}, r.chat.Name, r.chat.Model))
 	if len(res.Messages) > 0 {
-		r.msgs = res.Messages
+		r.msgs, r.told = res.Messages, now
 	}
 	return s.reply.String(), err
 }
@@ -222,6 +247,11 @@ type apiSink struct {
 
 func (s *apiSink) Text(t string) { s.reply.WriteString(t); s.e.Text(t) }
 
+// ToolStart is called by the loop right before it runs a call.
+func (s *apiSink) ToolStart(c apiloop.ToolCall) {
+	toolStart(s.e, ToolEvent{ID: c.ID, Name: c.Name, Args: c.Args})
+}
+
 func (s *apiSink) Tool(c apiloop.ToolCall, r apiloop.ToolResult) {
 	s.e.Tool(ToolEvent{ID: c.ID, Name: c.Name, Args: c.Args, Output: r.Output, IsError: r.IsError})
 }
@@ -231,9 +261,11 @@ func (s *apiSink) Permission(apiloop.ToolCall, bool, string) {}
 func (s *apiSink) Usage(u usage.Usage) { s.e.Usage(u) }
 
 type cliRunner struct {
+	skills                       []string // of the bot, for agents.BotSkillsEnv
 	exe, agent, model, dir, sdir string
 	effort                       string
 	busID, busKey                string
+	mergeWay                     func() string // why its gh does not merge, "" when it may; nil: it may
 	n                            int
 	readonly                     bool
 	noTools                      bool // a /btw side question: claude runs with no tools at all
@@ -244,7 +276,17 @@ type cliRunner struct {
 	role                         *roleChain // the chain a role session falls back along; nil for a named agent
 	lastLog                      string     // the last turn's log, read for a usage limit
 	hook                         func() ([]string, func())
+	apps                         func() bool
+	instr                        string // the chat channel's standing instructions
+	listener
+	told told // what the harness session was told of the person
 }
+
+// SetInstructions adds a chat channel's standing instructions to the system prompt.
+func (r *cliRunner) SetInstructions(s string) { r.instr = s }
+
+// SetSkills links the bot's own skills into the turns, besides those of kit.skills.
+func (r *cliRunner) SetSkills(names []string) { r.skills = names }
 
 // SetHook gives PTY turns a status hook: issue returns its env and the call that revokes it.
 func (r *cliRunner) SetHook(issue func() ([]string, func())) { r.hook = issue }
@@ -360,6 +402,12 @@ func (c *roleChain) walk(attempt func() (string, string, error), move func(roles
 // the smithy MCP server's send, inbox and start tools.
 func (r *cliRunner) SetBus(id, key string) { r.busID, r.busKey = id, key }
 
+// SetMergeWay says, at each turn, how the session merges instead of with gh (mergeWay).
+func (r *cliRunner) SetMergeWay(way func() string) { r.mergeWay = way }
+
+// SetApps says, at each turn, whether the session may use one of the user's connected apps.
+func (r *cliRunner) SetApps(has func() bool) { r.apps = has }
+
 func (r *cliRunner) Close() {}
 
 const stopGrace = 5 * time.Second
@@ -436,9 +484,18 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	}
 	if r.busKey != "" {
 		env = append(env, "SMITHY_SESSION="+r.busID, "SMITHY_SESSION_KEY="+r.busKey)
+		if r.apps != nil && r.apps() {
+			env = append(env, agents.AppsEnv+"=1")
+		}
+		if r.instr != "" {
+			env = append(env, agents.ChatEnv+"=1")
+			if len(r.skills) > 0 {
+				env = append(env, agents.BotSkillsEnv+"="+strings.Join(r.skills, ","))
+			}
+		}
 	}
 	if r.readonly {
-		env = append(env, "AGENT_PROTOCOL=cli", "AGENT_CMD=", "SMITHY_SESSION=", "SMITHY_SESSION_KEY=")
+		env = append(env, "AGENT_PROTOCOL=cli", "AGENT_CMD=", "SMITHY_SESSION=", "SMITHY_SESSION_KEY=", agents.ChatEnv+"=")
 	}
 	if r.agent == "codex" {
 		args := "--skip-git-repo-check"
@@ -459,21 +516,56 @@ func (r *cliRunner) turnEnv(lastMessage string) []string {
 	if r.agent == "claude" && r.noTools {
 		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence")
 	} else if r.agent == "claude" {
-		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(SystemPrompt(r.agent, false)))
+		env = append(env, "AGENT_ARGS=--output-format stream-json --verbose --append-system-prompt "+quoteArg(withInstructions(SystemPrompt(r.agent, false), r.instr)))
 	}
-	return append(env, "PATH="+agents.CLIPath(os.Getenv("PATH"), os.Getenv))
+	path := agents.CLIPath(os.Getenv("PATH"), os.Getenv)
+	if r.busKey != "" && r.mergeWay != nil && !r.readonly {
+		if why := r.mergeWay(); why != "" {
+			path = gatedPath(r.sdir, path, why)
+		}
+	}
+	return append(env, "PATH="+path)
 }
 
+// turnOnce runs one turn: in the harness session the last turn left when that still fits the
+// conversation, else in a new one that gets the conversation pasted.
 func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange, e Emit) (string, error) {
+	if s, unseen, ok := r.resumable(history); ok {
+		reply, err := r.turnIn(ctx, msg, history, unseen, &s, e)
+		if !errors.Is(err, errLostSession) {
+			return reply, err
+		}
+	}
+	return r.turnIn(ctx, msg, history, nil, nil, e)
+}
+
+// turnIn is one try of a turn: in the harness session prev with only what it has not seen, or in
+// a new one when prev is nil.
+func (r *cliRunner) turnIn(ctx context.Context, msg string, history, unseen []Exchange, prev *harnessSession, e Emit) (string, error) {
 	r.n++
 	base := filepath.Join(r.sdir, "turn-"+strconv.Itoa(r.n))
 	prompt, log := base+".prompt.md", base+".log"
 	r.lastLog = log
 	limit := transcriptCap(r.agent, r.model)
-	if err := os.WriteFile(prompt, []byte(withSystem(r.agent, false, cliPrompt(history, msg, limit))), 0o600); err != nil {
+	body := unseenPrompt(unseen, msg, limit)
+	was := told{}
+	if prev != nil {
+		was = prev.Told
+	}
+	var who string
+	who, r.told = r.before(was, len(history))
+	body = who + body
+	if prev == nil {
+		body = withSystem(r.agent, false, r.instr, who+cliPrompt(history, msg, limit))
+	}
+	if err := os.WriteFile(prompt, []byte(body), 0o600); err != nil {
 		return "", err
 	}
+	_ = os.Remove(agents.SessionFile(log))
 	args := []string{"agent"}
+	if prev != nil {
+		args = append(args, "--resume", prev.ID)
+	}
 	if r.readonly {
 		args = append(args, "--readonly")
 	}
@@ -512,7 +604,9 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 	var agyWarningSeen, codexWarningSeen bool
 	var codexUsage *usage.Usage
 	var codexStart time.Time
+	codex := codexTools{}
 	var codexError string
+	var held []byte // plain text of a continued JSON run: it may only say that the session is gone
 	follow := func(all bool) {
 		f, err := os.Open(log)
 		if err != nil {
@@ -535,6 +629,7 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 				if codexStarted(l) {
 					codexStart = time.Now()
 				}
+				codex.line(l, e, time.Now())
 				if u, message := codexTurnUpdate(l); u != nil {
 					u.GenMS = codexGen(codexStart, time.Now())
 					codexUsage = u
@@ -564,11 +659,14 @@ func (r *cliRunner) turnOnce(ctx context.Context, msg string, history []Exchange
 					}
 				}
 			}
-			if !bytes.HasPrefix(l, []byte(`{"type":`)) {
+			// claude does not always print "type" first, so its result is told by what it holds.
+			if _, _, result := usage.FromClaude(l); !result && !bytes.HasPrefix(l, []byte(`{"type":`)) {
 				keep = append(keep, l...)
 			}
 		}
-		if len(keep) > 0 {
+		if prev != nil && (cs != nil || oc != nil) {
+			held = append(held, keep...)
+		} else if len(keep) > 0 {
 			e.Text(string(keep))
 		}
 	}
@@ -594,17 +692,30 @@ loop:
 		}
 	}
 	follow(true)
+	var exit *exec.ExitError
+	if prev != nil && ctx.Err() == nil && errors.As(werr, &exit) && exit.ExitCode() == agents.ExitLost {
+		r.forgetSession()
+		return "", errLostSession
+	}
+	if len(held) > 0 {
+		e.Text(string(held))
+	}
+	var spent *usage.Usage
 	if codexUsage != nil {
-		e.Usage(*codexUsage)
+		spent = codexUsage
 	} else if cs != nil && cs.usage != nil {
-		e.Usage(*cs.usage)
+		spent = cs.usage
 	} else if oc != nil && oc.usage != nil {
-		e.Usage(*oc.usage)
+		spent = oc.usage
 	} else if u, ok := usage.Read(log); ok {
-		e.Usage(u)
+		spent = &u
+	}
+	total := r.turnCost(prev, spent)
+	if spent != nil {
+		e.Usage(*spent)
 	}
 	var out capped
-	out.n = MaxPlanOutput
+	out.n = maxOutput
 	if f, err := os.Open(log); err == nil {
 		_, _ = io.Copy(&out, f)
 		f.Close()
@@ -636,12 +747,17 @@ loop:
 				return "", fmt.Errorf("read final answer: %w", err)
 			}
 			defer answer.Close()
-			b, err := io.ReadAll(io.LimitReader(answer, MaxPlanOutput))
+			b, err := io.ReadAll(io.LimitReader(answer, maxOutput))
 			if err != nil {
 				return "", err
 			}
 			reply = string(b)
 		}
+	}
+	if werr != nil && ctx.Err() == nil {
+		r.forgetSession() // a session that fails must not fail every message after it
+	} else {
+		r.keepSession(agents.ReadSession(log), msg, reply, len(history), summaryOf(history), total)
 	}
 	if ctx.Err() != nil {
 		return reply, ctx.Err()
@@ -651,10 +767,16 @@ loop:
 		if oc != nil {
 			streamErr = oc.err
 		}
+		if cs != nil {
+			streamErr = cs.result // a run that fails says why in its result
+		}
 		return reply, turnError(errOut.b.String(), streamErr, werr)
 	}
 	return reply, nil
 }
+
+// compactDir starts the name of the temporary folder a compaction runs in.
+const compactDir = "smithy-compact-"
 
 func (r *cliRunner) Compact(ctx context.Context, history []Exchange, e Emit) (string, error) {
 	switch r.agent {
@@ -662,7 +784,7 @@ func (r *cliRunner) Compact(ctx context.Context, history []Exchange, e Emit) (st
 	default:
 		return "", errors.New("this agent does not support context compaction")
 	}
-	dir, err := os.MkdirTemp("", "smithy-compact-")
+	dir, err := os.MkdirTemp("", compactDir)
 	if err != nil {
 		return "", err
 	}

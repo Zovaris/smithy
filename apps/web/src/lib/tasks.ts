@@ -1,6 +1,6 @@
 // The Board's data: a project's local task files (`smithy tasks`), read and moved through the
 // daemon. A card's column is its Status line; moving it rewrites that line in the file.
-import { api } from "./auth";
+import { getJSON, send } from "./client";
 
 export type { TaskBoard, TaskCard, TaskList } from "./api.gen";
 import type { TaskBoard, TaskCard, TaskList } from "./api.gen";
@@ -12,24 +12,13 @@ export const COLUMNS = [
   { id: "dropped", label: "Dropped", empty: "Nothing dropped." },
 ];
 
-export async function loadTasks(project = ""): Promise<TaskBoard> {
-  const r = await api(
+export function loadTasks(project = ""): Promise<TaskBoard> {
+  return getJSON<TaskBoard>(
     "/v1/tasks" + (project === "*" ? "?all=1" : project ? "?project=" + encodeURIComponent(project) : ""),
   );
-  if (!r.ok) throw new Error(`tasks: HTTP ${r.status}`);
-  return r.json();
 }
 
-export async function moveTask(file: string, status: string): Promise<TaskCard> {
-  const r = await api("/v1/tasks/status", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ file, status }),
-  });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(b.error || `HTTP ${r.status}`);
-  return b;
-}
+export const moveTask = (file: string, status: string) => send<TaskCard>("PUT", "/v1/tasks/status", { file, status });
 
 // moved is the board with one card in a new column, shown at once while the daemon writes the file.
 export function moved(b: TaskBoard, file: string, status: string): TaskBoard {
@@ -39,11 +28,16 @@ export function moved(b: TaskBoard, file: string, status: string): TaskBoard {
   };
 }
 
-// blocked reports whether a todo task still waits on a blocker that is not done or dropped.
-export function blocked(l: TaskList, t: TaskCard): boolean {
-  if (t.status !== "todo") return false;
-  const closed = new Set(l.tasks.filter((x) => x.status === "done" || x.status === "dropped").map((x) => Number(x.nn)));
-  return t.blockers.some((n) => !closed.has(Number(n)));
+// waits says why a todo task cannot start yet: the tasks before it that are not done or dropped. ""
+// when it can, or when it started already.
+export function waits(l: Pick<TaskList, "tasks">, t: TaskCard): string {
+  if (t.status !== "todo") return "";
+  const of = (n: string) => l.tasks.find((x) => Number(x.nn) === Number(n));
+  const open = t.blockers.filter((n) => !/^(done|dropped)$/.test(of(n)?.status ?? ""));
+  if (!open.length) return "";
+  if (open.length > 1) return `Waits for tasks ${open.slice(0, -1).join(", ")} and ${open.at(-1)}`;
+  const one = of(open[0]);
+  return `Waits for task ${open[0]}, ` + (one ? one.title : "which is not in this list");
 }
 
 // rel is a task file's path from its project folder, how the card names its file.

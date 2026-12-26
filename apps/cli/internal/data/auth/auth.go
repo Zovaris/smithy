@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -30,7 +32,8 @@ from arguments; in a terminal it prompts with echo off. The env var named by <se
 bind lets the egress proxy (smithy proxy serve, smithy mcp's secret tool) send the key to host for METHODS (comma
 list, default GET,HEAD) in --header (default Authorization) as "<prefix> <key>"; bind again to add
 a host. A worker calls http://127.0.0.1:8877/s/<service>/<path> (or the secret tool) and never sees the key.
-ask on holds the other write methods until you run smithy proxy approve <id> (denied after a timeout).`
+ask on holds the other write methods until you approve each one: in the TUI, in a chat app or with
+smithy proxy approve <id> (denied after a timeout).`
 
 type entry struct {
 	Key string `json:"key"`
@@ -164,14 +167,29 @@ func Get(svc string) (key, from string, err error) {
 // Stored is service's key from the auth file only, never an env var (whose name a repo's
 // <service>.key_env could pick). No key or an unreadable file is "".
 func Stored(svc string) string {
-	if check(svc) != nil {
-		return ""
+	k, _ := FromFile(svc)
+	return k
+}
+
+// FromFile is Stored with the reason a file could not be read.
+func FromFile(svc string) (string, error) {
+	if err := check(svc); err != nil {
+		return "", err
 	}
 	m, err := read()
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return strings.TrimSpace(m[svc].Key)
+	return strings.TrimSpace(m[svc].Key), nil
+}
+
+// Names are the services with a stored key, sorted.
+func Names() ([]string, error) {
+	m, err := read()
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(m)), nil
 }
 
 // Set stores service's key, atomically, mode 0600.

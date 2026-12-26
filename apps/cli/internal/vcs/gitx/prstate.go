@@ -70,6 +70,7 @@ type stateView struct {
 	Mergeable         any      `json:"mergeable"`
 	ReviewDecision    any      `json:"reviewDecision"`
 	StatusCheckRollup []Rollup `json:"statusCheckRollup"`
+	ChecksUnseen      string   `json:"checksUnseen"`
 	HeadRefName       any      `json:"headRefName"`
 	BaseRefName       any      `json:"baseRefName"`
 	HeadOwner         *struct {
@@ -129,7 +130,10 @@ func SummarizeAt(view, thr, cmp []byte, required []string, pushed, now time.Time
 	if err := decode(cmp, &c); err != nil {
 		return PRState{}, fmt.Errorf("compare: %w", err)
 	}
-	ci := InGrace(Evaluate(v.StatusCheckRollup, required), pushed, now)
+	ci := InGrace(Evaluate(v.StatusCheckRollup, required), pushed, now).WithUnseen(v.ChecksUnseen)
+	if ci.Green() {
+		ci.Why = ci.Unseen
+	}
 	unresolved := 0
 	for _, n := range t.Data.Repository.PullRequest.ReviewThreads.Nodes {
 		if !n.IsResolved {

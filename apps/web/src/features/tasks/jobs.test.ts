@@ -41,6 +41,9 @@ describe("background tasks", () => {
     expect(status(job("j1", "running", 1))).toBe("running");
     expect(status(job("j1", "failed", 1, { code: 2 }))).toBe("exit 2");
     expect(status(job("j1", "stopped", 1, { code: -1, error: "stopped" }))).toBe("stopped");
-    expect(ended(job("j1", "done", 1))).toBe("Task j1 finished: make j1");
+    expect(ended(job("j1", "done", 1, { took_ms: 9000 }))).toBe("Finished: make j1");
+    expect(ended(job("j1", "failed", 1, { took_ms: 9000 }))).toBe("Failed: make j1");
+    expect(ended(job("j1", "done", 1, { took_ms: 90 }))).toBe("");
+    expect(ended(job("j1", "stopped", 1, { took_ms: 9000 }))).toBe("");
   });
 });

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func withRoster(t *testing.T, raw string) {
@@ -54,10 +55,10 @@ func TestRoutePrintsRoleTierAndRosterModel(t *testing.T) {
 	}
 }
 
-func TestRouteWithoutRosterKeepsTierModels(t *testing.T) {
+func TestRouteWithoutRosterNamesNoModel(t *testing.T) {
 	withRoster(t, "")
 	c, out := routeOut(t, "--text", "fix a typo in README")
-	if c != 0 || !strings.HasPrefix(out, "cheap - ") {
+	if c != 0 || !strings.HasPrefix(out, "cheap - ") || !strings.Contains(out, "no roster: ask the user once") {
 		t.Errorf("no roster = %d %q", c, out)
 	}
 }
@@ -85,7 +86,7 @@ func TestRosterPlanWalksFallbackAndLogsSession(t *testing.T) {
 }
 
 func TestTierRole(t *testing.T) {
-	for in, want := range map[string][2]string{"cheap": {"build", "cheap"}, "strong": {"build", "strong"}, "decisions": {"decide", "top"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
+	for in, want := range map[string][2]string{"decide": {"decide", "top"}, "main": {"orchestrate", "strong"}, "review": {"review", "cheap"}} {
 		r, tier := rosterRole(in, "")
 		if r != want[0] || tier != want[1] {
 			t.Errorf("%s = %s %s", in, r, tier)
@@ -105,7 +106,7 @@ func TestRouteDecideIsTop(t *testing.T) {
 }
 
 func TestRunModelWalksTheEntrysFallback(t *testing.T) {
-	p, home := roleSetup(t, "cheap", "codex")
+	p, home := roleSetup(t, "main", "codex")
 	os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roster":{"models":[
  {"id":"claude:anthropic/opus","tier":"strong","roles":["build"],"fallback":["codex:openai/gpt-5"]},
  {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]}]}}`), 0o600)
@@ -118,5 +119,33 @@ func TestRunModelWalksTheEntrysFallback(t *testing.T) {
 	}
 	if len(tries) != 2 || !strings.Contains(tries[0], "claude:anthropic/opus") || !strings.Contains(tries[0], "usage limit") || !strings.Contains(tries[1], "codex:openai/gpt-5") {
 		t.Errorf("tries = %q", tries)
+	}
+}
+
+// A --bg run starts again under a supervisor, which has to end on the model the first one picked.
+func TestBackgroundRunKeepsTheAskedModel(t *testing.T) {
+	for _, args := range [][]string{
+		{"--role", "build", "--model", "strong"},
+		{"--model", "strong"},
+		{"--model", "codex:openai/gpt-5"},
+		{"--role", "build", "--model", "codex:openai/gpt-5"},
+	} {
+		p, home := roleSetup(t, "main", "codex")
+		os.WriteFile(filepath.Join(home, "config.json"), []byte(`{"kit":{"mcp":"false"},"roster":{"models":[
+ {"id":"claude:anthropic/haiku","tier":"cheap","roles":["build"]},
+ {"id":"codex:openai/gpt-5","tier":"strong","roles":["build"]}]}}`), 0o600)
+		t.Setenv("SMITHY_TEST_AGENT_MAIN", "1")
+		log := filepath.Join(t.TempDir(), "run.log")
+		if rc, _, errOut := capture(t, func() int { return AgentMain(append(append([]string{"--bg", "--log", log}, args...), p)) }); rc != 0 {
+			t.Fatalf("%q: rc %d %s", args, rc, errOut)
+		}
+		got := ""
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && !strings.Contains(got, "answered"); time.Sleep(50 * time.Millisecond) {
+			b, _ := os.ReadFile(log)
+			got = string(b)
+		}
+		if !strings.Contains(got, "codex answered") {
+			t.Errorf("%q ran %q, want codex", args, got)
+		}
 	}
 }

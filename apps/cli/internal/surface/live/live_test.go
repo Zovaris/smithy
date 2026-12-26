@@ -299,7 +299,7 @@ func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
 	for i := int64(1); i <= 450; i++ {
 		stored = append(stored, Item{Seq: i, Data: i})
 	}
-	h.Backlog = func(topic string, since int64) ([]Item, bool) {
+	h.Backlog = func(topic string, since int64, _ bool) ([]Item, bool) {
 		if topic != "events" {
 			return nil, false
 		}
@@ -330,6 +330,38 @@ func TestBacklogBatchesAndSkipsWhatItSent(t *testing.T) {
 	}
 	if h.PublishAt("events", 3, 3) != 0 {
 		t.Fatal("old seq published")
+	}
+}
+
+// A compact backlog is only good whole: until its last batch the client is told it has nothing new.
+// However long, it takes one place in the queue, so it never drops the client that asked for it.
+func TestCompactBacklogIsWholeOrNothing(t *testing.T) {
+	t.Parallel()
+	h := NewHub()
+	n := int64(Batch*(Queue+20) + 1)
+	h.Backlog = func(_ string, since int64, compact bool) ([]Item, bool) {
+		if !compact {
+			t.Error("compact was not passed on")
+		}
+		var items []Item
+		for i := since + 1; i <= n; i++ {
+			items = append(items, Item{Seq: i, Data: i})
+		}
+		return items, true
+	}
+	c := dial(t, serve(t, h))
+	c.call("subscribe", SubscribeParams{Topics: []string{"events"}, Since: map[string]int64{"events": 5}, Compact: true})
+	rep, pushed := c.reply()
+	if rep.Error != nil || len(pushed) != Queue+20 {
+		t.Fatalf("%d batches, %+v", len(pushed), rep)
+	}
+	for i, m := range pushed {
+		if want := map[bool]int64{true: n, false: 5}[i == len(pushed)-1]; m.Seq != want {
+			t.Fatalf("batch %d says %d, want %d", i, m.Seq, want)
+		}
+	}
+	if h.Stats().Dropped != 0 {
+		t.Fatal("dropped")
 	}
 }
 

@@ -76,7 +76,7 @@ func (sv *Server) CutSession(ctx context.Context, id string) (Session, error) {
 		return Session{}, err
 	}
 	now := time.Now().UTC()
-	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir,
+	s := Session{ID: fid, Agent: p.Agent, Model: p.Model, Role: p.Role, Provider: p.Provider, Effort: p.Effort, Dir: p.Dir, Instructions: p.Instructions, Bot: p.Bot,
 		Title: p.Title, Status: StatusDone, Created: now, Updated: now, Active: now, CutFrom: id}
 	f := &live{s: s}
 	sv.mu.Lock()

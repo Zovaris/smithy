@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/usage"
+	"github.com/Zovaris/smithy/apps/cli/internal/work/auto"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/events"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/tasks"
 )
@@ -65,7 +66,6 @@ func TestReviewHintUsesTheGatedMerge(t *testing.T) {
 }
 
 func TestHistoryGroupsPastDays(t *testing.T) {
-	time.Local = time.UTC
 	cost := 1.25
 	day := func(d, h int) time.Time {
 		return fixedNow.AddDate(0, 0, -d).Truncate(24 * time.Hour).Add(time.Duration(h) * time.Hour)
@@ -80,7 +80,7 @@ func TestHistoryGroupsPastDays(t *testing.T) {
 		{T: day(0, 10), Kind: "merged", Batch: "c", Item: "03", PR: "https://github.com/o/r/pull/4"},
 	}
 	var got []string
-	for _, r := range historyRows(Snapshot{At: fixedNow, History: es}) {
+	for _, r := range historyRows(Snapshot{At: fixedNow, Events: es}) {
 		got = append(got, strings.Join(r.Cells, "|"))
 	}
 	want := []string{
@@ -128,21 +128,71 @@ func TestEmptyViewsSendRowsAsAnEmptyList(t *testing.T) {
 
 func TestOverviewCountsCarryThePreviousDay(t *testing.T) {
 	h := func(n int) time.Time { return fixedNow.Add(-time.Duration(n) * time.Hour) }
-	s := Snapshot{At: fixedNow, Events: []events.Event{
-		{T: h(30), Kind: "launched"}, {T: h(40), Kind: "launched"}, {T: h(30), Kind: "merged"},
-		{T: h(2), Kind: "launched"}, {T: h(60), Kind: "launched"},
+	s := Snapshot{At: fixedNow, First: h(60), Events: []events.Event{
+		{T: h(60), Kind: "launched"}, {T: h(40), Kind: "launched"}, {T: h(30), Kind: "launched"}, {T: h(30), Kind: "merged"},
+		{T: h(2), Kind: "launched"},
 	}}
 	got := map[string][2]string{}
 	for _, r := range overviewRows(s) {
 		got[r.Cells[0]] = [2]string{r.Cells[1], r.Prev}
 	}
-	if g := got["launched, last 24 h"]; g != [2]string{"1", "2"} {
+	if g := got["launched, last 24 hours"]; g != [2]string{"1", "2"} {
 		t.Errorf("launched: %q, want 1 now and 2 the day before", g)
 	}
-	if g := got["done, last 24 h"]; g != [2]string{"0", "1"} {
+	if g := got["done, last 24 hours"]; g != [2]string{"0", "1"} {
 		t.Errorf("done: %q, want 0 now and 1 the day before", g)
 	}
 	if g := got["working"]; g[1] != "" {
 		t.Errorf("working has no earlier period, got prev %q", g[1])
+	}
+}
+
+// A spec run is in Incoming under its own heading and in the day's cap, never among the builds.
+func TestSpecsAreNotShownAsBuilds(t *testing.T) {
+	base := Snapshot{At: fixedNow, Watcher: Watcher{Today: 1, Cap: 2}}
+	text := func(s Snapshot) string {
+		b, _ := json.Marshal(Build(s).Views)
+		return string(b)
+	}
+	if got := text(base); strings.Contains(strings.ToLower(got), "spec") {
+		t.Errorf("no specs, yet it names them: %s", got)
+	}
+	s := base
+	s.Watcher.Specs = 1
+	s.Watcher.Serve.State = "running"
+	s.Specs = []auto.SpecIssue{{Source: "linear", ID: "TK-7", Title: "Fix login", Stage: "running", Since: fixedNow.Add(-time.Minute)}, {Source: "linear", ID: "TK-8", Title: "Next", Stage: "waiting", Since: fixedNow}}
+	s.Events = []events.Event{{T: fixedNow, Kind: "spec_started", Source: "linear", ID: "TK-7", Detail: "Fix login"}}
+	rows := incomingRows(s)
+	if len(rows) != 3 || !rows[0].Head || rows[1].Cells[1] != "writing the spec: Fix login" || rows[2].Cells[1] != "waiting for its spec: Next" {
+		t.Errorf("incoming = %+v", rows)
+	}
+	if n := len(agentRows(s)); n != 0 {
+		t.Errorf("%d agents", n)
+	}
+	got := map[string]Row{}
+	for _, r := range overviewRows(s) {
+		got[r.Cells[0]] = r
+	}
+	if got["launched today"].Cells[1] != "1 / 2" || got["launched today"].Tone != "warn" || got["specs today"].Cells[1] != "1, in the same daily cap" || got["launched, last 24 hours"].Cells[1] != "0" {
+		t.Errorf("overview = %+v", got)
+	}
+	if r := activityRows(s); r[0].Cells[2] != "TK-7 Fix login" {
+		t.Errorf("activity = %+v", r)
+	}
+}
+
+func TestActivityKeepsLaunchesAmongManyPolls(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	es := []events.Event{{T: now.Add(-20 * time.Hour), Kind: "launched", ID: "TK-1"}}
+	for i := 600; i > 0; i-- {
+		es = append(es, events.Event{T: now.Add(-time.Duration(i) * time.Minute), Kind: "poll"})
+	}
+	rows := activityRows(Snapshot{At: now, Events: es})
+	last := rows[len(rows)-1]
+	if last.Cells[1] != "launched" || len(rows) != maxPolls+1 {
+		t.Fatalf("%d rows, the last one %v", len(rows), last.Cells)
+	}
+	if last.Detail[0] != [2]string{"time", "2026-11-26T16:00:00Z"} {
+		t.Errorf("time: %v", last.Detail[0])
 	}
 }

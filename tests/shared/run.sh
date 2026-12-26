@@ -32,6 +32,7 @@ git worktree remove --force "$T/repo/.claude/wt-nw"; git branch -q -D nw; rm -rf
 t "branch template setting" '$S/smithy config set git.branch "agent/{key}-{slug}" && [ "$($S/smithy names branch 7 "Add box")" = agent/7-add-box ] && $S/smithy config set git.branch "{type}/{key}-{slug}"'
 
 # A release tag builds the desktop app only when its version is the repo's.
+t "Docker image version matches tools/launcher/VERSION" 'v=$(cat "$S/VERSION"); grep -qx "ARG SMITHY_VERSION=$v" "$S/../../deploy/docker/Dockerfile" && grep -qF "SMITHY_VERSION\` (default \`$v\`)" "$S/../../deploy/docker/README.md"'
 t "desktop app version matches tools/launcher/VERSION" 'v=$(cat "$S/VERSION"); grep -q "\"version\": \"$v\"" "$S/../../apps/desktop/src-tauri/tauri.conf.json" && grep -q "^version = \"$v\"" "$S/../../apps/desktop/src-tauri/Cargo.toml"'
 
 # smithy wait with a fake gh
@@ -122,9 +123,6 @@ t "where honours SMELT_TASKS_DIRS" 'SMELT_TASKS_DIRS=elsewhere "$S/smithy" tasks
 
 # smithy config + smithy harness
 t "harness override" '[ "$($S/smithy harness)" = "codex any" ]'
-t "model unset → exit 3" '$S/smithy config model cheap; [ $? -eq 3 ]'
-$S/smithy config set-model cheap mini >/dev/null
-t "model saved per harness" '[ "$($S/smithy config model cheap)" = mini ] && jq -e ".models.codex.cheap" "$SMITHY_CONFIG"'
 
 (cd "$T/repo" && $S/smithy config set --repo tasks.commit false >/dev/null)
 t "repo setting overrides, false kept as false" '[ "$(cd "$T/repo" && $S/smithy config get tasks.commit)" = false ]'
@@ -136,15 +134,14 @@ t "exclude adds .docs/ once" '[ "$(grep -c "^.docs/$" "$(cd "$T/repo" && git rev
 
 # no model names in smithy: the user names each tier
 t "no suggest command" 'WARDEN_HARNESS=claude-cli $S/smithy config suggest-models 2>/dev/null; [ $? -eq 2 ]'
-WARDEN_HARNESS=claude-cli $S/smithy config set-model strong opus >/dev/null
-t "set-model saves it for that harness" '[ "$(WARDEN_HARNESS=claude-cli $S/smithy config model strong)" = opus ]'
 
 # smithy route
-WARDEN_HARNESS=claude-cli $S/smithy config set-model mid midm >/dev/null
+t "router: no roster prints - and asks" '$S/smithy route --text "fix typo in README" | grep -q "^cheap - .*no roster: ask the user once"'
+$S/smithy roster model add claude:anthropic/midm --tier mid --roles build >/dev/null
 t "router: typo is cheap" '[ "$($S/smithy route --text "fix typo in README" | cut -d" " -f1)" = cheap ]'
 t "router: auth is strong" '[ "$($S/smithy route --text "add OAuth login with tokens" | cut -d" " -f1)" = strong ]'
 mkdir -p "$T/fakebin" && printf '#!/bin/sh\n' > "$T/fakebin/claude" && chmod +x "$T/fakebin/claude"
-t "router: plain feature is mid, model from the migrated roster" 'PATH="$T/fakebin:$PATH" $S/smithy route --text "add CSV export to reports" 2>/dev/null | grep -q "^mid [a-z-]*:[a-z-]*/midm "'
+t "router: plain feature is mid, model from the roster" 'PATH="$T/fakebin:$PATH" $S/smithy route --text "add CSV export to reports" 2>/dev/null | grep -q "^mid [a-z-]*:[a-z-]*/midm "'
 t "router: full speed is strong" '[ "$($S/smithy route --text "add CSV export" --speed full | cut -d" " -f1)" = strong ]'
 t "router: review is cheap" '[ "$($S/smithy route --kind review --text x | cut -d" " -f1)" = cheap ]'
 t "router: no roster model for the role prints -" '[ "$($S/smithy route --role watch --text "add OAuth login" 2>/dev/null | cut -d" " -f2)" = - ]'

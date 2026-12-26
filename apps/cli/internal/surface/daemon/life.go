@@ -152,9 +152,9 @@ func (sv *Server) touch() { sv.seen.Store(time.Now().UnixNano()) }
 // Clients is how many event streams (TUI, web, attach) are open.
 func (sv *Server) Clients() int { return int(sv.clients.Load()) }
 
-// working reports running work: planning, a working session or Busy.
+// working reports running work: a working session or Busy.
 func (sv *Server) working() bool {
-	if sv.planning.Load() || sv.SessionsWorking() {
+	if sv.SessionsWorking() {
 		return true
 	}
 	return sv.Busy != nil && sv.Busy()
@@ -222,10 +222,7 @@ func Ensure(running func() *Info, start func() (*Info, error)) (i *Info, fresh b
 // these belongs to another program now, and must never be signaled. Where the OS gives no
 // process name (Windows), a smithy hello answer at the recorded address stands in for it.
 func identifiedAsSmithy(i *Info) bool {
-	if !auto.Alive(i.PID) {
-		return false
-	}
-	if i.PIDStart != "" && auto.ProcStart(i.PID) != i.PIDStart {
+	if !auto.AliveAs(i.PID, i.PIDStart) || i.PIDStart != "" && auto.ProcStart(i.PID) == "" {
 		return false
 	}
 	if name := procName(i.PID); name != "" {

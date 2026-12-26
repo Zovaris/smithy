@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The one window: the web app's fetch and WebSocket to its daemon, local or remote, and dragging and zooming the window from its headers (data-tauri-drag-region).",
+  "description": "The one window: the web app's fetch and WebSocket to its daemon, local or remote, and dragging and zooming the window from its headers (data-tauri-drag-region), whether it fills the screen, and making the page larger or smaller from the keyboard.",
   "windows": [
     "main"
   ],
@@ -25,6 +25,10 @@
     },
     "websocket:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-inner-size",
+    "core:window:allow-scale-factor",
+    "core:webview:allow-set-webview-zoom",
     "core:window:allow-internal-toggle-maximize"
   ]
 }

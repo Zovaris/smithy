@@ -1,18 +1,16 @@
-import { Button } from "@zovaris/sephiro/button";
-import { Drawer } from "@zovaris/sephiro/drawer";
-import { Notice } from "@zovaris/sephiro/notice";
-import { Select } from "@zovaris/sephiro/select";
-import { TextField } from "@zovaris/sephiro/text-field";
-import { Textarea } from "@zovaris/sephiro/textarea";
-import "@zovaris/sephiro/css/button.css";
-import "@zovaris/sephiro/css/drawer.css";
-import "@zovaris/sephiro/css/notice.css";
-import "@zovaris/sephiro/css/select.css";
-import "@zovaris/sephiro/css/text-field.css";
-import "@zovaris/sephiro/css/textarea.css";
-import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+// The one form for a new automation: a prompt that runs now (kept as a workflow when named), on a
+// schedule, or as a bot's routine that posts in one of its channels.
+import { useEffect, useState } from "preact/hooks";
+import type { BotInfo, Channel } from "../lib/api.gen";
+import { Btn, Dialog, Seg } from "../kit/kit";
+import { Pick, type Choice } from "../components/pick";
+import { loadChannels } from "../lib/actions";
+import { useLive } from "../lib/live";
 import type { ProjectList } from "../lib/projects";
+import { projectName } from "../lib/scope";
+import { isDefault } from "../lib/setup";
+import { agentName } from "../lib/store";
+import { budgetText, loadBudget, type Budget } from "../lib/budget";
 import {
   draftOf,
   runNow,
@@ -24,7 +22,12 @@ import {
   type Template,
   type When,
 } from "../lib/workflows";
-import "./cron.css";
+import { nameFrom } from "./day";
+import { ModelPick } from "./settings/modelpick";
+import "./settings/settings.css";
+
+/** HERE is the channel of a bot that answers in smithy itself, not in a chat app. */
+export const HERE = "web";
 
 export const DAY: Record<string, string> = {
   sun: "Sundays",
@@ -46,13 +49,13 @@ export function words(w: When, event?: string): string {
   return "cron " + (w.cron ?? "");
 }
 
-const KINDS = [
+const KINDS: Choice[] = [
   ["now", "Now, once"],
-  ["daily", "Daily at"],
-  ["weekdays", "Weekdays at"],
-  ["weekly", "Weekly on"],
-  ["hours", "Every N hours"],
-  ["minutes", "Every N minutes"],
+  ["daily", "Every day"],
+  ["weekdays", "Weekdays"],
+  ["weekly", "Once a week"],
+  ["hours", "Every few hours"],
+  ["minutes", "Every few minutes"],
   ["cron", "Cron line"],
   ["pr", "When a PR merges"],
 ];
@@ -88,24 +91,25 @@ export function fromTask(t: TaskInfo & { task: Task }): Draft {
     when: w,
     repo: t.github?.repo ?? "",
     template: t.task.template,
+    tz: t.tz,
+    channel: t.task.channel,
+    bot: t.task.bot,
   };
 }
 
-// NewAutomation is the one way to make an automation: a prompt that runs now (kept as a workflow
-// when named) or on a schedule. aside is shown under the prompt (today's spend and cap).
 export function NewAutomation({
-  open = true,
+  open,
   draft,
   projects,
-  aside,
+  bots,
   onClose,
   onRan,
   onSaved,
 }: {
-  open?: boolean;
+  open: boolean;
   draft: Draft;
   projects: ProjectList | null;
-  aside?: ComponentChildren;
+  bots: BotInfo[];
   onClose: () => void;
   onRan: (session?: string) => void;
   onSaved: (name: string) => void;
@@ -113,13 +117,47 @@ export function NewAutomation({
   const [f, setF] = useState(draft);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (p: Partial<Draft>) => setF({ ...f, ...p });
-  const setW = (p: Partial<When>) => setF({ ...f, when: { ...f.when, ...p } });
-  const d = draftOf(f);
+  const [budget, setBudget] = useState<Budget | null>(null);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  useEffect(() => {
+    void loadBudget().then(setBudget, () => {});
+    void loadChannels().then(
+      (l) => setChannels(l.channels),
+      () => {},
+    );
+  }, []);
+  const set = (p: Partial<Draft>) => setF((x) => ({ ...x, ...p }));
+  const setW = (p: Partial<When>) => setF((x) => ({ ...x, when: { ...x.when, ...p } }));
+  // What no folder means: a chat channel has its own project, the rest goes to the default one, if any.
+  const own =
+    f.channel && f.channel !== HERE ? "The channel's project" : projects?.default ? "The default project" : "";
+  const d =
+    projects && !f.dir && !own
+      ? projects.projects.length
+        ? "Pick a project first."
+        : "Add a project first, in Projects."
+      : draftOf(f);
   const why = typeof d === "string" ? d : "";
   const now = f.kind === "now";
+
+  // A bot answers here, or posts in one of its channels.
+  const of = (b: BotInfo): Choice[] => [
+    ...channels
+      .filter((c) => !c.error && b.channels.some((x) => x.name === c.name && x.app === c.app))
+      .map((c): Choice => [c.key, "#" + c.name]),
+    [HERE, "Here, in smithy"],
+  ];
+  const able = bots.filter((b) => !b.error);
+  const chosen = channels.find((c) => c.key === f.channel);
+  const bot = f.bot || (f.channel ? (chosen?.as ?? "") : "");
+  const mine = able.find((b) => b.name === bot);
+  const who = (name: string) => {
+    const b = able.find((x) => x.name === name);
+    set(b ? { bot: b.name, channel: of(b)[0][0] } : { bot: undefined, channel: undefined });
+  };
+
   const go = async () => {
-    if (typeof d === "string") return setErr(d);
+    if (typeof d === "string") return;
     setBusy(true);
     setErr("");
     try {
@@ -133,173 +171,219 @@ export function NewAutomation({
     }
     setBusy(false);
   };
-  const dirs = projects?.projects.map((p) => ({ value: p.dir, label: p.name })) ?? [];
-  if (f.dir && !dirs.some((x) => x.value === f.dir)) dirs.unshift({ value: f.dir, label: f.dir });
+  const dirs: Choice[] = (projects?.projects ?? []).map((p) => [p.dir, projectName(p.dir)]);
+  if (f.dir && !dirs.some((x) => x[0] === f.dir)) dirs.unshift([f.dir, f.dir]);
   const n = f.kind === "hours" ? f.when.hours : f.when.minutes;
-  const label = f.edit ? "Save" : now ? (f.name ? "Save and run" : "Run now") : "Put on cron";
+  const spend = budget && budgetText(budget);
+  const setup = useLive().setup;
+  const agents = (setup?.agents ?? []).filter((a) => a.ready && a.kind === "cli").map((a) => a.name);
+  if (f.agent && !agents.includes(f.agent)) agents.unshift(f.agent);
+  // Whose models are offered: the agent picked, else the default one.
+  const runs = setup?.agents.find((a) => (f.agent ? a.name === f.agent : isDefault(a, setup.default)));
   return (
-    <Drawer
+    <Dialog
       open={open}
-      onClose={onClose}
-      side="right"
-      size="md"
-      title={f.edit ? "Edit " + f.name : "New automation"}
-      description="A prompt that opens a session now, or on its schedule; you get a notification and the run lands in its history."
-      footer={
-        <div class="auto-foot">
-          <span class="btns">
-            <Button
-              variant="primary"
-              disabled={busy || !!why}
-              aria-describedby={why ? "auto-why" : undefined}
-              onClick={go}
-            >
-              {label}
-            </Button>
-            <Button variant="quiet" onClick={onClose}>
-              Cancel
-            </Button>
-          </span>
+      close={onClose}
+      t={f.edit ? "Edit " + f.name : "New automation"}
+      w={540}
+      foot={
+        <>
           {why && (
-            <p class="hint" id="auto-why">
+            <span class="t3 auto-why" id="auto-why">
               {why}
-            </p>
+            </span>
           )}
-        </div>
+          <Btn k="g" on={onClose}>
+            Cancel
+          </Btn>
+          <Btn k="p" i={now ? "play" : "check"} off={!!why} load={busy} on={go}>
+            {f.edit ? "Save" : now ? (f.name ? "Save and run" : "Run now") : "Create"}
+          </Btn>
+        </>
       }
     >
-      <div class="sched-form">
-        <label class="sched-label">
-          Prompt
-          <Textarea
-            rows={8}
-            value={f.prompt}
-            onInput={(e) => set({ prompt: (e.target as HTMLTextAreaElement).value })}
-          />
-        </label>
-        {aside}
-        <label class="sched-label">
+      <label class="lab">
+        What to do
+        <textarea
+          class="inp"
+          rows={5}
+          placeholder="Tell me what merged yesterday"
+          value={f.prompt}
+          onInput={(e) => set({ prompt: e.currentTarget.value })}
+        />
+      </label>
+      {spend && <p class={spend.over ? "auto-bad" : "t3"}>Agent spend: {spend.text}</p>}
+      <div class="auto-fields">
+        <div class="lab">
           When
-          <Select
-            value={f.kind}
-            ariaLabel="When"
-            onValueChange={(v) => set({ kind: v })}
-            options={KINDS.filter(([k]) => !f.edit || k !== "now").map(([value, label]) => ({ value, label }))}
+          <Pick
+            v={f.kind}
+            label="When"
+            i="clock"
+            set={(kind) => set({ kind })}
+            of={KINDS.filter(([k]) => !f.edit || k !== "now")}
           />
-        </label>
-        <div class="sched-row">
-          {(f.kind === "daily" || f.kind === "weekdays" || f.kind === "weekly") && (
-            <TextField
-              label="At"
+        </div>
+        {(f.kind === "daily" || f.kind === "weekdays" || f.kind === "weekly") && (
+          <label class="lab">
+            At
+            <input
+              class="inp"
               type="time"
               value={f.when.at ?? ""}
-              onInput={(e) => setW({ at: (e.target as HTMLInputElement).value })}
+              onInput={(e) => setW({ at: e.currentTarget.value })}
             />
-          )}
-          {f.kind === "weekly" && (
-            <label class="sched-label">
-              On
-              <Select
-                value={f.when.day ?? "mon"}
-                ariaLabel="Day"
-                onValueChange={(v) => setW({ day: v })}
-                options={Object.entries(DAY).map(([value, label]) => ({ value, label }))}
-              />
-            </label>
-          )}
-          {(f.kind === "hours" || f.kind === "minutes") && (
-            <TextField
-              label={f.kind === "hours" ? "Hours" : "Minutes"}
+          </label>
+        )}
+        {f.kind === "weekly" && (
+          <div class="lab">
+            On
+            <Pick
+              v={f.when.day ?? "mon"}
+              label="Day"
+              set={(day) => setW({ day })}
+              of={Object.entries(DAY) as Choice[]}
+            />
+          </div>
+        )}
+        {(f.kind === "hours" || f.kind === "minutes") && (
+          <label class="lab">
+            {f.kind === "hours" ? "Hours" : "Minutes"}
+            <input
+              class="inp"
               type="number"
               min={1}
               max={f.kind === "hours" ? 23 : 59}
               value={String(n ?? "")}
               onInput={(e) =>
-                setW(
-                  f.kind === "hours"
-                    ? { hours: +(e.target as HTMLInputElement).value }
-                    : { minutes: +(e.target as HTMLInputElement).value },
-                )
+                setW(f.kind === "hours" ? { hours: +e.currentTarget.value } : { minutes: +e.currentTarget.value })
               }
             />
-          )}
-          {f.kind === "cron" && (
-            <TextField
-              label="Cron"
+          </label>
+        )}
+        {f.kind === "cron" && (
+          <label class="lab">
+            Cron
+            <input
+              class="inp"
               value={f.when.cron ?? ""}
               placeholder="0 9 * * 1-5"
-              onInput={(e) => setW({ cron: (e.target as HTMLInputElement).value })}
-              hint="minute hour day month weekday, local time"
+              onInput={(e) => setW({ cron: e.currentTarget.value })}
             />
-          )}
-          {f.kind === "pr" && (
-            <TextField
-              label="Repo"
+            <small class="t3">Minute, hour, day, month, weekday, in local time</small>
+          </label>
+        )}
+        {f.kind === "pr" && (
+          <label class="lab">
+            Repo
+            <input
+              class="inp"
               value={f.repo}
               placeholder="owner/name"
-              onInput={(e) => set({ repo: (e.target as HTMLInputElement).value })}
-              hint="Needs GitHub webhooks (webhooks.github_forward); the session gets the PR's URL."
+              onInput={(e) => set({ repo: e.currentTarget.value })}
             />
+            <small class="t3">
+              Needs{" "}
+              <a class="lk" href="#/settings/advanced">
+                GitHub webhooks
+              </a>
+              , in Settings
+            </small>
+          </label>
+        )}
+      </div>
+      {!now && (able.length > 0 || f.channel) && (
+        <div class="auto-fields">
+          <div class="lab">
+            Who does it
+            <Pick
+              v={bot}
+              label="Who does it"
+              i="bot"
+              set={who}
+              of={[["", "A new session"], ...able.map((b): Choice => [b.name, b.name])]}
+            />
+          </div>
+          {mine && (
+            <div class="lab">
+              Answers in
+              <Pick v={f.channel ?? ""} label="Channel" set={(channel) => set({ channel })} of={of(mine)} />
+            </div>
           )}
         </div>
-        <TextField
-          label="Name"
+      )}
+      <label class="lab">
+        Name
+        <input
+          class="inp"
           value={f.name}
           disabled={f.edit}
-          onInput={(e) => set({ name: (e.target as HTMLInputElement).value })}
-          hint={now ? "optional: a name keeps it as a workflow" : "a-z, 0-9 and -"}
+          onInput={(e) => set({ name: (e.currentTarget.value = nameFrom(e.currentTarget.value)) })}
+          onBlur={() => set({ name: f.name.replace(/-$/, "") })}
         />
-        <label class="sched-label">
+        <small class="t3">
+          {now
+            ? "Optional. With a name you can run it again later."
+            : "Small letters, numbers and hyphens, such as morning-prs"}
+        </small>
+      </label>
+      <div class="auto-fields">
+        <div class="lab">
           Project
-          <Select
-            value={f.dir}
-            ariaLabel="Project"
-            placeholder="the default project"
-            onValueChange={(v) => set({ dir: v })}
-            options={[{ value: "", label: "the default project" }, ...dirs]}
+          <Pick
+            v={f.dir}
+            label="Project"
+            i="folder"
+            set={(dir) => set({ dir })}
+            of={own ? [["", own], ...dirs] : dirs.length ? dirs : [["", "No project yet"]]}
           />
-        </label>
-        {!now && (
-          <div class="sched-row">
-            <TextField
-              label="Agent"
-              value={f.agent}
-              placeholder="default"
-              onInput={(e) => set({ agent: (e.target as HTMLInputElement).value })}
-            />
-            <TextField
-              label="Model"
-              value={f.model}
-              placeholder="default"
-              onInput={(e) => set({ model: (e.target as HTMLInputElement).value })}
-            />
-            <label class="sched-label">
-              Effort
-              <Select
-                value={f.effort}
-                ariaLabel="Effort"
-                placeholder="default"
-                onValueChange={(v) => set({ effort: v })}
-                options={[
-                  { value: "", label: "default" },
-                  { value: "low", label: "low" },
-                  { value: "medium", label: "medium" },
-                  { value: "high", label: "high" },
+        </div>
+      </div>
+      {!now && (
+        <>
+          <div class="auto-fields auto-up">
+            <div class="lab">
+              Agent
+              <Pick
+                v={f.agent}
+                label="Agent"
+                set={(agent) => set({ agent, model: "" })}
+                of={[
+                  ["", mine ? `As ${mine.name} is set` : "The default agent"],
+                  ...agents.map((a): Choice => [a, agentName(a)]),
                 ]}
               />
-            </label>
+            </div>
+            {runs && (
+              <div class="lab">
+                Model
+                <ModelPick agent={runs} value={f.model} label="Model" onChange={(model) => set({ model })} />
+              </div>
+            )}
           </div>
-        )}
-        {typeof d !== "string" && (
-          <p class="hint">
-            {"run" in d
-              ? "Runs once now" + (d.run.save ? ", kept as workflow " + d.run.save : "")
-              : "Runs " + (d.task.github ? "when a PR merges in " + d.task.github.repo : words(whenOf(d.task.cron)))}
-            .
-          </p>
-        )}
-        {err && <Notice variant="danger">{err}</Notice>}
-      </div>
-    </Drawer>
+          <div class="lab">
+            Effort
+            <Seg
+              v={f.effort || "default"}
+              of={["default", "low", "medium", "high"]}
+              set={(v) => set({ effort: v === "default" ? "" : v })}
+            />
+          </div>
+        </>
+      )}
+      {typeof d !== "string" && (
+        <p class="t3">
+          {"run" in d
+            ? "Runs once now" + (d.run.save ? ", kept as workflow " + d.run.save : "")
+            : "Runs " + (d.task.github ? "when a PR merges in " + d.task.github.repo : words(whenOf(d.task.cron)))}
+          .
+        </p>
+      )}
+      {err && (
+        <p class="auto-bad" role="alert">
+          {err}
+        </p>
+      )}
+    </Dialog>
   );
 }

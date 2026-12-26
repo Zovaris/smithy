@@ -43,11 +43,11 @@ func TestQuoteArgRoundTrips(t *testing.T) {
 
 func TestWithSystemForOtherCLIs(t *testing.T) {
 	t.Parallel()
-	p := withSystem("codex", false, "hello")
+	p := withSystem("codex", false, "", "hello")
 	if !strings.HasSuffix(p, "hello") || !strings.Contains(p, "smithy") {
 		t.Fatalf("non-claude prompt should carry the system text before the message: %q", p)
 	}
-	if withSystem("claude", false, "hello") != "hello" {
+	if withSystem("claude", false, "", "hello") != "hello" {
 		t.Fatal("claude gets the system prompt as a flag, not in the message")
 	}
 }

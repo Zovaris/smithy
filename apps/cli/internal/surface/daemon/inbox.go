@@ -58,8 +58,9 @@ func (in *Inbox) Send(_ context.Context, _ string, n connect.Note, _ []connect.B
 	for _, hint := range chatHints {
 		body = strings.TrimSpace(strings.TrimSuffix(body, hint))
 	}
-	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: unqualify(n.Server, n.Session),
-		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: n.URL, Decision: unqualify(n.Server, n.Decision)})
+	session, link := unqualify(n.Server, n.Session), n.URL
+	got, err := in.sv.st.AddNotice(store.Notice{Key: n.Key, Kind: n.Kind, Server: n.Server, Session: session,
+		Title: text.Cut(n.Title, 200), Text: text.Cut(body, 2000), URL: link, Decision: unqualify(n.Server, n.Decision)})
 	if err != nil {
 		return "", err
 	}
@@ -110,7 +111,7 @@ func sessionNote(e store.Event, title string) (connect.Note, bool) {
 	case StatusDone:
 		n.Kind, n.Title = KindSessionDone, "Session done"
 	case StatusFailed:
-		n.Kind, n.Title, n.Text = KindSessionFailed, "Session failed", line1(d["detail"], 300)
+		n.Kind, n.Title, n.Text = KindSessionFailed, "Session failed", line1(strings.TrimPrefix(d["detail"], "smithy agent: "), 300)
 	default:
 		return connect.Note{}, false
 	}

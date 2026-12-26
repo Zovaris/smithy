@@ -1,0 +1,15 @@
+# What the build never needs from the checkout (SMITHY_SOURCE=checkout copies the rest).
+.git
+.claude
+.smelt
+**/.env
+**/node_modules
+apps/desktop/*
+!apps/desktop/src-tauri
+apps/desktop/src-tauri/*
+!apps/desktop/src-tauri/resources
+apps/desktop/src-tauri/resources/*
+!apps/desktop/src-tauri/resources/art
+apps/cli/internal/surface/web/dist/app
+apps/web/dist*
+docs

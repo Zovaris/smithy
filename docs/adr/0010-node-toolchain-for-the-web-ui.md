@@ -36,3 +36,17 @@ The embedded build keeps 36 KB (36864 bytes gzip). The app build (`npm run build
 `apps/web/dist-app`) gets 40 KB (40960 bytes): it carries the transport seam and server picker the
 embedded page does not need. `budget.mjs` picks the budget from the build it checks. Lazy-loading
 stays the rule: a screen that is not on the first load is a lazy chunk in both builds.
+
+## Amendment (2026-12-23): faces for the bots
+
+The Bots page draws each bot's face with `@winkfold/avatars` (MIT, exact version, no dependency of its
+own), in its bloom style. The face is made in the browser with the package's string renderer; its hosted API
+is not used, so no name leaves the machine. It loads after the first paint, with the sidebar's list of bots, in a chunk of its own, and the first
+load does not grow by it.
+
+## Amendment (2026-12-24): one kit, and faces of our own
+
+The web app draws every control itself, from `apps/web/src/kit`, and no longer depends on `@zovaris/sephiro`.
+The faces are drawn there too: some parts come from Bloom of `@winkfold/avatars` (MIT, credited in the README),
+the rest are smithy's, so the package is not a dependency either. Icons come from Lucide and Simple Icons, copied
+at build time by a script. The design is in [web.md](../design/web.md).

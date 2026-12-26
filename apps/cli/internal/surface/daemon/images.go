@@ -31,25 +31,13 @@ func (sv *Server) sessionFolders(id string) (work, own string, ok bool) {
 // client, a paired device's too, saved 0600 under the session's smithy folder; the path goes into
 // the next message.
 func (sv *Server) saveSessionImage(w http.ResponseWriter, r *http.Request) {
-	if code, msg := sameOrigin(r); code != 0 {
-		writeJSON(w, code, map[string]string{"error": msg})
-		return
-	}
 	_, own, ok := sv.sessionFolders(r.PathValue("id"))
 	if !ok {
 		sessionErr(w, errNoSession)
 		return
 	}
-	var req struct {
-		Data []byte `json:"data"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, imageMaxBytes/3*4+4<<10)).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]string{"error": `body must be {"data":base64}, at most 32 MiB`})
-		return
-	}
-	ext := imageExt[http.DetectContentType(req.Data)]
-	if ext == "" {
-		writeJSON(w, 400, map[string]string{"error": "not a png, jpeg, gif or webp image"})
+	data, ext, ok := sentImage(w, r)
+	if !ok {
 		return
 	}
 	dir := filepath.Join(own, "images")
@@ -57,16 +45,57 @@ func (sv *Server) saveSessionImage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
-	if dirBytes(dir)+int64(len(req.Data)) > sessionImagesMax {
+	if dirBytes(dir)+int64(len(data)) > sessionImagesMax {
 		writeJSON(w, 413, map[string]string{"error": "this session's images are over 256 MiB; start a new session"})
 		return
 	}
 	p := filepath.Join(dir, fmt.Sprintf("image-%d%s", time.Now().UnixNano(), ext))
-	if err := writeNew(p, req.Data); err != nil {
+	if err := writeNew(p, data); err != nil {
 		writeJSON(w, 500, map[string]string{"error": text.Clean(err.Error())})
 		return
 	}
 	writeJSON(w, 200, map[string]string{"path": p})
+}
+
+// sentImage is the image in the body {data: base64}; ok false: the refusal is written.
+func sentImage(w http.ResponseWriter, r *http.Request) (data []byte, ext string, ok bool) {
+	if code, msg := sameOrigin(r); code != 0 {
+		writeJSON(w, code, map[string]string{"error": msg})
+		return nil, "", false
+	}
+	var req struct {
+		Data []byte `json:"data"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, imageMaxBytes/3*4+4<<10)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": `body must be {"data":base64}, at most 32 MiB`})
+		return nil, "", false
+	}
+	if ext = imageExt[http.DetectContentType(req.Data)]; ext == "" {
+		writeJSON(w, 400, map[string]string{"error": "not a png, jpeg, gif or webp image"})
+		return nil, "", false
+	}
+	return req.Data, ext, true
+}
+
+// takePastes moves the images msg attaches that were added before session id was there into its own
+// folder, so they last as long as its history, and gives msg with where they are now.
+func (sv *Server) takePastes(id, msg string) string {
+	sv.pastes.mu.Lock()
+	defer sv.pastes.mu.Unlock()
+	if sv.pastes.dir == "" || !strings.Contains(msg, sv.pastes.dir) {
+		return msg
+	}
+	dir := filepath.Join(SessionsDir(), id, "images")
+	lines := strings.Split(msg, "\n")
+	for i, p := range lines {
+		if filepath.Dir(p) != sv.pastes.dir || os.MkdirAll(dir, 0o700) != nil {
+			continue
+		}
+		if to := filepath.Join(dir, filepath.Base(p)); os.Rename(p, to) == nil {
+			lines[i] = to
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func writeNew(p string, b []byte) error {

@@ -1,0 +1,25 @@
+.snip-l {
+  font:
+    12px "Geist Mono",
+    monospace;
+  color: var(--t-text-3);
+}
+.snip pre {
+  max-height: 520px;
+  scrollbar-width: thin;
+}
+.snip-d {
+  display: block;
+  margin: 0 -15px;
+  padding: 0 15px;
+  min-width: max-content;
+}
+.snip-d.add {
+  background: var(--t-add);
+}
+.snip-d.del {
+  background: var(--t-del);
+}
+.snip-d.hunk {
+  color: var(--t-text-3);
+}

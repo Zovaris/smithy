@@ -287,7 +287,7 @@ func TestReportRoutesToSource(t *testing.T) {
 	if err := Report([]Source{src}, "github:42", "completed", "https://pr/1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(src.reported) != 1 || src.reported[0] != "42 completed https://pr/1" {
+	if len(src.reported) != 1 || src.reported[0] != "42 ready https://pr/1" {
 		t.Errorf("reported = %v", src.reported)
 	}
 	if err := Report([]Source{src}, "github:42", "exploded", ""); err == nil {
@@ -610,5 +610,28 @@ func TestDailyLimitDefaultSavedAndUnlimited(t *testing.T) {
 	s.MaxPerDay = 0
 	if r, err := Take(s, 0, mk); err != nil || r.Count != 60 {
 		t.Fatalf("0 = no daily limit: %+v %v", r, err)
+	}
+}
+
+// An orchestrator that reported its issue did look at it: the issue is not launched again by itself.
+func TestAReportedIssueIsNotRequeued(t *testing.T) {
+	home(t)
+	plans := t.TempDir()
+	src := &fakeSource{name: "github", issues: []Issue{{ID: "7", Title: "fix", Body: "do it", Labels: []string{"auto"}}}}
+	if _, err := Poll(defaults(), []Source{src}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Take(defaults(), 0, func(slug string) (string, error) {
+		d := filepath.Join(plans, slug)
+		return d, os.MkdirAll(d, 0o755)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordReport("github", "7", "blocked", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n, gaveUp, err := Requeue(r.Dir); n != 0 || len(gaveUp) != 0 || err != nil {
+		t.Fatalf("requeued %d, gave up %v, %v", n, gaveUp, err)
 	}
 }

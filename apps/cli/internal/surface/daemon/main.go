@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Zovaris/smithy/apps/cli/internal/agent/harness"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/store"
 	"github.com/Zovaris/smithy/apps/cli/internal/install/layout"
@@ -51,7 +52,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/hooks/github, /v1/hooks/linear   signed webhooks (secrets github_webhook, linear_webhook) published to gh/<repo>, linear/<team>
   GET  /v1/metrics               requests per route and live channel counters since start (this machine's token)
   POST /v1/decisions             {"id","answer"}: the first answer wins (200); later ones get
-                                 the recorded outcome (409)
+                                 the recorded outcome (409); a secret:<id> takes only deny (403)
   GET  /v1/guard                 the command and fetch guard lists and the suggested fetch allowlist
   POST /v1/guard/suggested       add every suggested host to guard.fetch_allow
   POST /v1/sessions              {"agent","dir","message"}: start a session (agent: a CLI name,
@@ -59,7 +60,8 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   GET  /v1/sessions              every session with status working, needs_you, done or failed;
                                  ?dir= keeps the ones started in that folder or below;
                                  ?limit=&cursor=&status=&agent=&project=&q= pages them (max 500),
-                                 with next_cursor and total; status=archived lists archived ones
+                                 with next_cursor and total; status=archived lists archived ones,
+                                 background=1 only the runs started outside a chat, 0 leaves them out
   POST /v1/sessions/{id}/messages  {"text"}: the next user message (queued behind a turn); 202
   POST /v1/sessions/{id}/stop    cancel the turn; a later message goes on with the history
   POST /v1/sessions/{id}/compact summarize earlier context between turns; 202
@@ -76,6 +78,7 @@ serve a Tailscale-User-Login listed in daemon.allow; anything else gets 401):
   POST /v1/sessions/{id}/handoff {"to","path"}: a subagent writes a handoff file (to starts a session on another agent with it)
   PUT  /v1/sessions/{id}/goal    {"goal"}: pin a goal ("" clears); each turn carries it and the
                                  daemon sends the next turn until GOAL MET/BLOCKED or a cap
+  DELETE /v1/sessions/{id}/wakes/{wake}: a bot no longer comes back to that conversation by itself
   PUT  /v1/sessions/{id}/archive {"archived"}: hide it from session lists, or bring it back
   GET  /v1/usage/limits          each agent's plan windows (5 hour, weekly) from every source smithy has
   GET  /v1/migrate/sessions      ?limit=: the newest Claude Code, Codex and OpenCode sessions on this machine
@@ -337,6 +340,20 @@ func waitBounded(wg *sync.WaitGroup, d time.Duration) bool {
 	}
 }
 
+// readUntil runs f, a read of git, GitHub or Linear that can wait a long time on the network, and
+// comes back when it is done or ctx ends, whichever is first: a stop never waits for it.
+func readUntil(ctx context.Context, f func()) {
+	if ctx.Err() != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); f() }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
 func foreground(ctx context.Context, o runOpts) int {
 	name, port := o.name, o.port
 	st, err := store.Open(store.DefaultPath())
@@ -345,6 +362,10 @@ func foreground(ctx context.Context, o runOpts) int {
 		return 1
 	}
 	defer st.Close()
+	_ = os.Setenv(harness.DaemonChild, "1")
+	for _, k := range []string{"SMITHY_SESSION", "SMITHY_SESSION_KEY"} {
+		_ = os.Unsetenv(k) // a daemon started from a session is not that session
+	}
 	tok, err := LoadToken(TokenFile(), true)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: token: %v\n", name, err)
@@ -387,8 +408,7 @@ func foreground(ctx context.Context, o runOpts) int {
 	api.Reach = func(ctx context.Context) remote.Invite { return reach(ctx, port) }
 	api.HookBase = fmt.Sprintf("http://127.0.0.1:%d", port)
 	api.Peers = remote.Discoverer{Status: remote.TailscaleStatus}.Discover
-	api.Route = api.RouteIntake(RouteBack)
-	_ = api.Resume()
+	api.Route = api.RouteChat(RouteBack)
 	tctx, stopTails := context.WithCancel(context.Background())
 	var bg sync.WaitGroup
 	defer func() {
@@ -399,9 +419,12 @@ func foreground(ctx context.Context, o runOpts) int {
 	}()
 	spawn := func(f func()) { bg.Add(1); go func() { defer bg.Done(); f() }() }
 	api.Ctx = tctx
+	_ = api.Resume()
 	spawn(func() {
 		api.RunTails(tctx, time.Second, &Tail{Path: events.File(), Source: "tail:events"}, &Tail{Path: events.ProxyFile(), Source: ProxySource})
 	})
+	spawn(func() { api.ExpireSecrets(tctx, time.Second) })
+	spawn(func() { api.RunWakes(tctx, time.Minute) })
 	spawn(func() { api.PickUpEvery(tctx, time.Second) })
 	api.Tend = NewTender()
 	api.Tend.Sources = func() []TendRef { return mergeRefs(TendSources(), api.SessionTendRefs()) }
@@ -431,12 +454,13 @@ func foreground(ctx context.Context, o runOpts) int {
 	if cerr != nil {
 		fmt.Fprintf(os.Stderr, "%s: chat connectors: %s\n", name, text.Clean(cerr.Error()))
 	}
-	conns = append(conns, api.Inbox())
+	own := []connect.Connector{api.Inbox()}
 	if api.Push != nil {
-		conns = append(conns, api.Push)
+		own = append(own, api.Push)
 	}
+	conns = append(conns, own...)
 	if len(conns) > 0 {
-		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input, Intake: api.Intake,
+		hub := &connect.Hub{Conns: conns, File: connect.File(), Kinds: inboxKinds, Input: api.Input,
 			Start: api.ChatStart, Free: FreeAnswer, Remotes: api.HubRemotes,
 			Answer: func(id, answer, by string) error { _, err := api.Answer(id, answer, by); return err },
 			Log:    func(l string) { _, _ = api.Append("log", "", map[string]string{"line": l}) }}
@@ -444,6 +468,8 @@ func foreground(ctx context.Context, o runOpts) int {
 		spawn(func() { api.RunRemoteNotes(tctx, hub, 30*time.Second) })
 		spawn(func() { RunReport(tctx, hub, time.Hour) })
 		spawn(func() { hub.Run(tctx) })
+		api.Chat = NewChatRun(hub, own)
+		spawn(func() { api.Chat.Watch(tctx, 5*time.Second) })
 	}
 	RaiseFileLimit()
 	life, quit := context.WithCancel(ctx)
@@ -483,7 +509,7 @@ func foreground(ctx context.Context, o runOpts) int {
 			if containers {
 				tcp = &http.Server{Handler: api.ContainerHandler(), ReadHeaderTimeout: 10 * time.Second}
 				tcp.RegisterOnShutdown(api.Hub().Close)
-				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (daemon token required on every route but hello)"})
+				_, _ = api.Append("log", "", map[string]string{"line": "daemon: also listening on " + ln.Addr().String() + " (plain HTTP, for the Docker host only; daemon token required on every route but hello)"})
 			}
 			go func() { _ = tcp.Serve(ln) }()
 			go api.ForwardGitHub(api.Ctx, port)

@@ -145,11 +145,32 @@ func (c Cron) day(t time.Time) bool {
 	return dom || dow
 }
 
+// MinGap is the least time between two runs of a routine that posts in a chat.
+const MinGap = 15 * time.Minute
+
+// often reports whether two runs ever fall closer than gap.
+func (c Cron) often(gap time.Duration) bool {
+	t := c.Next(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(-time.Minute))
+	for range 200 {
+		n := c.Next(t)
+		if t.IsZero() || n.IsZero() {
+			return false
+		}
+		if n.Sub(t) < gap {
+			return true
+		}
+		t = n
+	}
+	return false
+}
+
 // Next is the first minute strictly after t that the schedule matches, in t's location; the zero
 // time when none falls in the next eight years.
 func (c Cron) Next(t time.Time) time.Time {
 	t = t.Truncate(time.Minute).Add(time.Minute)
-	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+	// The days are counted in UTC: where the clock goes forward at midnight (Chile, Cuba) a day has no 00:00,
+	// and one day more than the evening before would be that evening again, for ever.
+	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	for i := 0; i < 366*8; i++ {
 		if c.day(d) {
 			for h := 0; h < 24; h++ {
@@ -160,14 +181,17 @@ func (c Cron) Next(t time.Time) time.Time {
 					if c.min&(1<<m) == 0 {
 						continue
 					}
-					x := time.Date(d.Year(), d.Month(), d.Day(), h, m, 0, 0, d.Location())
+					x := time.Date(d.Year(), d.Month(), d.Day(), h, m, 0, 0, t.Location())
+					if x.Day() != d.Day() { // a time that day skips: after the change, not the evening before
+						x = x.Add(time.Hour)
+					}
 					if !x.Before(t) {
 						return x
 					}
 				}
 			}
 		}
-		d = time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, d.Location())
+		d = d.AddDate(0, 0, 1)
 	}
 	return time.Time{}
 }

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Zovaris/smithy/apps/cli/internal/agent/agents/skills"
 	"github.com/Zovaris/smithy/apps/cli/internal/data/config"
@@ -22,6 +23,7 @@ type MCPServer struct {
 	Args    []string
 	Tools   []string
 	Env     map[string]string
+	Wait    time.Duration // how long one call may take, for a CLI whose own limit is shorter; 0: the CLI's
 }
 
 // Kit is what smithy gives one run of a driven CLI: MCP servers, skill folders (each holding a
@@ -29,13 +31,14 @@ type MCPServer struct {
 type Kit struct {
 	MCP          map[string]MCPServer
 	Skills       []string
+	SkillsOff    []string // names the CLI hides, wherever it found them
 	SystemPrompt string
 	Settings     string
 }
 
 // Injection is a Kit turned into one CLI's flags and env, with files written only under the
 // run's own directory. Unsupported names the kit pieces the CLI has no way to take
-// (mcp, settings, skills, system-prompt); they are reported, never faked.
+// (mcp, settings, skills, skills-off, system-prompt); they are reported, never faked.
 type Injection struct {
 	Args        []string
 	Env         []string
@@ -69,7 +72,22 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			return in, fmt.Errorf("kit settings: %w", err)
 		}
 	}
-	has := map[string]bool{"mcp": len(k.MCP) > 0, "settings": k.Settings != "", "skills": len(k.Skills) > 0, "system-prompt": k.SystemPrompt != ""}
+	if len(k.SkillsOff) > 0 && Kind(cli) == "claude" {
+		if settings == nil {
+			settings = map[string]any{}
+		}
+		off := map[string]string{}
+		for _, n := range k.SkillsOff {
+			off[n] = "off"
+		}
+		settings["skillOverrides"] = off
+		b, err := json.Marshal(settings)
+		if err != nil {
+			return in, err
+		}
+		k.Settings = string(b)
+	}
+	has := map[string]bool{"mcp": len(k.MCP) > 0, "settings": k.Settings != "", "skills": len(k.Skills) > 0, "skills-off": len(k.SkillsOff) > 0, "system-prompt": k.SystemPrompt != ""}
 	unsupported := func(pieces ...string) {
 		for _, p := range pieces {
 			if has[p] {
@@ -77,7 +95,7 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			}
 		}
 	}
-	if !slices.ContainsFunc([]string{"mcp", "settings", "skills", "system-prompt"}, func(p string) bool { return has[p] }) {
+	if !slices.ContainsFunc([]string{"mcp", "settings", "skills", "skills-off", "system-prompt"}, func(p string) bool { return has[p] }) {
 		return in, nil
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -145,6 +163,9 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			if s.Tools != nil {
 				fmt.Fprintf(&b, "enabled_tools = [%s]\n", quoteList(s.Tools))
 			}
+			if s.Wait > 0 {
+				fmt.Fprintf(&b, "tool_timeout_sec = %d\n", int(s.Wait.Seconds()))
+			}
 			if len(s.Env) > 0 {
 				fmt.Fprintf(&b, "\n[mcp_servers.%s.env]\n", name)
 				for _, key := range sortedKeys(s.Env) {
@@ -155,6 +176,9 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 					fmt.Fprintf(&b, "%s = %s\n", kq, tomlQuote(s.Env[key]))
 				}
 			}
+		}
+		for _, n := range k.SkillsOff {
+			fmt.Fprintf(&b, "\n[[skills.config]]\nname = %s\nenabled = false\n", tomlQuote(n))
 		}
 		if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(b.String()), 0o600); err != nil {
 			return in, err
@@ -182,6 +206,13 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 			}
 			conf["instructions"] = []string{p}
 		}
+		if has["skills-off"] {
+			deny := map[string]string{}
+			for _, n := range k.SkillsOff {
+				deny[n] = "deny"
+			}
+			conf["permission"] = map[string]any{"skill": deny}
+		}
 		if err := writeJSON(filepath.Join(cfg, "opencode.json"), conf); err != nil {
 			return in, err
 		}
@@ -202,9 +233,9 @@ func Inject(cli string, k Kit, dir string, getenv func(string) string) (Injectio
 		if has["system-prompt"] {
 			in.Args = append(in.Args, "--append-system-prompt", k.SystemPrompt)
 		}
-		unsupported("mcp", "settings")
+		unsupported("mcp", "settings", "skills-off")
 	default:
-		unsupported("mcp", "settings", "skills", "system-prompt")
+		unsupported("mcp", "settings", "skills", "skills-off", "system-prompt")
 	}
 	return in, nil
 }
@@ -229,7 +260,11 @@ func mcpJSON(servers map[string]MCPServer, opencode bool) map[string]any {
 			args = []string{}
 		}
 		if opencode {
-			out[name] = map[string]any{"type": "local", "command": append([]string{s.Command}, args...), "environment": env, "enabled": true}
+			e := map[string]any{"type": "local", "command": append([]string{s.Command}, args...), "environment": env, "enabled": true}
+			if s.Wait > 0 {
+				e["timeout"] = s.Wait.Milliseconds()
+			}
+			out[name] = e
 		} else {
 			out[name] = map[string]any{"type": "stdio", "command": s.Command, "args": args, "env": env}
 		}
@@ -361,6 +396,43 @@ func KitChoice() (mcp bool, skills []string) {
 	return mcp, skills
 }
 
+// SkillsOff are the skills the user turned off (kit.skills_off): smithy links none of them in and
+// tells claude, codex and opencode to hide them.
+func SkillsOff() []string {
+	v, _ := config.UserGet("kit.skills_off", "") // the user's own switch: no repo sets it
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); skillName.MatchString(s) && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// skillName is a name that is safe as a settings key and as a permission pattern: no * or ?.
+var skillName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
+
+// ValidSkill reports whether smithy can turn off a skill of this name.
+func ValidSkill(name string) bool { return skillName.MatchString(name) }
+
+// AppsServer is the MCP server with the user's connected apps (docs/adr/0027).
+const AppsServer = "composio"
+
+// AppsWait is how long one call to an app may take: a person may have to allow it first.
+const AppsWait = 11 * time.Minute
+
+// appsServer runs `smithy mcp --apps` for the session. It holds the session's key, never the one of
+// the apps: the daemon has that one, and decides what the session may use. ok is false when the
+// daemon did not say that this session has apps (AppsEnv).
+func appsServer(settings string, getenv func(string) string) (s MCPServer, ok bool) {
+	key := getenv("SMITHY_SESSION_KEY")
+	if getenv(AppsEnv) == "" || key == "" {
+		return s, false
+	}
+	return MCPServer{Command: KitMCP[0], Args: append(slices.Clone(KitMCP[1:]), "--apps"), Wait: AppsWait,
+		Env: map[string]string{"SMITHY_CONFIG": settings, "SMITHY_SESSION": getenv("SMITHY_SESSION"), "SMITHY_SESSION_KEY": key}}, true
+}
+
 // KitGuard turns the smithy binary into the Claude Code settings that run the dangerous-command
 // guard before every Bash call ("" when the guard is off); nil when unset.
 var KitGuard func(exe string) string
@@ -377,6 +449,11 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		return nil, nil
 	}
 	useMCP, skillNames := KitChoice()
+	for _, n := range strings.Split(getenv(BotSkillsEnv), ",") {
+		if n != "" && !slices.Contains(skillNames, n) {
+			skillNames = append(skillNames, n)
+		}
+	}
 	var external map[string]config.MCPServer
 	if !o.ReadOnly && (Kind(cli) == "claude" || Kind(cli) == "codex") {
 		var err error
@@ -400,8 +477,17 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 			servers[name] = MCPServer{Command: KitMCP[0], Args: args, Tools: server.Tools, Env: map[string]string{"SMITHY_CONFIG": settings}}
 		}
 	}
+	if !o.ReadOnly {
+		if s, ok := appsServer(settings, getenv); ok {
+			servers[AppsServer] = s
+		}
+	}
+	off := SkillsOff()
 	var dirs []string
 	for _, n := range skillNames {
+		if slices.Contains(off, n) {
+			continue
+		}
 		if p, ok := skills.FindSkill(n); ok {
 			dirs = append(dirs, filepath.Dir(p))
 		}
@@ -410,7 +496,7 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	if KitGuard != nil && Kind(cli) == "claude" {
 		guard = KitGuard(KitMCP[0])
 	}
-	if !useMCP && len(servers) == 0 && len(dirs) == 0 && guard == "" {
+	if !useMCP && len(servers) == 0 && len(dirs) == 0 && len(off) == 0 && guard == "" {
 		return nil, nil
 	}
 	args := slices.Clone(KitMCP[1:])
@@ -426,6 +512,9 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 	}
 	if k := getenv("SMITHY_SESSION_KEY"); k != "" && !o.ReadOnly {
 		env["SMITHY_SESSION"], env["SMITHY_SESSION_KEY"] = getenv("SMITHY_SESSION"), k
+		if v := getenv(ChatEnv); v != "" {
+			env[ChatEnv] = v
+		}
 	}
 	dir := ""
 	if o.Log != "" {
@@ -441,7 +530,7 @@ func RunKit(cli string, o Options, getenv func(string) string) (*Injection, erro
 		}
 		dir = d
 	}
-	k := Kit{Skills: dirs, MCP: servers}
+	k := Kit{Skills: dirs, SkillsOff: off, MCP: servers}
 	if useMCP {
 		env["SMITHY_MEMORY_AGENT"] = Kind(cli)
 		k.MCP["smithy"] = MCPServer{Command: KitMCP[0], Args: args, Env: env}

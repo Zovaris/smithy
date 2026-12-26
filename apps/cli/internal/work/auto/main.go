@@ -11,10 +11,11 @@ import (
 
 	"github.com/Zovaris/smithy/apps/cli/internal/vcs/ghx"
 	"github.com/Zovaris/smithy/apps/cli/internal/work/plan"
+	"github.com/Zovaris/smithy/apps/cli/internal/x/text"
 )
 
 // Usage is the text for `smithy auto --help`.
-const Usage = `usage: smithy auto on | off | poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
+const Usage = `usage: smithy auto on | off | poll [--source <s>] | take [--max <n>] | report <source:id> <state> [--pr <url>] [--needs-person] | status [--json] | serve [--agent <cli>] [--once] [--max-hours <n>]
 Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
   on, off turns auto mode on or off (auto.enabled, user settings; default off): the daemon polls and
           launches only while it is on, from its next tick; auto.paused holds launches while on
@@ -23,10 +24,13 @@ Autonomous intake (settings auto.*; state in ~/.smithy/auto/state.json).
   take    moves the issues the daily cap (auto.max_per_day) and window (auto.hours) allow into a
           new task dir out of git (~/.smithy/plans/<repo>/auto-<date>-<n>); prints "<dir> <count>" or
           "auto none: <why>"
-  report  writes back to the issue: started, completed or blocked (GitHub: a comment; Linear: a comment,
+  report  writes back to the issue: started, ready, completed or blocked (GitHub: a comment; Linear: a comment,
           the workflow state and the PR attached); the issue is <source>:<id> (linear:TES-1 or
-          linear:<uuid>) or a bare id taken by auto take
-  status  queue, today's count and cap, hours, last poll per source, watcher alive or stale, serve
+          linear:<uuid>) or a bare id taken by auto take; blocked --needs-person skips the retry on a
+          stronger model, for what no model can solve
+  specs   an issue in one of auto.spec_statuses gets a spec below its text instead of a build; the
+          serve loop writes them, a person approves one by moving it to one of auto.statuses
+  status  queue, specs, today's count and cap, hours, last poll per source, watcher alive or stale, serve
   serve   the unattended loop in the foreground (via smithy daemon), no tokens while idle: polls every auto.every and per
           task dir from take starts one headless orchestrator (smithy agent with the auto profile, running
           tend auto once <dir>, log in ~/.smithy/auto/sessions/), one at a time; --agent <cli> (default
@@ -69,7 +73,7 @@ func Main(args []string) int {
 			}
 			i++
 			flags[a] = args[i]
-		case "--json":
+		case "--json", "--needs-person":
 			flags[a] = "1"
 		default:
 			pos = append(pos, a)
@@ -117,17 +121,27 @@ func Main(args []string) int {
 			return 2
 		}
 		srcs, openErr := s.Open("")
-		if len(srcs) == 0 {
+		// An agent has no key when it is set in the daemon's environment only (agents.Scrub).
+		keep := errors.Is(openErr, ErrNoAccess) && canKeep(srcs, pos[0], pos[1])
+		if len(srcs) == 0 && !keep {
 			fmt.Fprintln(os.Stderr, "smithy auto:", errText(openErr))
 			return openCode(openErr)
 		}
-		if pos[1] == "blocked" && s.RetryStronger {
+		if pos[1] == "blocked" && s.RetryStronger && flags["--needs-person"] == "" {
 			if model, ok, err := Retry(pos[0]); err != nil {
 				fmt.Fprintln(os.Stderr, "smithy auto: retry:", Clean(err.Error()))
 			} else if ok {
 				fmt.Println("auto retry", pos[0], "on", model)
 				return 0
 			}
+		}
+		if keep {
+			if err := keepReport(srcs, pos[0], pos[1], flags["--pr"]); err != nil {
+				fmt.Fprintln(os.Stderr, "smithy auto:", Clean(err.Error()))
+				return 1
+			}
+			fmt.Println("auto report kept, smithy serve sends it:", pos[0], pos[1])
+			return 0
 		}
 		if err := Report(srcs, pos[0], pos[1], flags["--pr"]); err != nil {
 			fmt.Fprintln(os.Stderr, "smithy auto:", Clean(err.Error()))
@@ -211,7 +225,11 @@ func printStatus(st Status) {
 		}
 		fmt.Printf("source %s: last poll %s\n", src, last)
 	}
-	fmt.Printf("today: %d/%d\n", st.Today, st.Cap)
+	specs := ""
+	if st.SpecsToday > 0 {
+		specs = fmt.Sprintf(" (%d launched, %s)", st.Today-st.SpecsToday, text.Plural(st.SpecsToday, "spec run", "spec runs"))
+	}
+	fmt.Printf("today: %d/%d%s\n", st.Today, st.Cap, specs)
 	hours, open := "any time", "open"
 	if st.Hours != "" {
 		hours = st.Hours
@@ -223,6 +241,12 @@ func printStatus(st Status) {
 	fmt.Printf("queue: %d\n", st.Queued)
 	for _, q := range st.Queue {
 		fmt.Printf("  %s %s %s %s %s\n", q.Source, q.ID, dash(q.Model), dash(q.Speed), q.URL)
+	}
+	if len(st.Specs) > 0 {
+		fmt.Printf("specs: %d\n", len(st.Specs))
+	}
+	for _, sp := range st.Specs {
+		fmt.Printf("  %s %s %s %s\n", sp.Source, sp.ID, sp.Doing(st.Serve), Clean(sp.URL))
 	}
 }
 

@@ -17,6 +17,100 @@ type AgentChoice struct {
 	Model string `json:"model,omitempty"`
 }
 
+// ModelReq is a model as a person named it, for the MCP tool model. Scope is conversation or default.
+type ModelReq struct {
+	Agent  string `json:"agent,omitempty"`
+	Model  string `json:"model"`
+	Effort string `json:"effort,omitempty"`
+	Scope  string `json:"scope"`
+}
+
+// MergeReq is a pull request a chat session wants merged, for the MCP tool merge. Checked is what the
+// session ran on it and what came out, in its own words.
+type MergeReq struct {
+	PR      string `json:"pr"`
+	Checked string `json:"checked"`
+}
+
+// IssueReq is an issue a chat session wants filed, for the MCP tool issue.
+type IssueReq struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+// RoutineReq is what a chat session wants done with the routines of its channel, for the MCP tool routine.
+// Action is add, on, off or list.
+type RoutineReq struct {
+	Action string `json:"action"`
+	Name   string `json:"name,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	Cron   string `json:"cron,omitempty"`
+	TZ     string `json:"tz,omitempty"`
+	// Event starts it instead of Cron: a GitHub event a schedule takes, with Label for issue_labeled.
+	Event string `json:"event,omitempty"`
+	Label string `json:"label,omitempty"`
+}
+
+// WakeReq is when a chat session comes back to its conversation by itself, for the MCP tool wake. Action is
+// set, cancel or list; At is RFC 3339, and with PR it is the latest.
+type WakeReq struct {
+	Action  string `json:"action"`
+	Note    string `json:"note,omitempty"`
+	Minutes int    `json:"minutes,omitempty"`
+	At      string `json:"at,omitempty"`
+	PR      string `json:"pr,omitempty"`
+	ID      string `json:"id,omitempty"`
+}
+
+// Wake is a time a session comes back to its conversation by itself, or sooner when something happens in PR.
+type Wake struct {
+	ID   string    `json:"id"`
+	At   time.Time `json:"at"`
+	PR   string    `json:"pr,omitempty"`
+	Note string    `json:"note"`
+	Seen string    `json:"seen,omitempty"` // how PR stood when it was last looked at
+}
+
+// BotReq is what a chat session asks about the bots, for the MCP tool bot. Action is list, ask or propose.
+// ask sends Text to the bot Name; for propose the rest is the new bot's file and where it answers: Channel is one
+// there is, NewChannel one to make on App.
+type BotReq struct {
+	Action       string `json:"action"`
+	Name         string `json:"name,omitempty"`
+	Text         string `json:"text,omitempty"`
+	About        string `json:"about,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+	Autonomy     string `json:"autonomy,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Effort       string `json:"effort,omitempty"`
+	Skills       string `json:"skills,omitempty"`
+	Face         string `json:"face,omitempty"`
+	Channel      string `json:"channel,omitempty"`
+	NewChannel   string `json:"new_channel,omitempty"`
+	App          string `json:"app,omitempty"`
+}
+
+// PersonReq is what somebody asks smithy to know or to forget about them, for the MCP tool person.
+type PersonReq struct {
+	Name     string   `json:"name,omitempty"`
+	Language string   `json:"language,omitempty"`
+	Talk     string   `json:"talk,omitempty"`
+	Words    string   `json:"words,omitempty"`
+	Work     string   `json:"work,omitempty"`
+	Forget   []string `json:"forget,omitempty"`
+}
+
+// NewBot is a bot that waits for a person's yes: its file, and the channel it answers in, by key, or the
+// one to make: New, beside the channel Near, for the project Dir.
+type NewBot struct {
+	Name    string `json:"name"`
+	Text    string `json:"text"`
+	Channel string `json:"channel,omitempty"`
+	New     string `json:"new,omitempty"`
+	Near    string `json:"near,omitempty"`
+	Dir     string `json:"dir,omitempty"`
+}
+
 // BusStartReq is what a session asks for when it starts a child session.
 type BusStartReq struct {
 	Agent   string `json:"agent"`
@@ -25,6 +119,98 @@ type BusStartReq struct {
 	Dir     string `json:"dir"`
 	Message string `json:"message"`
 }
+
+// Channel is one chat channel of GET /v1/connect/channels. Key names it for a test; At is its place in
+// connect.channels, -1 for a channel of the older setting From; Error is why it is off, or not
+// working right now.
+type Channel struct {
+	Key     string   `json:"key"`
+	At      int      `json:"at"`
+	Name    string   `json:"name"`
+	App     string   `json:"app"`
+	Bot     string   `json:"bot"`
+	As      string   `json:"as,omitempty"` // the bot file it answers as
+	Channel string   `json:"channel"`
+	Mode    string   `json:"mode"`
+	Trigger string   `json:"trigger,omitempty"`
+	Project string   `json:"project,omitempty"`
+	Users   []string `json:"users"`
+	Kinds   []string `json:"kinds"`
+	Prompt  string   `json:"prompt,omitempty"`
+	From    string   `json:"from,omitempty"`
+	Error   string   `json:"error,omitempty"`
+	// Locked is an entry smithy cannot read whole: it can be removed, not edited.
+	Locked bool `json:"locked,omitempty"`
+	// Older are the older settings that name the same place; removing the channel removes them.
+	Older []string `json:"older,omitempty"`
+	// Shared says who answers when other bots have a channel in the same place.
+	Shared string `json:"shared,omitempty"`
+}
+
+// ChatBot is one bot connection. Its token is never in it.
+type ChatBot struct {
+	App      string `json:"app"`
+	Name     string `json:"name"`
+	Channels int    `json:"channels"`
+	Stored   bool   `json:"stored"`
+	Error    string `json:"error,omitempty"`
+}
+
+// ChatApp is a chat app and where a person finds what its forms ask for. Socket is the hint for its
+// second token, "" for an app with one.
+type ChatApp struct {
+	Name    string `json:"name"`
+	Label   string `json:"label"`
+	Channel string `json:"channel"`
+	Users   string `json:"users"`
+	Token   string `json:"token"`
+	Socket  string `json:"socket,omitempty"`
+}
+
+// ChannelList is GET /v1/connect/channels; Error is a problem that belongs to no channel. Rev names
+// the settings the list was read from, and a change sends it back. Editable says whether this
+// caller may change it.
+type ChannelList struct {
+	Channels []Channel `json:"channels"`
+	Bots     []ChatBot `json:"bots"`
+	Apps     []ChatApp `json:"apps"`
+	Kinds    []string  `json:"kinds"`
+	Rev      string    `json:"rev"`
+	Editable bool      `json:"editable"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// ChannelEdit is POST (save) and DELETE /v1/connect/channels. At and Key are the channel's own; At -1
+// with no Key adds a new one. Rev is the list's: the answer is 409 when the settings changed since.
+type ChannelEdit struct {
+	Rev     string  `json:"rev"`
+	At      int     `json:"at"`
+	Key     string  `json:"key"`
+	Channel Channel `json:"channel"`
+}
+
+// BotTokens is PUT /v1/connect/bots/{app}/{bot}: an empty token keeps the stored one.
+type BotTokens struct {
+	Token  string `json:"token"`
+	Socket string `json:"socket"`
+}
+
+// ChannelsSaved is the answer to a change of the channels or bots: the list after it, the changed
+// channel's key, and whether the daemon must be restarted for it to count.
+type ChannelsSaved struct {
+	Key     string      `json:"key"`
+	Restart bool        `json:"restart"`
+	List    ChannelList `json:"list"`
+}
+
+// FieldError is a refused change with the form field it is about; Field "rev" means the settings
+// changed since they were read.
+type FieldError struct {
+	Field string `json:"field"`
+	Msg   string `json:"error"`
+}
+
+func (e *FieldError) Error() string { return e.Msg }
 
 // ConnectTestResult is POST /v1/connect/test: one line per channel tried, or why none was.
 type ConnectTestResult struct {
@@ -89,7 +275,12 @@ type Decision struct {
 	Other     bool       `json:"other,omitempty"` // a free-text answer is taken besides the options
 	Asked     time.Time  `json:"asked"`
 	Session   string     `json:"session,omitempty"` // the session that asked; "" for a warden or workflow question
+	Until     time.Time  `json:"until,omitzero"`    // when an unanswered secret: decision is denied
 	Outcome   *Outcome   `json:"outcome,omitempty"`
+	// Starts is the routine a yes turns on.
+	Starts *workflow.Schedule `json:"starts,omitempty"`
+	// Makes is the bot a yes creates.
+	Makes *NewBot `json:"makes,omitempty"`
 }
 
 // DirList is GET /v1/fs: the folders inside Dir, hidden ones left out.
@@ -198,15 +389,22 @@ type Session struct {
 	Model string `json:"model,omitempty"`
 	// Role is the model role (roles.main) whose chain the session follows on a usage limit;
 	// Provider the custom provider its CLI reaches. Both empty for a session started on a named agent.
-	Role     string    `json:"role,omitempty"`
-	Provider string    `json:"provider,omitempty"`
-	Effort   string    `json:"effort,omitempty"`
-	Dir      string    `json:"dir"`
-	Title    string    `json:"title"`
-	Status   string    `json:"status"`
-	Detail   string    `json:"detail,omitempty"`
-	Created  time.Time `json:"created"`
-	Updated  time.Time `json:"updated"`
+	Role     string `json:"role,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Effort   string `json:"effort,omitempty"`
+	Dir      string `json:"dir"`
+	// Instructions are the standing ones of a session in a chat, the channel's prompt last.
+	Instructions string `json:"instructions,omitempty"`
+	// Bot is the bot that answers in a chat session, Channel the chat channel it is in (<app>/<id>) and
+	// Routine the schedule that started it.
+	Bot     string    `json:"bot,omitempty"`
+	Channel string    `json:"channel,omitempty"`
+	Routine string    `json:"routine,omitempty"`
+	Title   string    `json:"title"`
+	Status  string    `json:"status"`
+	Detail  string    `json:"detail,omitempty"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
 	// Active is the last message in the session, you or the agent; its start before one.
 	Active time.Time    `json:"active,omitempty"`
 	Usage  *usage.Usage `json:"usage,omitempty"`
@@ -225,6 +423,8 @@ type Session struct {
 	Goal      string `json:"goal,omitempty"`
 	GoalState string `json:"goal_state,omitempty"`
 	GoalTurns int    `json:"goal_turns,omitempty"`
+	// Wakes is when a bot comes back to the conversation by itself.
+	Wakes []Wake `json:"wakes,omitempty"`
 	// Archived sessions stay in the store but leave the session lists until unarchived.
 	Archived bool `json:"archived,omitempty"`
 }
@@ -295,6 +495,9 @@ type SettingRow struct {
 	Kind    string   `json:"kind"`
 	Options []string `json:"options,omitempty"`
 	Group   string   `json:"group"` // the section it shows under, one of config.Groups
+	Min     int      `json:"min,omitempty"`
+	Max     int      `json:"max,omitempty"`  // of a number; 0: no top
+	Zero    bool     `json:"zero,omitempty"` // 0 counts too, below min
 }
 
 // Settings is GET /v1/settings: every setting, the stored API keys and whether serve may launch.
@@ -315,7 +518,8 @@ type Setup struct {
 	Paths     map[string]string         `json:"paths"`           // skill name to its SKILL.md, to invoke it from chat
 	Descs     map[string]string         `json:"descs,omitempty"` // skill name to the one-line description in its SKILL.md frontmatter
 	Harnesses []skills.HarnessInventory `json:"harnesses"`
-	Effort    agents.EffortRules        `json:"effort"` // the CLIs that take effort and the levels a session may set
+	Effort    agents.EffortRules        `json:"effort"`            // the CLIs that take effort and the levels a session may set
+	Welcome   bool                      `json:"welcome,omitempty"` // nobody asked you yet who you are, and you can answer here
 }
 
 // State is GET /v1/state.
@@ -367,9 +571,11 @@ type TaskCard struct {
 	Blockers []string `json:"blockers"`
 }
 
-// TaskList is one task dir and its tasks in NN order; Updated is its newest task file's change.
+// TaskList is one task dir and its tasks in NN order; Project is the folder of the project it
+// belongs to, Updated its newest task file's change.
 type TaskList struct {
 	Dir     string     `json:"dir"`
+	Project string     `json:"project"`
 	Name    string     `json:"name"`
 	Updated time.Time  `json:"updated"`
 	Tasks   []TaskCard `json:"tasks"`
@@ -383,11 +589,16 @@ type PlanList struct {
 }
 
 // PlanInfo is one plan: its repo and name, its spec's title, when a file in it last changed, and
-// its tasks per status; Blocked counts the todo tasks still waiting on a blocker.
+// its tasks per status; Blocked counts the todo tasks still waiting on a blocker. Why is the first
+// paragraph of its spec, "" when that opens with something else. Session is the one it was made in,
+// while the daemon still has it, and Project the folder of its repo, "" when no project has that name.
 type PlanInfo struct {
 	Repo    string         `json:"repo"`
 	Name    string         `json:"name"`
 	Title   string         `json:"title"`
+	Why     string         `json:"why,omitempty"`
+	Session string         `json:"session,omitempty"`
+	Project string         `json:"project,omitempty"`
 	Updated time.Time      `json:"updated"`
 	Total   int            `json:"total"`
 	Counts  map[string]int `json:"counts"`
@@ -598,6 +809,53 @@ type TaskOutput struct {
 	Code   int    `json:"code"`
 	Output string `json:"output"`
 	Cut    bool   `json:"cut,omitempty"`
+}
+
+// BotList is GET /v1/bots: the bots of this machine and what each one is doing. Editable is false for a
+// client that may not change them.
+type BotList struct {
+	Bots     []BotInfo `json:"bots"`
+	Dir      string    `json:"dir"`
+	Editable bool      `json:"editable"`
+	Said     string    `json:"said,omitempty"` // what came of a new bot's channel
+}
+
+// BotInfo is one bot. Text is its whole file; Ours says it is the one that comes with smithy. State is
+// needs_you, working or idle, or off when the file has the mistake in Error.
+type BotInfo struct {
+	Name     string              `json:"name"`
+	About    string              `json:"about,omitempty"`
+	Path     string              `json:"path"`
+	Ours     bool                `json:"ours"`
+	Text     string              `json:"text"`
+	Error    string              `json:"error,omitempty"`
+	State    string              `json:"state"`
+	Runs     string              `json:"runs,omitempty"` // the agent and model it runs on; "" for the default
+	Effort   string              `json:"effort,omitempty"`
+	Skills   []string            `json:"skills,omitempty"`
+	Face     string              `json:"face,omitempty"` // a face it asks for; else its name gives one
+	Merges   string              `json:"merges"`         // auto or manual, what counts now
+	Channels []BotChannel        `json:"channels"`
+	Waiting  []Decision          `json:"waiting"`
+	Sessions []Session           `json:"sessions"` // the newest ones
+	Routines []workflow.TaskInfo `json:"routines"`
+}
+
+// BotChannel is a chat channel a bot answers in; Error says why it is off.
+type BotChannel struct {
+	Name  string `json:"name"`
+	App   string `json:"app"`
+	Error string `json:"error,omitempty"`
+}
+
+// BotEdit is PUT /v1/bots/{name}. Was is the text the edit started from, "" for a new bot: a file that
+// changed since is not written over. Channel or NewChannel, as in BotReq, also gives it where it answers.
+type BotEdit struct {
+	Text       string `json:"text"`
+	Was        string `json:"was"`
+	Channel    string `json:"channel,omitempty"`
+	NewChannel string `json:"new_channel,omitempty"`
+	App        string `json:"app,omitempty"`
 }
 
 // CronList is GET /v1/cron: the scheduled tasks, the template gallery and the tasks

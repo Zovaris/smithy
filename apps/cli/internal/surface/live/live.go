@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -54,6 +55,8 @@ type SubscribeParams struct {
 	Topics []string         `json:"topics"`
 	Since  map[string]int64 `json:"since,omitempty"`
 	Epoch  string           `json:"epoch,omitempty"`
+	// Compact asks for a stored backlog in its short form (Backlog's compact): the same end, fewer events.
+	Compact bool `json:"compact,omitempty"`
 }
 
 // SubscribeResult tells the client the epoch and, per topic, the seq it is now at.
@@ -85,9 +88,10 @@ type Item struct {
 }
 
 // Backlog returns a topic's events after since from durable storage (ok false: it has none), for
-// a topic whose seq outlives the daemon, like the event log. It runs with the hub locked and
-// must not call Publish.
-type Backlog func(topic string, since int64) (items []Item, ok bool)
+// a topic whose seq outlives the daemon, like the event log. compact lets it join and leave out
+// events as long as reading the rest gives the same end. It runs with the hub locked and must not
+// call Publish.
+type Backlog func(topic string, since int64, compact bool) (items []Item, ok bool)
 
 // Batch is how many backlog events go in one "batch" frame, and BatchBytes about how many bytes,
 // so a frame stays under the readers' 1 MiB limit (one larger event goes alone).
@@ -195,13 +199,13 @@ func (h *Hub) encode(t *topic, seq, ts int64, raw []byte) frame {
 
 type sub struct {
 	after map[string]int64 // per topic, a seq the backlog already sent past the live stream (hub lock)
-	out   chan []byte
+	out   chan [][]byte    // each a run of frames written together: a whole backlog takes one place
 	once  sync.Once
 	gone  chan struct{}
 }
 
 func newSub(n int) *sub {
-	return &sub{after: map[string]int64{}, out: make(chan []byte, n), gone: make(chan struct{})}
+	return &sub{after: map[string]int64{}, out: make(chan [][]byte, n), gone: make(chan struct{})}
 }
 
 func (s *sub) drop() { s.once.Do(func() { close(s.gone) }) }
@@ -257,12 +261,12 @@ func (h *Hub) PublishAt(name string, seq int64, data any) int64 {
 	return t.seq
 }
 
-// send queues b for s, dropping s when its queue is full. Called with h.mu held.
-func (h *Hub) send(s *sub, b []byte) {
+// send queues frames for s as one, dropping s when its queue is full. Called with h.mu held.
+func (h *Hub) send(s *sub, frames ...[]byte) {
 	select {
 	case <-s.gone:
-	case s.out <- b:
-		h.stats.Sent++
+	case s.out <- frames:
+		h.stats.Sent += int64(len(frames))
 	default:
 		h.stats.Dropped++
 		s.drop()
@@ -338,7 +342,7 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 					h.send(s, f.b)
 				}
 			}
-		case h.Backlog != nil && h.backlog(s, name, since):
+		case h.Backlog != nil && h.backlog(s, name, since, p.Compact):
 			h.stats.Resumes++
 		default:
 			h.stats.Snapshots++
@@ -357,45 +361,58 @@ func (h *Hub) subscribe(s *sub, p SubscribeParams) SubscribeResult {
 	return res
 }
 
-// backlog sends since's backlog in batches; false when the topic has no durable backlog.
-func (h *Hub) backlog(s *sub, name string, since int64) bool {
+// backlog sends since's backlog in batches; false when the topic has no durable backlog. A compact
+// one only makes sense whole (an event may carry what earlier ones said), so every batch but the
+// last says since: a client cut off in the middle asks for all of it again.
+func (h *Hub) backlog(s *sub, name string, since int64, compact bool) bool {
 	if since < 0 {
 		return false
 	}
-	items, ok := h.Backlog(name, since)
+	items, ok := h.Backlog(name, since, compact)
 	if !ok {
 		return false
 	}
 	t := h.topics[name]
-	var part []json.RawMessage
-	size, last := 0, int64(0)
-	flush := func() {
-		if len(part) == 0 {
+	var frames [][]byte
+	var part []byte
+	n, last := 0, since
+	flush := func(end bool) {
+		if n == 0 {
 			return
 		}
-		raw, _ := json.Marshal(part)
 		if last > t.seq {
 			s.after[name] = last
 		}
-		b, _ := json.Marshal(Msg{Topic: name, Method: "batch", Seq: last, Epoch: h.Epoch, TS: h.Now().UnixMilli(), Data: raw})
-		h.send(s, b)
-		part, size = nil, 0
+		seq := last
+		if compact && !end {
+			seq = since
+		}
+		b, _ := json.Marshal(Msg{Topic: name, Method: "batch", Seq: seq, Epoch: h.Epoch, TS: h.Now().UnixMilli()})
+		frames = append(frames, slices.Concat(b[:len(b)-1], []byte(`,"data":[`), part, []byte("]}")))
+		part, n = part[:0], 0
 	}
 	for _, it := range items {
 		var raw []byte
-		if f, ok := t.find(it.Seq); ok {
+		if f, ok := t.find(it.Seq); ok && !compact {
 			raw = f.data()
 		} else if b, err := json.Marshal(it.Data); err == nil {
 			raw = b
 		} else {
 			continue
 		}
-		if len(part) == Batch || size+len(raw) > BatchBytes {
-			flush()
+		if n == Batch || n > 0 && len(part)+len(raw) > BatchBytes {
+			flush(false)
 		}
-		part, size, last = append(part, raw), size+len(raw), it.Seq
+		if n > 0 {
+			part = append(part, ',')
+		}
+		part, last = append(part, raw...), it.Seq
+		n++
 	}
-	flush()
+	flush(true)
+	if len(frames) > 0 {
+		h.send(s, frames...)
+	}
 	return true
 }
 

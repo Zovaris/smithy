@@ -11,7 +11,7 @@ type Agent struct {
 	Effort  bool     // takes an effort flag; the rest only get $AGENT_EFFORT
 	Skills  bool     // `smithy skills install` writes into its skills dir
 	Consult bool     // a fallback CLI for consult when the harness's own is missing
-	Tier    string   // the harness whose models.<harness>.<tier> settings it uses
+	Tier    string   // its name as smithy harness detects it
 	ACP     []string // its Agent Client Protocol command, when it speaks ACP
 	Models  []string // the command that lists its models, when it has one
 	Login   []string // the interactive command that signs a pool account in
@@ -22,7 +22,10 @@ type Agent struct {
 	Rung       string
 	Headless   []string
 	JSONFlag   []string
-	ResumeFlag string
+	Resume     []string // the arguments that continue one of its sessions, {id} for the session
+	HasSession []string // the arguments that fail when it has no session {id}, for one that opens an empty session instead of saying so
+	SessionKey string   // the field of its JSON output that names the session
+	SessionSum bool     // its cost is the whole session's so far, not the turn's
 	Hooks      string
 }
 
@@ -39,11 +42,11 @@ const HookClaude = "claude"
 // AGENT_CMD are unset.
 var Known = []Agent{
 	{Name: "claude", Rung: RungHeadless, Display: "Claude Code", Bin: "claude", Install: "npm install -g @anthropic-ai/claude-code", Effort: true, Skills: true, Consult: true,
-		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, ResumeFlag: "--resume", Hooks: HookClaude, Login: []string{"claude", "/login"}, PoolEnv: "CLAUDE_CONFIG_DIR"},
+		Tier: "claude-cli", JSONFlag: []string{"--output-format", "json"}, Resume: []string{"--resume", "{id}"}, SessionKey: "session_id", SessionSum: true, Hooks: HookClaude, Login: []string{"claude", "/login"}, PoolEnv: "CLAUDE_CONFIG_DIR"},
 	{Name: "codex", Rung: RungHeadless, Display: "Codex", Bin: "codex", Install: "npm install -g @openai/codex", Effort: true, Skills: true, Consult: true,
-		Tier: "codex", JSONFlag: []string{"--json"}, ResumeFlag: "resume", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
-	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "npm install -g opencode-ai", Skills: true, Consult: true,
-		Tier: "opencode", ResumeFlag: "--continue", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
+		Tier: "codex", JSONFlag: []string{"--json"}, Resume: []string{"resume", "{id}"}, SessionKey: "thread_id", Login: []string{"codex", "login"}, PoolEnv: "CODEX_HOME"},
+	{Name: "opencode", Rung: RungACP, Display: "OpenCode", Bin: "opencode", Install: "npm install -g @opencode/cli", Skills: true, Consult: true,
+		Tier: "opencode", Resume: []string{"--session", "{id}"}, HasSession: []string{"session", "export", "--standalone", "{id}"}, SessionKey: "sessionID", ACP: []string{"opencode", "acp"}, Models: []string{"opencode", "models"},
 		Login: []string{"opencode", "auth", "login"}, PoolEnv: "XDG_DATA_HOME"},
 	{Name: "agy", Rung: RungACP, Display: "Antigravity", Bin: "agy", Install: "curl -fsSL https://antigravity.google/cli/install.sh | bash", Skills: true, Consult: true,
 		Tier: "agy", ACP: []string{"agy", "acp"}, Models: []string{"agy", "models"}},
@@ -59,7 +62,7 @@ var Known = []Agent{
 		Tier: "dsh", Login: []string{"dsh"}, PoolEnv: "DSH_HOME"},
 	{Name: "qwen", Rung: RungACP, Display: "Qwen Code", Bin: "qwen", Install: "npm install -g @qwen-code/qwen-code",
 		Tier: "qwen", ACP: []string{"qwen", "--acp"}, Headless: []string{"qwen", "--yolo", "-p"},
-		JSONFlag: []string{"--output-format", "json"}, ResumeFlag: "--continue"},
+		JSONFlag: []string{"--output-format", "json"}},
 	{Name: "freehand", Rung: RungACP, Display: "FreeHand", Bin: "freehand", Install: "uv tool install freehand-ai",
 		Tier: "freehand", ACP: []string{"freehand", "acp"}, Headless: []string{"freehand", "-p"}, JSONFlag: []string{"--json"}},
 }
