@@ -275,7 +275,7 @@ like the others.
 button shows its name, what it is for, where it answers, whether it merges by itself and how its instructions
 begin (the whole file comes along when they are long). Nothing is written before somebody presses it. The new
 bot can go without a channel, take one where `smithy` answers now, or get a new one: a text channel on
-Discord, a public channel on Slack, a topic of the group on Telegram. A channel has one bot. The new one is on
+Discord, a public channel on Slack, a topic of the group on Telegram. A channel made this way has one bot. The new one is on
 the same server, workspace or group as the conversation, with its project and its `users` plus the person who
 pressed the button. On Discord it goes in the same category and takes that category's permissions, so check who
 can read it. Making one takes a permission that nothing else needs:

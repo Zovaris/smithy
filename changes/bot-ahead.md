@@ -9,5 +9,5 @@
 ### Details
 
 - MCP tool `wake` (`set`, `cancel`, `list`), action `ask` of the tool `bot`, and `event` and `label` in the tool `routine`. New schedule event `pr_opened`.
-- Limits: a wake is 15 minutes to 60 days away, five at a time, and six in a row without a person; a question goes through three bots, gets five answers, and a conversation asks eight an hour.
+- Limits: a wake is 15 minutes to 60 days away, five at a time, and six in a row without a person; a question goes through three bots, each side writes five messages at most, and a conversation asks eight an hour.
 - `DELETE /v1/sessions/{id}/wakes/{wake}` cancels one.

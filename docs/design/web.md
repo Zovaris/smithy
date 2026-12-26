@@ -41,8 +41,7 @@ motion: {out: "cubic-bezier(.2,.8,.2,1)", spring: "damping 0.86, as linear()", r
 
 # smithy web design
 
-This is the design of the new web and desktop app. It lands with the app it describes; until then
-the released app still looks like the previous version of this file (in git history).
+This is the design of the web and desktop app.
 
 ## The idea
 

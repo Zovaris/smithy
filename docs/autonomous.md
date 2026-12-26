@@ -335,7 +335,8 @@ Telegram, which lets bots use few emoji: 👀, ✍, 👍 and 👎.
 
 **Auto and manual mode.** Say in the chat which one you want ("work in auto mode") and confirm it with the
 button. In auto mode (`auto.merge main`) the bot merges its own pull requests; in manual mode (`manual`, the
-default) each merge is a button in the thread. A bot file can fix one of them with `autonomy`. In both,
+default) each merge is a button in the thread. The button changes `auto.merge`, so it counts for every bot and for
+unattended batches. A bot file can fix its own mode with `autonomy`, which goes first. In both,
 smithy checks the pull request itself and refuses it while a check fails or still runs, when it comes from a
 fork, and when it changed after you were asked.
 
